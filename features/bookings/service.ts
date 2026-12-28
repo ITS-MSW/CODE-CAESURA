@@ -128,7 +128,8 @@ export const bookingsService: BookingsService = {
   check: async (input) => {
     await latency();
     try {
-      return findClash(toBooking(input, "draft"), bookings.read());
+      // An untitled draft can still clash.
+      return findClash(toBooking({ ...input, title: input.title.trim() || "Draft" }, "draft"), bookings.read());
     } catch {
       return null;
     }
