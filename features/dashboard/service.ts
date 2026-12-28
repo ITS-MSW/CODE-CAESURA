@@ -1,8 +1,22 @@
-import type { OpsDashboardProps, OpsDay, OpsIssue, OpsLocation } from "@/components/screens/ops-dashboard";
+import type { OpsDashboardProps, OpsDay, OpsIssue, OpsLocation, OpsMetric, OpsRange } from "@/components/screens/ops-dashboard";
 import { opsDashboard } from "@/demo/screens/ops-dashboard";
+import { inboxService } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 
-export type DashboardData = Omit<OpsDashboardProps, "className">;
+/** What the screen is drawn from: its props without callbacks, initial view state and styling. */
+export type DashboardData = Pick<OpsDashboardProps, "days" | "issues" | "locations" | "me">;
+
+/** How a person last left the dashboard: the place ("all" or a location id), the range in days, the chart's metric and Compare. */
+export interface DashboardView {
+  place: string;
+  range: OpsRange;
+  metric: OpsMetric;
+  compare: boolean;
+}
+
+export const DEFAULT_VIEW: DashboardView = { compare: false, metric: "checkIns", place: "all", range: 30 };
+export const RANGES: readonly OpsRange[] = [7, 30, 90];
+export const METRICS: readonly OpsMetric[] = ["occupancy", "checkIns", "bookings", "issues"];
 
 /** What the dashboard needs from a backend. Swap `dashboardService` for a real one. */
 export interface DashboardService {
@@ -12,13 +26,23 @@ export interface DashboardService {
    * who takes an issue.
    */
   overview(options: { workspace: string; me: string }): Promise<DashboardData>;
+  /** How this person last left the dashboard, by their email; the defaults for someone new. */
+  view(person: string): Promise<DashboardView>;
+  /** Keeps a change to how this person sees the dashboard, after checking it. */
+  saveView(person: string, change: Partial<DashboardView>): Promise<DashboardView>;
+  /** `who` takes an open issue, or nobody has it with `who` undefined. Taking it is noted in the inbox; letting go takes that back. */
+  take(issueId: string, who: string | undefined): Promise<OpsIssue>;
+  /** Closes an open issue, noted in the inbox. Resolved issues stay stored, out of the list and the counts. */
+  resolve(issueId: string): Promise<OpsIssue>;
+  /** Opens a resolved issue again, as undo does, and takes back its inbox note. */
+  reopen(issueId: string): Promise<OpsIssue>;
 }
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
-/** An open issue as kept: when it was opened, so its age grows. */
-type StoredIssue = Omit<OpsIssue, "age"> & { openedAt: string };
+/** An issue as kept: when it was opened, so its age grows, and when it was resolved. */
+type StoredIssue = Omit<OpsIssue, "age"> & { openedAt: string; resolvedAt?: string };
 
 const ageMs = (age: string) => {
   const n = Number.parseInt(age, 10) || 0;
@@ -40,6 +64,58 @@ const store = createMockStore<{ issues: StoredIssue[] }>("dashboard", () => {
   const now = Date.now();
   return { issues: opsDashboard.issues.map(({ age, ...issue }) => ({ ...issue, openedAt: new Date(now - ageMs(age)).toISOString() })) };
 });
+/** Each person's view, by lowercased email. */
+const views = createMockStore<Record<string, DashboardView>>("dashboard:views", () => ({}));
+
+const personKey = (person: string) => {
+  const key = person.trim().toLowerCase();
+  if (!key) throw new Error("Sign in to keep your view.");
+  return key;
+};
+const isPlace = (place: unknown): place is string => place === "all" || opsDashboard.locations.some((l) => l.id === place);
+/** A stored view read field by field, so anything kept in an older shape falls back to the default for that field. */
+function viewOf(saved: Partial<DashboardView> | undefined): DashboardView {
+  return {
+    compare: typeof saved?.compare === "boolean" ? saved.compare : DEFAULT_VIEW.compare,
+    metric: METRICS.includes(saved?.metric as OpsMetric) ? (saved?.metric as OpsMetric) : DEFAULT_VIEW.metric,
+    place: isPlace(saved?.place) ? saved.place : DEFAULT_VIEW.place,
+    range: RANGES.includes(saved?.range as OpsRange) ? (saved?.range as OpsRange) : DEFAULT_VIEW.range,
+  };
+}
+
+/** An issue as the screen takes it: its age now instead of when it opened. */
+function shownIssue(stored: StoredIssue, now: number): OpsIssue {
+  const { openedAt, resolvedAt: _, ...issue } = stored;
+  return { ...issue, age: ageOf(openedAt, now) };
+}
+
+function readIssues() {
+  // Anything kept in an older shape starts again from the demo.
+  if (!Array.isArray(store.read().issues)) store.reset();
+  return store.read().issues;
+}
+function findIssue(id: string) {
+  const issue = readIssues().find((i) => i.id === id);
+  if (!issue) throw new Error(`${id} is no longer here.`);
+  return issue;
+}
+function changeIssue(id: string, change: (issue: StoredIssue) => StoredIssue): OpsIssue {
+  const next = change(findIssue(id));
+  store.update((s) => ({ ...s, issues: s.issues.map((i) => (i.id === id ? next : i)) }));
+  return shownIssue(next, Date.now());
+}
+/** A title read mid-sentence: "Heating off" becomes "heating off", "HVAC down" stays. */
+const sentenceCase = (title: string) => (/^[A-Z][a-z]/.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title);
+/** Opens the dashboard at the issue's location, in the workspace there. */
+const notePost = (issue: StoredIssue, what: "took" | "resolved") =>
+  inboxService.post({
+    href: `/dashboard?place=${encodeURIComponent(issue.location)}`,
+    key: `dashboard:${what === "took" ? "taken" : "resolved"}:${issue.id}`,
+    module: "dashboard",
+    read: true,
+    text: `You ${what} ${issue.id}, ${sentenceCase(issue.title)}`,
+    workspace: opsDashboard.locations.some((l) => l.id === issue.location) ? issue.location : undefined,
+  });
 
 /**
  * The demo's days moved so the last one is today, in whole weeks so the
@@ -76,12 +152,57 @@ export const dashboardService: DashboardService = {
     const locations: OpsLocation[] = opsDashboard.locations
       .map((l) => ({ ...l, inside: Math.round(l.inside * full), roomsBooked: Math.min(l.rooms, Math.round(l.roomsBooked * full)) }))
       .toSorted((a, b) => Number(b.id === workspace) - Number(a.id === workspace));
-    // Anything kept in an older shape starts again from the demo.
-    if (!Array.isArray(store.read().issues)) store.reset();
-    const issues = store
-      .read()
-      .issues.toSorted((a, b) => Number(b.location === workspace) - Number(a.location === workspace))
-      .map(({ openedAt, ...issue }) => ({ ...issue, age: ageOf(openedAt, now.getTime()) }));
+    const issues = readIssues()
+      .toSorted((a, b) => Number(b.location === workspace) - Number(a.location === workspace))
+      .map((issue) => shownIssue(issue, now.getTime()));
     return { days: daysToToday(opsDashboard.days, now), issues, locations, me };
+  },
+  reopen: async (issueId) => {
+    await latency();
+    const next = changeIssue(issueId, (issue) => {
+      if (!issue.resolved) throw new Error(`${issue.id} is already open.`);
+      const { resolvedAt: _, ...rest } = issue;
+      return { ...rest, resolved: false };
+    });
+    await inboxService.withdraw(`dashboard:resolved:${issueId}`);
+    return next;
+  },
+  resolve: async (issueId) => {
+    await latency();
+    const next = changeIssue(issueId, (issue) => {
+      if (issue.resolved) throw new Error(`${issue.id} is already resolved.`);
+      return { ...issue, resolved: true, resolvedAt: new Date().toISOString() };
+    });
+    await notePost(findIssue(issueId), "resolved");
+    return next;
+  },
+  saveView: async (person, change) => {
+    await latency();
+    const key = personKey(person);
+    if (change.place !== undefined && !isPlace(change.place)) throw new Error("That location isn't one of Meridian's.");
+    if (change.range !== undefined && !RANGES.includes(change.range)) throw new Error("Pick 7, 30 or 90 days.");
+    if (change.metric !== undefined && !METRICS.includes(change.metric)) throw new Error("That chart can't be shown.");
+    if (change.compare !== undefined && typeof change.compare !== "boolean") throw new Error("Compare is on or off.");
+    const next = viewOf({ ...viewOf(views.read()[key]), ...change });
+    views.update((all) => ({ ...all, [key]: next }));
+    return next;
+  },
+  take: async (issueId, who) => {
+    await latency();
+    const name = who?.trim();
+    if (who !== undefined && !name) throw new Error("Say who takes it.");
+    const next = changeIssue(issueId, (issue) => {
+      if (issue.resolved) throw new Error(`${issue.id} is resolved; reopen it first.`);
+      const { assignee: _, ...rest } = issue;
+      return name ? { ...rest, assignee: name } : rest;
+    });
+    if (name) await notePost(findIssue(issueId), "took");
+    else await inboxService.withdraw(`dashboard:taken:${issueId}`);
+    return next;
+  },
+  view: async (person) => {
+    await latency();
+    // Someone with no email yet sees the defaults; only keeping a view needs one.
+    return viewOf(person.trim() ? views.read()[personKey(person)] : undefined);
   },
 };
