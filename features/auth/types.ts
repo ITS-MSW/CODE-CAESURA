@@ -14,4 +14,8 @@ export interface Session {
   /** Every workspace this person can open; the switcher lists them. */
   workspaces?: Workspace[];
   startedAt: string;
+  /** Set when the app sat idle too long; the page stays, behind a password. */
+  lockedAt?: string;
+  /** Wrong passwords since it locked. */
+  unlockTries?: number;
 }

@@ -9,7 +9,9 @@ import { Kbd, KbdGroup } from "@/components/base/kbd";
 import { toast } from "@/components/base/toast";
 import { useToggleTheme } from "@/components/providers/theme-provider";
 import { isTypingTarget } from "@/hooks/use-theme-hotkey";
+import { useIdle } from "@/features/auth/idle";
 import { useSession } from "@/features/auth/session";
+import { SessionLock } from "@/features/auth/session-lock";
 import { modules } from "@/features/modules";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
@@ -30,12 +32,20 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { state, signOut, switchWorkspace } = useSession();
+  const { state, signOut, switchWorkspace, lock, unlock } = useSession();
   const toggleTheme = useToggleTheme();
   const [rail, setRail] = useStoredFlag("caesura:rail");
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
   const inbox = useInbox();
+  const locked = state.status === "in" && !!state.session.lockedAt;
+  useIdle(() => void lock(), { off: state.status !== "in" || locked });
+  // Signing out lets the frame fade before sign-in takes its place.
+  const leave = () => {
+    setLeaving(true);
+    setTimeout(() => void signOut(), reduce ? 0 : 200);
+  };
   const current = modules.find((m) => pathname === m.href || pathname.startsWith(`${m.href}/`));
   // Opening a record puts it at the top of Recent.
   const place = useCurrentPlace();
@@ -49,6 +59,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   };
 
   const onKey = React.useEffectEvent((e: KeyboardEvent) => {
+    if (locked) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "k") {
       e.preventDefault();
@@ -61,7 +72,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   // G, then a module's letter, jumps there.
   const pendingG = React.useRef(0);
   const onJump = React.useEffectEvent((e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || palette) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || palette || locked) return;
     const k = e.key.toLowerCase();
     if (k === "g") {
       pendingG.current = e.timeStamp;
@@ -94,11 +105,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   );
 
   const account = (compact: boolean) => (
-    <AccountMenu compact={compact} onShowShortcuts={openShortcuts} onSignOut={() => void signOut()} onSwitch={switchWorkspace} onToggleTheme={toggleTheme} session={session} unreadIn={inbox.unreadIn} />
+    <AccountMenu compact={compact} onShowShortcuts={openShortcuts} onSignOut={leave} onSwitch={switchWorkspace} onToggleTheme={toggleTheme} session={session} unreadIn={inbox.unreadIn} />
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className={cn("flex h-dvh overflow-hidden bg-background transition-opacity duration-(--duration-base) ease-(--ease-out)", leaving && "pointer-events-none opacity-0")}>
       <aside
         className={cn(
           "hidden shrink-0 flex-col gap-4 border-r bg-sidebar p-2 transition-[width] duration-(--duration-base) ease-(--ease-out) md:flex",
@@ -157,16 +168,17 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
 
-      <Shortcuts current={current} />
+      {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} session={session} /> : <Shortcuts current={current} />}
       <CommandPalette
         onOpenChange={setPalette}
         onShowShortcuts={openShortcuts}
-        onSignOut={() => void signOut()}
+        onLock={() => void lock()}
+        onSignOut={leave}
         onSwitchWorkspace={(id) => switchWorkspace(id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That workspace didn't open"))}
         onTogglePin={canPin ? togglePin : undefined}
         onToggleRail={() => setRail((r) => !r)}
         onToggleTheme={toggleTheme}
-        open={palette}
+        open={palette && !locked}
         pinned={isPinned}
         session={session}
       />

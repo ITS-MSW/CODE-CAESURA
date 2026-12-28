@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -16,6 +16,7 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
   onToggleRail: () => void;
   onSignOut: () => void;
+  onLock: () => void;
   onShowShortcuts: () => void;
   session: Session;
   onSwitchWorkspace: (id: string) => void;
@@ -24,7 +25,7 @@ interface CommandPaletteProps {
   pinned: boolean;
 }
 
-const ACTIONS = { pin: "action:pin", rail: "action:rail", shortcuts: "action:shortcuts", signOut: "action:sign-out", theme: "action:theme" } as const;
+const ACTIONS = { lock: "action:lock", pin: "action:pin", rail: "action:rail", shortcuts: "action:shortcuts", signOut: "action:sign-out", theme: "action:theme" } as const;
 const SWITCH = "workspace:";
 const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: UsersIcon, kind: "member", label: "Members" },
@@ -38,7 +39,7 @@ const MIN_QUERY = 2;
  * ⌘K: jump to a module, a recent page or any member, booking or invoice,
  * or run an app action. Opens instantly, no animation.
  */
-export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail, onSignOut, onShowShortcuts, session, onSwitchWorkspace, onTogglePin, pinned }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail, onSignOut, onLock, onShowShortcuts, session, onSwitchWorkspace, onTogglePin, pinned }: CommandPaletteProps) {
   const router = useRouter();
   const { recent } = usePlaces();
   const [query, setQuery] = React.useState("");
@@ -68,6 +69,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
     else if (value === ACTIONS.rail) onToggleRail();
     else if (value === ACTIONS.signOut) onSignOut();
     else if (value === ACTIONS.pin) onTogglePin?.();
+    else if (value === ACTIONS.lock) onLock();
     else if (value === ACTIONS.shortcuts) onShowShortcuts();
     else if (value.startsWith(SWITCH)) onSwitchWorkspace(value.slice(SWITCH.length));
     else if (value.startsWith("record:")) {
@@ -162,6 +164,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
               <KeyRoundIcon className="size-4 text-muted-foreground" />
               <span className="flex-1">Keyboard shortcuts</span>
               <Kbd>?</Kbd>
+            </CommandItem>
+            <CommandItem keywords={["away", "idle", "screen"]} label="Lock the app" value={ACTIONS.lock}>
+              <LockIcon className="size-4 text-muted-foreground" />
+              <span className="flex-1">Lock the app</span>
             </CommandItem>
             <CommandItem keywords={["log out"]} label="Sign out" value={ACTIONS.signOut}>
               <LogOutIcon className="size-4 text-muted-foreground" />

@@ -11,12 +11,17 @@ export interface AuthService {
   start(workspace: Workspace): Promise<Session>;
   /** Moves the session to another of its workspaces. */
   switchWorkspace(id: string): Promise<Session>;
+  /** Keeps the session but asks for the password before anything else, after sitting idle. */
+  lock(): Promise<Session | null>;
+  /** Opens a locked session again. Too many wrong passwords end it. */
+  unlock(password: string): Promise<Session>;
   /** Changes the signed-in person's name or email, after Settings saved them. */
   updateUser(user: Partial<Session["user"]>): Promise<Session | null>;
   signOut(): Promise<void>;
 }
 
 const sessions = createMockStore<Session | null>("session", () => null);
+const UNLOCK_TRIES = 5;
 const workspaces = (): Workspace[] => demo.workspaces.map(({ id, name }) => ({ id, name }));
 
 export const authService: AuthService = {
@@ -29,6 +34,13 @@ export const authService: AuthService = {
       return next;
     }
     return session;
+  },
+  lock: async () => {
+    const current = sessions.read();
+    if (!current || current.lockedAt) return current;
+    const next = { ...current, lockedAt: new Date().toISOString(), unlockTries: 0 };
+    sessions.write(next);
+    return next;
   },
   screen: async () => {
     await latency();
@@ -47,6 +59,23 @@ export const authService: AuthService = {
     const next = { ...current, workspace };
     sessions.write(next);
     return next;
+  },
+  unlock: async (password) => {
+    await latency();
+    const current = sessions.read();
+    if (!current) throw new Error("Your session ended. Sign in again.");
+    if (password !== demo.account.password) {
+      const tries = (current.unlockTries ?? 0) + 1;
+      if (tries >= UNLOCK_TRIES) {
+        sessions.write(null);
+        throw new Error("Too many tries. Sign in again.");
+      }
+      sessions.write({ ...current, unlockTries: tries });
+      throw new Error(UNLOCK_TRIES - tries === 1 ? "That password isn't right. One more try." : "That password isn't right.");
+    }
+    const { lockedAt: _, unlockTries: __, ...open } = current;
+    sessions.write(open);
+    return open;
   },
   updateUser: async (user) => {
     await latency();
