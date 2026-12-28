@@ -1,7 +1,9 @@
 import type { FinanceDashboardProps } from "@/components/screens/finance-dashboard";
+import type { InvoiceEditorProps } from "@/components/screens/invoice-editor";
 import type { Payment, PaymentsProps } from "@/components/screens/payments";
 import type { Receivable, ReceivablesProps } from "@/components/screens/receivables";
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
+import { invoiceEditor } from "@/demo/screens/invoice-editor";
 import { payments as paymentsDemo } from "@/demo/screens/payments";
 import { receivables as receivablesDemo } from "@/demo/screens/receivables";
 import { createMockStore, latency } from "@/lib/mock/store";
@@ -9,6 +11,7 @@ import { createMockStore, latency } from "@/lib/mock/store";
 export type PaymentsData = Omit<PaymentsProps, "className">;
 export type ReceivablesData = Omit<ReceivablesProps, "className">;
 export type RevenueData = Omit<FinanceDashboardProps, "className">;
+export type InvoiceDraftData = Omit<InvoiceEditorProps, "className">;
 
 export interface RefundInput {
   amount: number;
@@ -28,6 +31,8 @@ export interface BillingService {
   remind(id: string): Promise<Receivable>;
   /** Recurring revenue month by month, and the biggest payers. */
   revenue(): Promise<RevenueData>;
+  /** What a new invoice starts from: members, catalog, and numbers that run on from every invoice issued. */
+  invoiceDraft(): Promise<InvoiceDraftData>;
 }
 
 type PaymentsState = PaymentsData & { arrived?: boolean };
@@ -35,11 +40,18 @@ type PaymentsState = PaymentsData & { arrived?: boolean };
 const paymentsStore = createMockStore<PaymentsState>("billing:payments", () => paymentsDemo);
 const receivablesStore = createMockStore<ReceivablesData>("billing:receivables", () => receivablesDemo);
 const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
+const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => invoiceEditor);
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const refundedOf = (p: Payment) => (p.refunds ?? []).reduce((n, r) => n + r.amount, 0);
 const euros = (currency: string, n: number) => new Intl.NumberFormat("en-IE", { currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, style: "currency" }).format(n);
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** The next number in a run, past every number already used with that prefix. */
+function nextInRun(run: { prefix: string; next: number }, used: string[]) {
+  const taken = used.filter((n) => n.startsWith(run.prefix)).map((n) => Number(n.slice(run.prefix.length)));
+  return Math.max(run.next, ...taken.filter(Number.isFinite).map((n) => n + 1));
+}
 
 function findPayment(id: string) {
   const payment = paymentsStore.read().payments.find((p) => p.id === id);
@@ -62,6 +74,18 @@ function changeReceivable(id: string, change: (r: Receivable, today: string) => 
 }
 
 export const billingService: BillingService = {
+  invoiceDraft: async () => {
+    await latency();
+    const draft = invoiceStore.read();
+    // Numbers on open invoices count as used too, so a new one never repeats them.
+    const used = [...new Set([...draft.used, ...receivablesStore.read().invoices.map((r) => r.number)])];
+    return {
+      ...draft,
+      creditSequence: { ...draft.creditSequence, next: nextInRun(draft.creditSequence, used) },
+      sequence: { ...draft.sequence, next: nextInRun(draft.sequence, used) },
+      used,
+    };
+  },
   markPaid: async (id) => {
     await latency();
     return changeReceivable(id, (r) => {
