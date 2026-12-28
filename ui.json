@@ -1,0 +1,562 @@
+{
+  "items": {
+    "alert-dialog": {
+      "files": {
+        "components/base/alert-dialog.tsx": "1d05ab7327d1eda1"
+      }
+    },
+    "appearance": {
+      "files": {
+        "components/providers/appearance.tsx": "78362e9a0edf8ca2"
+      }
+    },
+    "auth-demo": {
+      "files": {
+        "demo/screens/auth.ts": "57bd650e5c1c4951"
+      }
+    },
+    "auth-screen": {
+      "files": {
+        "components/screens/auth.tsx": "be450fe5a138719a"
+      }
+    },
+    "avatar": {
+      "files": {
+        "components/base/avatar.tsx": "35e5169cef3d6fc0"
+      }
+    },
+    "bklit": {
+      "files": {
+        "components/charts/bklit/animation.ts": "98dcb7a51aff0ae3",
+        "components/charts/bklit/arc-geometry.ts": "aca66bf1dad2caf6",
+        "components/charts/bklit/arc-path.ts": "4a61449d473f6c72",
+        "components/charts/bklit/area-chart-loading.tsx": "52b326f4be8e60bb",
+        "components/charts/bklit/area-chart.tsx": "b0e4bf0d90e9cdd3",
+        "components/charts/bklit/area-gradient-defs.tsx": "c9a806cb7a529a77",
+        "components/charts/bklit/area-stack.ts": "634ef5e6cb807047",
+        "components/charts/bklit/area-value-label-layout.ts": "11753065b51f0a40",
+        "components/charts/bklit/area-value-labels.tsx": "2544cb6d717a0bda",
+        "components/charts/bklit/area.tsx": "383ff63c0d1a4be8",
+        "components/charts/bklit/background.tsx": "01405843abc77a1b",
+        "components/charts/bklit/band-config.ts": "33ac4a3361d0ea01",
+        "components/charts/bklit/band-geometry.ts": "a353e81af219d6ad",
+        "components/charts/bklit/band.tsx": "419e09c2bcd168a1",
+        "components/charts/bklit/bar-chart-loading.tsx": "1308a679f6185d89",
+        "components/charts/bklit/bar-chart.tsx": "e82a7deb1f489ba5",
+        "components/charts/bklit/bar-depth-geometry.ts": "dce3598a113b676e",
+        "components/charts/bklit/bar-lollipop.tsx": "89a43f52c85f5252",
+        "components/charts/bklit/bar-squares-layout.ts": "eaea7f00696b5d1c",
+        "components/charts/bklit/bar-squares.tsx": "7d0868cf565f4f94",
+        "components/charts/bklit/bar-value-label-layout.ts": "4b9e6a707c6d2d45",
+        "components/charts/bklit/bar-whisker.tsx": "740ca81acf09b699",
+        "components/charts/bklit/bar-x-axis.tsx": "08b73696268531d4",
+        "components/charts/bklit/bar-y-axis.tsx": "5cad8960cdb3b4f4",
+        "components/charts/bklit/bar.tsx": "3252e015808746df",
+        "components/charts/bklit/bollinger.ts": "f308fb5893090bec",
+        "components/charts/bklit/box-plot-chart-example.tsx": "c8fafd5cd42e70b1",
+        "components/charts/bklit/box-plot.ts": "442ba96364a2a62e",
+        "components/charts/bklit/candlestick-chart.tsx": "8d7473a6196e4b68",
+        "components/charts/bklit/candlestick.tsx": "333365bdbb139718",
+        "components/charts/bklit/chart-center-typography.ts": "5b76892ad167d83f",
+        "components/charts/bklit/chart-child-passthrough.ts": "8dca306bda1304cd",
+        "components/charts/bklit/chart-config-context.tsx": "65c9fae029556283",
+        "components/charts/bklit/chart-context.tsx": "180daed535907a21",
+        "components/charts/bklit/chart-defs.ts": "f3f5f78b91324102",
+        "components/charts/bklit/chart-formatters.ts": "253bb94195523745",
+        "components/charts/bklit/chart-legend-hover.tsx": "fb31f3648fed0aba",
+        "components/charts/bklit/chart-loading-label.tsx": "9c1113e25e5918cf",
+        "components/charts/bklit/chart-parent-size.tsx": "68288821d399a623",
+        "components/charts/bklit/chart-phase.ts": "27b73abbe9f8a29b",
+        "components/charts/bklit/chart-reveal-clip.tsx": "f549054712dd8edf",
+        "components/charts/bklit/chart-scale.ts": "50cf8193194aa059",
+        "components/charts/bklit/chart-stat-flow.tsx": "afe695af552f547a",
+        "components/charts/bklit/composed-chart.tsx": "ec0724e50cc69a60",
+        "components/charts/bklit/crosshair-store.ts": "0f37a155ec67d0d5",
+        "components/charts/bklit/dash-tail-stroke.tsx": "42e25bc552b9eab9",
+        "components/charts/bklit/date-pill-store.ts": "306612a83df6cbde",
+        "components/charts/bklit/date-ranges.ts": "64010876fb5eb009",
+        "components/charts/bklit/deadline.tsx": "bb80c85ac119b273",
+        "components/charts/bklit/decimate-time-series.ts": "05d8b780f6a8b164",
+        "components/charts/bklit/dither/dither-core.ts": "f338a020b8ba64fc",
+        "components/charts/bklit/fade-edges.ts": "e0b343ded382060b",
+        "components/charts/bklit/fast-path.ts": "791a461501133edc",
+        "components/charts/bklit/filter-data-by-x-domain.ts": "cd4262b0f5bb84c5",
+        "components/charts/bklit/funnel-chart.tsx": "d24bdfe7cd38f44a",
+        "components/charts/bklit/gantt/gantt-axis.tsx": "ab60cd355712521a",
+        "components/charts/bklit/gantt/gantt-bars.tsx": "82c072e9696a4a1d",
+        "components/charts/bklit/gantt/gantt-chart.tsx": "331aea7dd266aeaf",
+        "components/charts/bklit/gantt/gantt-connect.tsx": "8c048b4e6fbd5842",
+        "components/charts/bklit/gantt/gantt-context.tsx": "aea2cddd7d2a9e7d",
+        "components/charts/bklit/gantt/gantt-css.ts": "e1e73652ebe9a945",
+        "components/charts/bklit/gantt/gantt-deadline.tsx": "f08b635496961c1a",
+        "components/charts/bklit/gantt/gantt-dependencies.tsx": "3855ddfe78173f82",
+        "components/charts/bklit/gantt/gantt-fill.tsx": "9d95a4eb06d1e23d",
+        "components/charts/bklit/gantt/gantt-grid.tsx": "24d6ecfe27804e14",
+        "components/charts/bklit/gantt/gantt-header.tsx": "f992f54112d997a3",
+        "components/charts/bklit/gantt/gantt-labels.tsx": "f589690de920a307",
+        "components/charts/bklit/gantt/gantt-links.ts": "a1b61ed123a4fe0f",
+        "components/charts/bklit/gantt/gantt-pan.ts": "ea08deef73e67c80",
+        "components/charts/bklit/gantt/gantt-rows.ts": "3d0d1a7cca11db4a",
+        "components/charts/bklit/gantt/gantt-scale-toggle.tsx": "193b77c93cf63b5d",
+        "components/charts/bklit/gantt/gantt-scales.ts": "977d4ae331afb764",
+        "components/charts/bklit/gantt/gantt-today.tsx": "c6cf32d7b9b3f5b1",
+        "components/charts/bklit/gantt/gantt-tooltip.tsx": "9301019f41952714",
+        "components/charts/bklit/gantt/gantt-viewport.ts": "63e8aa355ca67336",
+        "components/charts/bklit/gantt/gantt-weekends.tsx": "599146e5276b0641",
+        "components/charts/bklit/gantt/index.ts": "c2754f4c4fce902d",
+        "components/charts/bklit/gauge-arc-layers.tsx": "0da9e93a1aefb174",
+        "components/charts/bklit/gauge-dial.tsx": "4eb957fcd177ffcc",
+        "components/charts/bklit/gauge-label-layout.tsx": "afc360b12ccf4f44",
+        "components/charts/bklit/gauge.tsx": "b1dfa47ac98a1e33",
+        "components/charts/bklit/generate-chart-skeleton-data.ts": "7673a08792a76231",
+        "components/charts/bklit/gradients.tsx": "9f1ad2e926c02661",
+        "components/charts/bklit/grid-lines.tsx": "e90a6c6816272651",
+        "components/charts/bklit/grid.tsx": "f20a6d9bcae986db",
+        "components/charts/bklit/heatmap/generate-heatmap-skeleton-data.ts": "6ee598efab0ed610",
+        "components/charts/bklit/heatmap/heatmap-animation.ts": "6e94cdd4395ae324",
+        "components/charts/bklit/heatmap/heatmap-cells.tsx": "5ef6d7b802c47eb6",
+        "components/charts/bklit/heatmap/heatmap-chart-loading.tsx": "28e43ffed3fff820",
+        "components/charts/bklit/heatmap/heatmap-chart.tsx": "cfe4e1f66c8af05b",
+        "components/charts/bklit/heatmap/heatmap-colors.ts": "92fdd2d613e23c40",
+        "components/charts/bklit/heatmap/heatmap-context.tsx": "ce276e0c1b32a2d5",
+        "components/charts/bklit/heatmap/heatmap-legend-gradient.tsx": "260a393ebe3bf44b",
+        "components/charts/bklit/heatmap/heatmap-legend-swatch.tsx": "6d2ed88782936520",
+        "components/charts/bklit/heatmap/heatmap-legend.tsx": "f8c45c5de573e321",
+        "components/charts/bklit/heatmap/heatmap-pattern-defs.tsx": "d0f1e3e28bcd6475",
+        "components/charts/bklit/heatmap/heatmap-rect-cells.ts": "55171462ad665856",
+        "components/charts/bklit/heatmap/heatmap-resolve-separator.ts": "568a445ee445f7f8",
+        "components/charts/bklit/heatmap/heatmap-separator.tsx": "6b852251e631cac9",
+        "components/charts/bklit/heatmap/heatmap-tooltip.tsx": "6fade7b49a4777a5",
+        "components/charts/bklit/heatmap/heatmap-utils.ts": "fda74631f2bce13c",
+        "components/charts/bklit/heatmap/heatmap-x-axis.tsx": "63a0666d70f7321f",
+        "components/charts/bklit/heatmap/heatmap-y-axis.tsx": "a673745ba7dd63a1",
+        "components/charts/bklit/heatmap/index.ts": "ce6290426c6a9dcd",
+        "components/charts/bklit/highlight-segment-bounds.ts": "017bf84de897c5a1",
+        "components/charts/bklit/highlight-segment.tsx": "c0a857ec33699fc2",
+        "components/charts/bklit/indicator-fade.ts": "e2d87a04e32b40e9",
+        "components/charts/bklit/legend/index.ts": "cde654610328d66e",
+        "components/charts/bklit/legend/legend-context.tsx": "785bd323125e1411",
+        "components/charts/bklit/legend/legend-item.tsx": "73a127f0236f9e2d",
+        "components/charts/bklit/legend/legend-label.tsx": "4975d53b4a599a9b",
+        "components/charts/bklit/legend/legend-marker.tsx": "f91d8bf85aca881f",
+        "components/charts/bklit/legend/legend-progress.tsx": "2ed4ed9cfbf9eb16",
+        "components/charts/bklit/legend/legend-value.tsx": "c391e602d34d73b5",
+        "components/charts/bklit/legend/legend.tsx": "33da2349a70d3eb4",
+        "components/charts/bklit/line-backdrop.tsx": "c15f65138b119a86",
+        "components/charts/bklit/line-chart-loading.tsx": "cef4f4c7d098947d",
+        "components/charts/bklit/line-chart.tsx": "b2b6727f0ff6d9a3",
+        "components/charts/bklit/line-loading-pulse.tsx": "02ea7368a8041424",
+        "components/charts/bklit/line-loading-timing.ts": "e2328b4a95020140",
+        "components/charts/bklit/line-path.tsx": "2f172aca4fd6d1be",
+        "components/charts/bklit/line-series-terminal-marker.tsx": "1885fe3e48f5a577",
+        "components/charts/bklit/line.tsx": "97a855cc56d038cd",
+        "components/charts/bklit/live-line-chart.tsx": "04b2e8eee069d50a",
+        "components/charts/bklit/live-line.tsx": "3fad9cae5d57259a",
+        "components/charts/bklit/live-x-axis.tsx": "3c1d1e793ee63975",
+        "components/charts/bklit/live-y-axis.tsx": "6ad619d4c4c4af42",
+        "components/charts/bklit/loading-sweep.tsx": "925e2e7b294368a7",
+        "components/charts/bklit/local-point.ts": "c29d7cb9392572b5",
+        "components/charts/bklit/motion-utils.ts": "e1df86583c3481f8",
+        "components/charts/bklit/notch-gauge-shared.ts": "e83467b31df4f57a",
+        "components/charts/bklit/path-stroke-utils.ts": "3eb097eddf0f2385",
+        "components/charts/bklit/pattern-area.tsx": "1d0a838b586d7694",
+        "components/charts/bklit/pattern-preset.tsx": "f9c24cc850f5846b",
+        "components/charts/bklit/pattern-tile.tsx": "cdf35258ac1cc80a",
+        "components/charts/bklit/patterns/circles.tsx": "b497df0e82efea49",
+        "components/charts/bklit/patterns/constants.ts": "797b9d6ae5dd9213",
+        "components/charts/bklit/patterns/hexagons.tsx": "5700e2aaa0a9e86e",
+        "components/charts/bklit/patterns/index.ts": "8e693999038bcdee",
+        "components/charts/bklit/patterns/lines.tsx": "dce3e67b0e756552",
+        "components/charts/bklit/patterns/path.tsx": "7029f603c3b1f7be",
+        "components/charts/bklit/patterns/pattern.tsx": "a04e7bbbb0b0713f",
+        "components/charts/bklit/patterns/waves.tsx": "7e21b37a1b4e5b65",
+        "components/charts/bklit/pie-center-shell.tsx": "e717ffc06b241d80",
+        "components/charts/bklit/pie-center.tsx": "29ad48f95924e0aa",
+        "components/charts/bklit/pie-chart.tsx": "0c25ad722c168542",
+        "components/charts/bklit/pie-context.tsx": "e6d3ed2540cc3ef0",
+        "components/charts/bklit/pie-slice.tsx": "d01d02738c2bc756",
+        "components/charts/bklit/pie-ticks.tsx": "619be45112728afa",
+        "components/charts/bklit/polar-frame-context.ts": "5c46dfeb81778e0f",
+        "components/charts/bklit/profit-loss-legend-hover.tsx": "bb3f364e1354a310",
+        "components/charts/bklit/profit-loss-legend.tsx": "e6398949819e487e",
+        "components/charts/bklit/profit-loss-line.tsx": "df1464054dfcf506",
+        "components/charts/bklit/profit-loss-segments.ts": "8ef6808285715cce",
+        "components/charts/bklit/projection-config.ts": "fb7e04bbaac83119",
+        "components/charts/bklit/projection-line-end-marker.tsx": "a30f9c2006f21ed6",
+        "components/charts/bklit/projection-line.tsx": "b52bf1f4ff6c2083",
+        "components/charts/bklit/projection-utils.ts": "8217058263dff3ce",
+        "components/charts/bklit/radar-area.tsx": "14966e7a3ee782c0",
+        "components/charts/bklit/radar-axis.tsx": "33f2012381a64334",
+        "components/charts/bklit/radar-chart.tsx": "5d9e163a4e88cdaf",
+        "components/charts/bklit/radar-context.tsx": "fa36c1496c6ff874",
+        "components/charts/bklit/radar-grid.tsx": "3ff79c746eab6c4d",
+        "components/charts/bklit/radar-labels.tsx": "2ee281d97f345086",
+        "components/charts/bklit/radial-area.tsx": "050b07260a2d14a4",
+        "components/charts/bklit/radial-axis.tsx": "717f359ec4fc2a8f",
+        "components/charts/bklit/radial-bar.tsx": "92d7af3f464f3503",
+        "components/charts/bklit/radial-center.tsx": "269e007d3ee9f86a",
+        "components/charts/bklit/radial-chart.tsx": "9878a869087ff1d9",
+        "components/charts/bklit/radial-dot-bar-layout.ts": "0a4b090248b346d0",
+        "components/charts/bklit/radial-dot-bar.tsx": "b129dd7eccd7ce4c",
+        "components/charts/bklit/radial-geometry.ts": "62dcae9a40d15d76",
+        "components/charts/bklit/radial-legend.tsx": "3ea2c4f03bb18322",
+        "components/charts/bklit/radial-line.tsx": "520ecc4b20cd807f",
+        "components/charts/bklit/radial-ring-bar.tsx": "08a66bede3a0538b",
+        "components/charts/bklit/radial-scrubber.tsx": "0f2d433a5f2a16da",
+        "components/charts/bklit/radial-series-color.ts": "4da5333616dfb384",
+        "components/charts/bklit/reference-area-config.ts": "1898a5889c7e59ce",
+        "components/charts/bklit/reference-area-geometry.ts": "1cc5c848b8ad0c12",
+        "components/charts/bklit/reference-area-registration-context.tsx": "1bdf081f8d454f6e",
+        "components/charts/bklit/responsive-chart-label-count.ts": "b34a2a6c060c66f3",
+        "components/charts/bklit/ring-center.tsx": "93a9fe44d912041a",
+        "components/charts/bklit/ring-chart.tsx": "cfda82ece056c662",
+        "components/charts/bklit/ring-context.tsx": "ac9c17322302b5dd",
+        "components/charts/bklit/ring-grid.tsx": "51f2fa1f4b919351",
+        "components/charts/bklit/ring-labels.tsx": "06ee90599cfeacf3",
+        "components/charts/bklit/ring.tsx": "5933935174a70123",
+        "components/charts/bklit/sankey/index.ts": "d23c498a433d3a98",
+        "components/charts/bklit/sankey/sankey-chart.tsx": "57d7b92473e9d8be",
+        "components/charts/bklit/sankey/sankey-context.tsx": "2f50fd352175c06e",
+        "components/charts/bklit/sankey/sankey-link.tsx": "c193e7f3617d69f1",
+        "components/charts/bklit/sankey/sankey-node.tsx": "54b3bcb5f15c318b",
+        "components/charts/bklit/sankey/sankey-tooltip.tsx": "0311abefd5383311",
+        "components/charts/bklit/scatter-chart-shell.tsx": "572928670ae2ce2c",
+        "components/charts/bklit/scatter-chart.tsx": "c649c6da1906bcab",
+        "components/charts/bklit/scatter-jitter.ts": "c952d999c3103c7b",
+        "components/charts/bklit/scatter-svg.ts": "4a93f68bcf49859c",
+        "components/charts/bklit/scatter.tsx": "8fa511dce21e8c99",
+        "components/charts/bklit/segment.tsx": "5c68e56aa50867c8",
+        "components/charts/bklit/series-bar-layout.ts": "3e834065bf086275",
+        "components/charts/bklit/series-bar.tsx": "60c230c47322b3fe",
+        "components/charts/bklit/series-dash-tail-overlay.tsx": "62425aae177b81d3",
+        "components/charts/bklit/series-highlight-layer.tsx": "6cc8e62338e19aa2",
+        "components/charts/bklit/series-hover-dim.tsx": "1c1adac0a67cab73",
+        "components/charts/bklit/series-markers.tsx": "d788dd941756b46f",
+        "components/charts/bklit/series-path-utils.ts": "6a29c55622deadc5",
+        "components/charts/bklit/series-point-marker.tsx": "dc2a884ba9265609",
+        "components/charts/bklit/shimmering-text.tsx": "cbbc438c74948f2a",
+        "components/charts/bklit/sparkline-geometry.ts": "847285ce1b37f268",
+        "components/charts/bklit/sparkline.tsx": "3e70586785d374fe",
+        "components/charts/bklit/static-chart-preview-context.tsx": "231d750e55824c86",
+        "components/charts/bklit/sunburst-breadcrumb.tsx": "3ef85019e988325d",
+        "components/charts/bklit/sunburst-center.tsx": "22cc718b096d4d88",
+        "components/charts/bklit/sunburst-chart.tsx": "a7cd3557d26d261a",
+        "components/charts/bklit/sunburst-context.tsx": "d38f367fc4681439",
+        "components/charts/bklit/sunburst-data.ts": "de11b830b769aa4f",
+        "components/charts/bklit/sunburst-hint.tsx": "e736384fb06e9857",
+        "components/charts/bklit/sunburst-labels.tsx": "ef9148884710d7d8",
+        "components/charts/bklit/sunburst-segment.tsx": "26faa0571822c522",
+        "components/charts/bklit/sunburst.ts": "8813fb2162b1301b",
+        "components/charts/bklit/time-series-chart-shell.tsx": "07d04ccbd0b1bda4",
+        "components/charts/bklit/tooltip/chart-tooltip.tsx": "d392d9cc7b87405d",
+        "components/charts/bklit/tooltip/cursor-tooltip-box.tsx": "5f58a42b062277ea",
+        "components/charts/bklit/tooltip/date-ticker.tsx": "d098f4f783a0a6c5",
+        "components/charts/bklit/tooltip/index.ts": "308b566c21ea897d",
+        "components/charts/bklit/tooltip/liquid-glass.tsx": "9450fe7a65458c6d",
+        "components/charts/bklit/tooltip/tooltip-box.tsx": "a8cfbd767bcee9be",
+        "components/charts/bklit/tooltip/tooltip-content.tsx": "a1a8302d5d023a30",
+        "components/charts/bklit/tooltip/tooltip-dot.tsx": "e989e6a70baabaf4",
+        "components/charts/bklit/tooltip/tooltip-indicator.tsx": "3e82e8ca950e5bf5",
+        "components/charts/bklit/tooltip/use-delayed-tooltip-data.ts": "23362df0d4e2e8d0",
+        "components/charts/bklit/tooltip/use-velocity-stretch.ts": "dceaf6ec4b0ded21",
+        "components/charts/bklit/use-animated-band.ts": "dc6d334ed05a3289",
+        "components/charts/bklit/use-animated-series-path.ts": "e852e017afdb09ec",
+        "components/charts/bklit/use-animated-y-domains.ts": "6c5b6883969bc1bb",
+        "components/charts/bklit/use-category-slots.ts": "51b0de06b0d182c4",
+        "components/charts/bklit/use-chart-interaction.ts": "94dc3b2aa0288401",
+        "components/charts/bklit/use-chart-phase-orchestrator.ts": "0adccdadf7491d6a",
+        "components/charts/bklit/use-drawn-keys.ts": "6fd7df5a4dbb6a75",
+        "components/charts/bklit/use-enter-complete.ts": "f237dc0a73b6bfe7",
+        "components/charts/bklit/use-grid-shimmer.ts": "cc3f402c8b6215fc",
+        "components/charts/bklit/use-highlight-segment.ts": "96d196f0d15d1f8e",
+        "components/charts/bklit/use-hydrated-reduced-motion.ts": "56bb72621e352f52",
+        "components/charts/bklit/use-mount-progress.ts": "b92d47c939375b37",
+        "components/charts/bklit/use-resolved-chart-children.ts": "9e99d593b2e6da0a",
+        "components/charts/bklit/use-scatter-chart-interaction.ts": "570e19e322a33cbe",
+        "components/charts/bklit/use-scheduled-tooltip.ts": "2d4d3e1e831f92c3",
+        "components/charts/bklit/use-value-morph.ts": "cc5beec84aec072f",
+        "components/charts/bklit/visx-pattern.tsx": "9bb6e85d5fa097c4",
+        "components/charts/bklit/waterfall-chart-example.tsx": "8c4dfdc1d5e907b1",
+        "components/charts/bklit/waterfall.ts": "c5bfe93e7c49d4a4",
+        "components/charts/bklit/weekends.tsx": "bffad78bd251298c",
+        "components/charts/bklit/x-axis-hover.ts": "9a1733e5cde22469",
+        "components/charts/bklit/x-axis.tsx": "37eef525455e14c3",
+        "components/charts/bklit/y-axis-scales.ts": "c10d1cbcdf282294",
+        "components/charts/bklit/y-axis-ticks.ts": "2b8b5eae899adca3",
+        "components/charts/bklit/y-axis.tsx": "ba4f77c6f40959fe",
+        "components/charts/bklit/y-domain-utils.ts": "27446af24c323745"
+      }
+    },
+    "bookings-calendar-demo": {
+      "files": {
+        "demo/screens/bookings-calendar.ts": "1bc27eb800c596ae"
+      }
+    },
+    "bookings-calendar-screen": {
+      "files": {
+        "components/screens/bookings-calendar.tsx": "435bc57286a68034"
+      }
+    },
+    "bridge-chart": {
+      "files": {
+        "components/charts/bridge-chart.tsx": "251c02f3d0e7f2ab"
+      }
+    },
+    "button": {
+      "files": {
+        "components/base/button.tsx": "545103a0f34cc5f1"
+      }
+    },
+    "caesura-button": {
+      "files": {
+        "components/base/caesura-button.tsx": "cf399b41eb6a0880"
+      }
+    },
+    "checkbox": {
+      "files": {
+        "components/base/checkbox.tsx": "f08cf75db4f453eb"
+      }
+    },
+    "code-entry": {
+      "files": {
+        "components/base/code-entry.tsx": "db88ac013323e664"
+      }
+    },
+    "command": {
+      "files": {
+        "components/base/command.tsx": "5edd250ae698ea3e"
+      }
+    },
+    "content-swap": {
+      "files": {
+        "components/base/content-swap.tsx": "9f9735b05897c5c5"
+      }
+    },
+    "dialog": {
+      "files": {
+        "components/base/dialog.tsx": "79f27ba5acaa7c0e"
+      }
+    },
+    "empty": {
+      "files": {
+        "components/base/empty.tsx": "c0011196db10ef5b"
+      }
+    },
+    "facet-list": {
+      "files": {
+        "components/base/facet-list.tsx": "969a710249f8473b"
+      }
+    },
+    "field": {
+      "files": {
+        "components/base/field.tsx": "8ae40679972b7059"
+      }
+    },
+    "filter-chips": {
+      "files": {
+        "components/base/filter-chips.tsx": "34ad3169f728efe4"
+      }
+    },
+    "finance-dashboard-demo": {
+      "files": {
+        "demo/screens/finance-dashboard.ts": "7256ea4d41dee1b9"
+      }
+    },
+    "finance-dashboard-screen": {
+      "files": {
+        "components/screens/finance-dashboard.tsx": "5c3a0be10c47b67b"
+      }
+    },
+    "glide-pill": {
+      "files": {
+        "components/base/glide-pill.tsx": "d445173f2e53a875"
+      }
+    },
+    "gradient-avatar": {
+      "files": {
+        "components/base/gradient-avatar.tsx": "55bbe803c73609c7"
+      }
+    },
+    "icons": {
+      "files": {
+        "components/base/icons.tsx": "96463d1c89a05b80"
+      }
+    },
+    "input": {
+      "files": {
+        "components/base/input.tsx": "079457b7c1b4667e"
+      }
+    },
+    "kbd": {
+      "files": {
+        "components/base/kbd.tsx": "4e1b56f44576c158"
+      }
+    },
+    "member-directory-demo": {
+      "files": {
+        "demo/screens/member-directory.ts": "bd9b925f5f77a953"
+      }
+    },
+    "member-directory-screen": {
+      "files": {
+        "components/screens/member-directory.tsx": "35dd2987167f963a"
+      }
+    },
+    "menu": {
+      "files": {
+        "components/base/menu.tsx": "f8421c789182342f"
+      }
+    },
+    "meter": {
+      "files": {
+        "components/base/meter.tsx": "cd63f1b198270faf"
+      }
+    },
+    "money-input": {
+      "files": {
+        "components/base/money-input.tsx": "be21741124be587a"
+      }
+    },
+    "motion": {
+      "files": {
+        "lib/motion.ts": "c0df59d974d0e1f4"
+      }
+    },
+    "names": {
+      "files": {
+        "lib/names.ts": "3a6ed6416b672c3a"
+      }
+    },
+    "ops-dashboard-demo": {
+      "files": {
+        "demo/screens/ops-dashboard.ts": "38e253cc3a045d3f"
+      }
+    },
+    "ops-dashboard-screen": {
+      "files": {
+        "components/screens/ops-dashboard.tsx": "c6eaa08855b877c8"
+      }
+    },
+    "password-field": {
+      "files": {
+        "components/base/password-field.tsx": "80753923d01feae9"
+      }
+    },
+    "payments-demo": {
+      "files": {
+        "demo/screens/payments.ts": "3974bd615d6855d6"
+      }
+    },
+    "payments-screen": {
+      "files": {
+        "components/screens/payments.tsx": "d858749727bde69f"
+      }
+    },
+    "receivables-demo": {
+      "files": {
+        "demo/screens/receivables.ts": "71d07e845112333f"
+      }
+    },
+    "receivables-screen": {
+      "files": {
+        "components/screens/receivables.tsx": "8a18304579be90bd"
+      }
+    },
+    "save-bar-block": {
+      "files": {
+        "components/blocks/save-bar.tsx": "7e2209c484d98813"
+      }
+    },
+    "segmented-control": {
+      "files": {
+        "components/base/segmented-control.tsx": "0a071e010403c716"
+      }
+    },
+    "selection-bar-block": {
+      "files": {
+        "components/blocks/selection-bar.tsx": "d29925cd31a4cc9e"
+      }
+    },
+    "settings-demo": {
+      "files": {
+        "demo/screens/settings.ts": "46cf96a4c885ae76"
+      }
+    },
+    "settings-screen": {
+      "files": {
+        "components/screens/settings.tsx": "d08f73f67ceff9af"
+      }
+    },
+    "slider": {
+      "files": {
+        "components/base/slider.tsx": "75840920f8643fac"
+      }
+    },
+    "spinner": {
+      "files": {
+        "components/base/spinner.tsx": "0565af30385fa333"
+      }
+    },
+    "status-pill": {
+      "files": {
+        "components/base/status-pill.tsx": "00d68832f32b4876"
+      }
+    },
+    "switch": {
+      "files": {
+        "components/base/switch.tsx": "a4e10d99184be134"
+      }
+    },
+    "tag-input": {
+      "files": {
+        "components/base/tag-input.tsx": "b8329b2587c89cb3"
+      }
+    },
+    "textarea": {
+      "files": {
+        "components/base/textarea.tsx": "997ae1910bd0197c"
+      }
+    },
+    "theme": {
+      "files": {
+        "app/global.css": "8db9d47b7799a70b"
+      }
+    },
+    "theme-provider": {
+      "files": {
+        "components/providers/theme-provider.tsx": "1e33317623a620f4"
+      }
+    },
+    "toast": {
+      "files": {
+        "components/base/toast.tsx": "b8c9bafb66ccf52f"
+      }
+    },
+    "tooltip": {
+      "files": {
+        "components/base/tooltip.tsx": "220abe826d4f4e9b"
+      }
+    },
+    "types": {
+      "files": {
+        "lib/types.ts": "9253ee1efe46c820"
+      }
+    },
+    "use-controllable-state": {
+      "files": {
+        "hooks/use-controllable-state.ts": "3545ef6df6e5cb1b"
+      }
+    },
+    "use-theme-hotkey": {
+      "files": {
+        "hooks/use-theme-hotkey.ts": "fdf63f54f8961976"
+      }
+    },
+    "utils": {
+      "files": {
+        "lib/utils.ts": "9040e3c30704b7ba"
+      }
+    }
+  },
+  "registry": "https://code-still.vercel.app/r/{name}.json"
+}
