@@ -28,6 +28,17 @@ Who is signed in and to which workspace, held by the mock auth service.
 **Meridian Works**:
 The fictional flexible workspace company the demo data describes.
 
+**Inbox**:
+The top bar's list of things that happened in the workspace, each linking to a record.
+_Avoid_: notifications, alerts
+
+**Pinned**, **Recent**:
+Sidebar lists kept on the device: pages the person pinned, and records they opened lately.
+
+**Lock**:
+The idle screen that keeps the page and asks for the password again.
+_Avoid_: timeout, logout
+
 ## Relationships
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.

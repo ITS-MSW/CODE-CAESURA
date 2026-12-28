@@ -31,4 +31,4 @@ Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](
 
 ## Keys
 
-`lib/use-keys.ts` gives a module single-letter shortcuts that skip while typing and right after G, so they never fight the shell's jumps. Letters in use by the shell: G, D (theme), ⌘K, ⌘B.
+`lib/use-keys.ts` gives a module single-letter shortcuts that skip while typing and right after G, so they never fight the shell's jumps. Letters in use by the shell: G, D (theme), ?, ⌘K, ⌘B. List a module's own keys in `shortcuts` on its `AppModule`, and the ? sheet shows them.
