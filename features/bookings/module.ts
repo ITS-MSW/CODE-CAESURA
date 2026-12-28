@@ -1,0 +1,4 @@
+import { CalendarDaysIcon } from "@/components/base/icons";
+import type { AppModule } from "@/features/types";
+
+export const bookingsModule: AppModule = { href: "/bookings", icon: CalendarDaysIcon, id: "bookings", key: "b", keywords: ["calendar", "rooms", "events", "tours", "reservations", "schedule"], label: "Bookings" };
