@@ -9,13 +9,14 @@ import { CircleCheckIcon, CircleDashedIcon, EyeIcon, FileTextIcon, MessageSquare
 import { StatusPill, type StatusTone } from "@/components/base/status-pill";
 import { toast } from "@/components/base/toast";
 import { type DataViewBulkAction, type DataViewColumn, DataView, DataViewHighlight, type DataViewState } from "@/components/blocks/data-view";
-import { MediaLibrary } from "@/components/screens/media-library";
+import { type MediaFile, MediaLibrary } from "@/components/screens/media-library";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
-import { useSaver } from "@/lib/use-saver";
-import { docHref } from "./links";
+import { useSave, useSaver } from "@/lib/use-saver";
+import { useKeptIds } from "./kept-ids";
+import { DOC_FILE, docHref, isDocFile } from "./links";
 import { workService } from "./service";
-import type { DocRow, DocsData, DocStatus, WorkDoc } from "./types";
+import type { DocRow, DocsData, DocStatus, FilesData, WorkDoc } from "./types";
 
 const STATUSES: DocStatus[] = ["Draft", "In review", "Published"];
 const TONE: Record<DocStatus, StatusTone> = { Draft: "gray", "In review": "amber", Published: "green" };
@@ -27,14 +28,78 @@ type DocPatch = Partial<Pick<WorkDoc, "status" | "location" | "owner">>;
 const loadDocs = () => workService.docs();
 const loadFiles = () => workService.files();
 
-/** Written documents in a table, or the location's files in the media library (`?show=files`). */
+/** Written documents in a table, or the locations' files in the media library (`?show=files`). */
 export function DocumentsView({ files, onNew }: { files: boolean; onNew: () => void }) {
   return files ? <FilesView /> : <DocsView onNew={onNew} />;
 }
 
 function FilesView() {
   const resource = useResource(loadFiles);
-  return <ScreenState resource={resource}>{(data) => <MediaLibrary {...data} className="h-auto min-h-0 flex-1 rounded-none border-0" />}</ScreenState>;
+  return <ScreenState resource={resource}>{(data) => <Files data={data} reload={resource.reload} />}</ScreenState>;
+}
+
+/**
+ * The locations' files in the library's Media Library, written documents
+ * among them. Every change is stored as it happens (uploads, moves,
+ * renames, stars, tags, Trash and its undo), and the folder, sort and
+ * layout are kept for the next visit. Opening a written document opens
+ * it in the editor; a file uploaded this visit opens in a new tab.
+ */
+function Files({ data, reload }: { data: FilesData; reload: () => void }) {
+  const router = useRouter();
+  const save = useSave(reload);
+  // Uploads are kept under ids of their own, since the library's start over on every visit.
+  const ids = useKeptIds("file");
+  const all = (list: string[]) => list.map(ids.of);
+  // What sits in Trash, since an opened file doesn't say.
+  const trashed = React.useRef(new Set(data.files.filter((f) => f.trashed).map((f) => f.id)));
+  const mark = (list: string[], on: boolean) => {
+    for (const id of list) trashed.current[on ? "add" : "delete"](id);
+  };
+
+  const open = (file: MediaFile) => {
+    if (isDocFile(file.id) && !trashed.current.has(file.id)) {
+      router.push(docHref(file.id.slice(DOC_FILE.length)));
+      return true;
+    }
+    workService.fileUrl(ids.of(file.id)).then((url) => {
+      if (url) window.open(url, "_blank", "noopener");
+      else toast("Press Space to preview");
+    });
+    return true;
+  };
+
+  return (
+    <MediaLibrary
+      className="h-auto min-h-0 flex-1 rounded-none border-0"
+      files={data.files}
+      initialFolder={data.prefs.folder}
+      initialSort={data.prefs.sort}
+      initialView={data.prefs.view}
+      locations={data.locations}
+      me={data.me}
+      onFolderChange={(folder) => workService.setFilePrefs({ folder })}
+      onMove={save((moved: string[], location: string) => workService.moveFiles(all(moved), location))}
+      onOpen={open}
+      onRename={save((id: string, name: string) => workService.renameFile(ids.of(id), name))}
+      onRestore={(back) => {
+        mark(back, false);
+        save(() => workService.restoreFiles(all(back)))();
+      }}
+      onSortChange={(sort) => workService.setFilePrefs({ sort })}
+      onStar={save((id: string, starred: boolean) => workService.starFile(ids.of(id), starred))}
+      onTagsChange={save((id: string, tags: string[]) => workService.tagFile(ids.of(id), tags))}
+      onTrash={(gone) => {
+        mark(gone, true);
+        save(() => workService.trashFiles(all(gone)))();
+      }}
+      onUpload={(added, raw) => {
+        const kept = added.map((f) => ({ ...f, id: ids.keep(f.id) }));
+        save(() => workService.uploadFiles(kept, raw))();
+      }}
+      onViewChange={(view) => workService.setFilePrefs({ view })}
+    />
+  );
 }
 
 function DocsView({ onNew }: { onNew: () => void }) {
