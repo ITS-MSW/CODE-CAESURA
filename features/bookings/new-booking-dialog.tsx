@@ -101,8 +101,9 @@ function BookingForm({ options, initial, onCreated, onDone }: { options: Booking
   React.useEffect(() => askFirst(), []);
 
   // Each edit to when or where asks again.
+  // Picking another day by hand forgets the clash the next free day was picked for.
   const change = (patch: Partial<NewBooking>) => {
-    const next = { ...draft, ...patch };
+    const next = { ...draft, ...("start" in patch && !("clashedOn" in patch) && { clashedOn: undefined }), ...patch };
     setDraft(next);
     setError(null);
     if (!(Object.keys(patch) as (keyof NewBooking)[]).some((k) => CLASH_FIELDS.has(k))) return;
@@ -239,7 +240,7 @@ function BookingForm({ options, initial, onCreated, onDone }: { options: Booking
               {error ? <CircleAlertIcon className="mt-0.5 size-4 shrink-0" /> : <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />}
               <span className="min-w-0 flex-1 text-pretty">{notice}</span>
               {!error && clash?.next && (
-                <Button className="-my-0.5 shrink-0" onClick={() => clash.next && change({ start: clash.next })} size="xs" variant="outline">
+                <Button className="-my-0.5 shrink-0" onClick={() => clash.next && change({ clashedOn: draft.clashedOn ?? draft.start, start: clash.next })} size="xs" variant="outline">
                   {day(clash.next)}
                 </Button>
               )}

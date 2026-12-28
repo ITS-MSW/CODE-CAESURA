@@ -28,6 +28,8 @@ export interface NewBooking {
   /** Repeats weekly this many more times. 0 for a one-off. */
   repeats: number;
   tentative?: boolean;
+  /** The day it was first meant for, when that clashed and the next free day was picked instead. */
+  clashedOn?: string;
 }
 
 /** The booking a new one would run into, and when. */

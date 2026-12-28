@@ -1,5 +1,6 @@
 import { memberDirectory as demo } from "@/demo/screens/member-directory";
 import { authService } from "@/features/auth/service";
+import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { buildProfile, seedContact } from "./mock-profile";
 import {
@@ -25,12 +26,12 @@ export interface MembersService {
   get(id: string): Promise<MemberDetail | null>;
   /** Changes the owner, tags or plan. A new plan reprices every paid seat. */
   update(id: string, patch: MemberPatch): Promise<Member>;
-  /** Takes a member out of the directory. `restore` brings it back with its profile, for undo. */
+  /** Takes a member out of the directory, and says so in the inbox. `restore` brings it back with its profile and takes that back, for undo. */
   remove(id: string): Promise<void>;
   restore(id: string): Promise<Member>;
   /** A removed member that can still be brought back, or null. */
   findRemoved(id: string): Promise<Member | null>;
-  /** Adds a company on a trial, with no one moved in yet. */
+  /** Adds a company on a trial, with no one moved in yet. Its contact's acceptance arrives in the inbox a little later. */
   invite(input: InviteInput): Promise<Member>;
   /** The choices the invite form offers. */
   inviteOptions(): Promise<InviteOptions>;
@@ -82,6 +83,8 @@ interface ProfileRecord {
 const PRICES: { [P in Plan]: number } = { "Dedicated desk": 320, "Hot desk": 200, "Private office": 350, "Virtual office": 150 };
 const LOCATIONS = [...new Set(demo.members.map((m) => m.location))];
 const MAX_TAGS = 12;
+/** How long after an invite the mock's contact accepts it. */
+const ACCEPTS_AFTER_MS = 90_000;
 
 const store = createMockStore<StoredMember[]>("members", () => demo.members.map((m) => ({ ...m, contact: seedContact(m) })));
 const views = createMockStore<SavedView[]>("member-views", () => []);
@@ -238,6 +241,17 @@ export const membersService: MembersService = {
       tags: [],
     };
     store.update((all) => [...all, member]);
+    // The contact accepts a little later, in the inbox, as they would from their email.
+    await inboxService.post({
+      at: new Date(Date.now() + ACCEPTS_AFTER_MS).toISOString(),
+      href: `/members/${member.id}`,
+      icon: "joined",
+      key: `members:accepted:${member.id}`,
+      module: "members",
+      text: `accepted the invite for ${name}`,
+      who: contactName,
+      workspace: workspaceAt(member.location),
+    });
     return strip(member);
   },
   inviteOptions: async () => {
@@ -255,6 +269,7 @@ export const membersService: MembersService = {
     removed.update((all) => ({ ...all, [id]: { member, profile } }));
     store.update((all) => all.filter((m) => m.id !== id));
     profiles.write(rest);
+    await inboxService.post({ href: `/members/${id}`, icon: "left", key: `members:removed:${id}`, module: "members", read: true, text: `You removed ${member.name}`, workspace: workspaceAt(member.location) });
   },
   findRemoved: async (id) => {
     await latency();
@@ -273,6 +288,7 @@ export const membersService: MembersService = {
       void back;
       return rest;
     });
+    await inboxService.withdraw(`members:removed:${id}`);
     return strip(kept.member);
   },
   update: async (id, patch) => {

@@ -1,6 +1,7 @@
 import { bookingsCalendar as demo } from "@/demo/screens/bookings-calendar";
 import { memberDirectory } from "@/demo/screens/member-directory";
 import { roomBoard } from "@/demo/screens/room-board";
+import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import type { Booking, BookingDates, BookingKind, BookingOptions, BookingsData, Clash, NewBooking, RoomBooking, RoomsData } from "./types";
 
@@ -12,7 +13,7 @@ export interface BookingsService {
   month(month: string): Promise<Booking[]>;
   /** The booking this one would run into, with the next day it would fit, or null. Never saves. */
   check(input: NewBooking): Promise<Clash | null>;
-  /** Saves a booking from the form. Throws when it clashes or a field is wrong. */
+  /** Saves a booking from the form. Throws when it clashes or a field is wrong. One for a member, or moved off a clash, goes in the inbox. */
   create(input: NewBooking): Promise<Booking>;
   /** Saves a booking the calendar made itself, under the calendar's id. Throws on a clash. */
   add(booking: Booking): Promise<Booking>;
@@ -30,7 +31,7 @@ export interface BookingsService {
   cancel(id: string): Promise<void>;
   /** Brings a cancelled booking back, as undo does, even if something else was booked over it since. */
   restore(id: string): Promise<void>;
-  /** Deletes a booking outright, as when adding it is undone. */
+  /** Deletes a booking outright, as when adding it is undone, with what the inbox said about it. */
   remove(id: string): Promise<void>;
   /** The form's choices. */
   options(): Promise<BookingOptions>;
@@ -251,6 +252,37 @@ function patchRoomBooking(id: string, patch: Partial<RoomBooking>, check: boolea
   writeRoomBookings(location.id, (list) => list.map((b) => (b.id === id ? next : b)));
 }
 
+/**
+ * Tells the inbox about a booking worth finding later: one made for a
+ * member, or one moved to the next free day after a clash. Undo's
+ * `remove` withdraws it under the same key.
+ */
+async function postBooked(booking: Booking, clashedOn?: string) {
+  const member = booking.member && booking.member !== "Meridian Works" ? booking.member : undefined;
+  if (!member && !clashedOn) return;
+  const what = `You booked ${booking.title}${member ? ` for ${member}` : ""} on ${day(booking.start)}`;
+  await inboxService.post({
+    href: `/bookings?month=${booking.start.slice(0, 7)}`,
+    icon: "booked",
+    key: `bookings:booked:${booking.id}`,
+    module: "bookings",
+    read: true,
+    text: clashedOn ? `${what}, the next free day after ${day(clashedOn)}` : what,
+    workspace: workspaceAt(booking.location),
+  });
+}
+
+/** The day the form first asked for, when it really did clash there and the booking moved later. */
+function movedOffClash(input: NewBooking, all: StoredBooking[]) {
+  const from = input.clashedOn;
+  if (!from || !isDate(from) || from >= input.start) return undefined;
+  try {
+    return findClash(toBooking({ ...input, start: from }, "draft"), all) ? from : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function find(id: string): StoredBooking {
   const found = bookings.read().find((b) => b.id === id);
   if (!found) throw new Error("That booking no longer exists.");
@@ -266,6 +298,7 @@ export const bookingsService: BookingsService = {
     const clash = findClash(booking, all);
     if (clash) throw new Error(clash.message);
     bookings.write([...all, booking]);
+    await postBooked(booking);
     return booking;
   },
   cancel: async (id) => {
@@ -294,9 +327,12 @@ export const bookingsService: BookingsService = {
   create: async (input) => {
     await latency();
     const booking = toBooking(input, `bk-${Date.now().toString(36)}`);
-    const clash = findClash(booking, bookings.read());
+    const all = bookings.read();
+    const clash = findClash(booking, all);
     if (clash) throw new Error(clash.message);
-    bookings.update((all) => [...all, booking]);
+    const clashedOn = movedOffClash(input, all);
+    bookings.write([...all, booking]);
+    await postBooked(booking, clashedOn);
     return booking;
   },
   list: async () => {
@@ -346,6 +382,7 @@ export const bookingsService: BookingsService = {
     await latency();
     find(id);
     bookings.update((all) => all.filter((b) => b.id !== id));
+    await inboxService.withdraw(`bookings:booked:${id}`);
   },
   rename: async (id, title) => {
     await latency();
