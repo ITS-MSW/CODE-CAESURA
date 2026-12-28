@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, ListChecksIcon, LockIcon, LogOutIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -38,6 +38,10 @@ const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: ListChecksIcon, kind: "task", label: "Tasks" },
   { icon: NotebookPenIcon, kind: "note", label: "Notes" },
   { icon: BookOpenIcon, kind: "document", label: "Documents" },
+  { icon: MessageSquareDotIcon, kind: "request", label: "Requests" },
+  { icon: WrenchIcon, kind: "issue", label: "Issues" },
+  { icon: LibraryIcon, kind: "article", label: "Help articles" },
+  { icon: WorkflowIcon, kind: "workflow", label: "Workflows" },
 ];
 // One letter matches half the list; records join in from the second.
 const MIN_QUERY = 2;
@@ -175,6 +179,18 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add meeting", "schedule", "invite", "calendar", "tour", "check-in"]} label="New meeting" value="/work?view=meetings&new=1">
               <CalendarClockIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New meeting</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add document", "write", "guide", "page", "doc"]} label="New document" value="/work?view=docs&new=1">
+              <FileTextIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New document</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["report", "broken", "maintenance", "facilities", "ops"]} label="New issue" value="/support?view=issues&new=1">
+              <WrenchIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New issue</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["help", "faq", "guide", "knowledge base"]} label="New article" value="/support?view=help&new=1">
+              <LibraryIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New article</CommandItemText>
             </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>

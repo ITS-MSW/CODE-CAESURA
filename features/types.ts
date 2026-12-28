@@ -13,6 +13,8 @@ export interface AppModule {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   /** The sidebar heading it sits under, like "Company" or "Finance". Modules without one come first. */
   group?: string;
+  /** A count the sidebar shows beside the label, like proposals waiting. Read on load and every half minute. */
+  badge?: () => Promise<number>;
   /** Letter for the G-then-letter jump. */
   key: string;
   /** Extra words ⌘K should match. */

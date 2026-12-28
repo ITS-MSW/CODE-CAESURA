@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import type * as React from "react";
+import * as React from "react";
 import { PinIcon, XIcon } from "@/components/base/icons";
 import { modules } from "@/features/modules";
 import { type AppModule, moduleIdOf } from "@/features/types";
@@ -17,6 +17,7 @@ const row =
 /** The modules, with a pill that glides to the open one. */
 export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; current?: AppModule; onNavigate: () => void }) {
   const reduce = useReducedMotion();
+  const badges = useBadges();
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5">
       {grouped().map(([group, list]) => (
@@ -47,6 +48,7 @@ export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; 
             )}
             <m.icon className="relative size-4 shrink-0" />
             {!compact && <span className="relative flex-1 truncate">{m.label}</span>}
+            {!compact && (badges[m.id] ?? 0) > 0 && <span className="relative text-muted-foreground text-xs tabular-nums">{(badges[m.id] ?? 0) > 99 ? "99+" : badges[m.id]}</span>}
           </Link>
         );
       })}
@@ -139,4 +141,25 @@ export function PlaceLists({ currentHref, onNavigate }: { currentHref?: string; 
       )}
     </>
   );
+}
+
+/** Each module's badge count, read on load, every half minute and when the window comes back. */
+function useBadges() {
+  const [counts, setCounts] = React.useState<Record<string, number>>({});
+  React.useEffect(() => {
+    let live = true;
+    const read = () =>
+      void Promise.all(modules.filter((m) => m.badge).map(async (m) => [m.id, await m.badge!().catch(() => 0)] as const)).then((pairs) => {
+        if (live) setCounts(Object.fromEntries(pairs));
+      });
+    read();
+    const timer = window.setInterval(read, 30_000);
+    window.addEventListener("focus", read);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", read);
+    };
+  }, []);
+  return counts;
 }

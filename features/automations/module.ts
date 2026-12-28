@@ -8,6 +8,7 @@ export const automationsModule: AppModule = {
   id: "automations",
   key: "a",
   keywords: ["workflows", "automation", "rules", "triggers", "agents", "ai", "runs", "approvals", "review", "bots"],
+  badge: () => import("./service").then((m) => m.automationsService.waiting()),
   label: "Automations",
   shortcuts: [
     { keys: ["1"], label: "Workflows" },

@@ -3,8 +3,11 @@ import { leadsModule } from "@/features/leads/module";
 import { bookingsModule } from "@/features/bookings/module";
 import { clientsModule } from "@/features/clients/module";
 import { contractsModule } from "@/features/contracts/module";
+import { automationsModule } from "@/features/automations/module";
 import { dashboardModule } from "@/features/dashboard/module";
 import { membersModule } from "@/features/members/module";
+import { spacesModule } from "@/features/spaces/module";
+import { supportModule } from "@/features/support/module";
 import { settingsModule } from "@/features/settings/module";
 import type { AppModule } from "@/features/types";
 import { workModule } from "@/features/work/module";
@@ -14,4 +17,4 @@ import { workModule } from "@/features/work/module";
  * delete its line here, its folder under `features/` and its route folder
  * under `app/(app)/`.
  */
-export const modules: AppModule[] = [dashboardModule, clientsModule, membersModule, bookingsModule, leadsModule, contractsModule, workModule, financeModule, settingsModule];
+export const modules: AppModule[] = [dashboardModule, clientsModule, membersModule, bookingsModule, spacesModule, leadsModule, contractsModule, workModule, supportModule, automationsModule, financeModule, settingsModule];
