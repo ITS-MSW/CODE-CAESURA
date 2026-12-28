@@ -1,5 +1,6 @@
 import { addDays, addMonths, daysBetween, formatDate } from "@ui-sdk/react/date";
 import type { DataViewSavedView } from "@/components/blocks/data-view";
+import type { ContractDraft } from "@/components/screens/contract-builder";
 import type { ContractActivity, ContractAmendment, ContractEndReason, ContractInvoice, ContractLineItem, ContractRecordUpdate, ContractSeatChange, ContractSigner } from "@/components/screens/contract-record";
 import type { PriceListProduct } from "@/components/screens/price-list";
 import type { QuoteStatus as ComposerStatus, QuoteComposerDraft, QuoteDraftLine, QuoteLine } from "@/components/screens/quote-composer";
@@ -7,7 +8,7 @@ import { clientsService } from "@/features/clients/service";
 import { financeService } from "@/features/finance/service";
 import { pdfOf, type PdfLine } from "@/features/settings/invoice-pdf";
 import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
-import { createMockStore, latency } from "@/lib/mock/store";
+import { createMockStore, latency, type MockStore } from "@/lib/mock/store";
 import { leadForQuote, leadQuotes, type QuoteLead } from "./lead-seam";
 import {
   APPROVER,
@@ -40,6 +41,7 @@ import {
   type ClientOption,
   CONTRACT_STATUSES,
   type ContractDetail,
+  type ContractDraftKey,
   type ContractList,
   type ContractPatch,
   type ContractRow,
@@ -101,10 +103,19 @@ export interface ContractsService {
   contracts(): Promise<ContractList>;
   /** One contract and its record, or null when there is no such contract. */
   contract(id: string): Promise<ContractDetail | null>;
-  /** What the new-contract page opens with, from an accepted quote or a client when given. */
-  contractDraft(from: { quoteId?: string | null; clientId?: string | null }): Promise<ContractStart>;
-  /** Keeps a new draft contract for a client, its lines from the quote or the client's plan. */
+  /** What the new-contract page opens with, from an accepted quote or a client when given, with the builder's draft as it was left. */
+  contractDraft(from: ContractDraftKey): Promise<ContractStart>;
+  /** Keeps the builder's draft as it settles, so the page opens with it again. */
+  saveContractDraft(from: ContractDraftKey, draft: ContractDraft): Promise<void>;
+  /**
+   * Keeps a new draft contract for a client. From the builder's draft: its
+   * plan at the term's discount, seats, extras, notice and clauses, with
+   * each growth step and yearly rise as an amendment from its month. Without
+   * one, the quote's lines or the client's plan.
+   */
   createContract(input: NewContract): Promise<ContractRow>;
+  /** Throws away a contract nobody at the client has signed, as taking back the builder's send does. */
+  discardContract(id: string): Promise<void>;
   /** Sets owner, auto-renew or sends drafts for signature on several contracts, all or none. */
   changeContracts(changes: { id: string; patch: ContractPatch }[]): Promise<ContractRow[]>;
   saveContractViews(views: DataViewSavedView[]): Promise<void>;
@@ -141,6 +152,17 @@ const contractViews = createMockStore<DataViewSavedView[]>("contracts-views", se
 const contractMemory = createMockStore<ListMemory | null>("contracts-view", () => null);
 /** Contracts already told to the inbox as ending, so each is told once. */
 const noticed = createMockStore<string[]>("contracts-noticed", () => []);
+/** The builder's drafts, one per quote, or per client without one. */
+const builderDrafts = new Map<string, MockStore<ContractDraft | null>>();
+function draftStore({ quoteId, clientId }: ContractDraftKey) {
+  const key = quoteId ? `quote-${quoteId}` : `client-${clientId ?? "none"}`;
+  let store = builderDrafts.get(key);
+  if (!store) {
+    store = createMockStore<ContractDraft | null>(`contract-draft:${key}`, () => null);
+    builderDrafts.set(key, store);
+  }
+  return store;
+}
 
 const BASE = { density: "roomy", filters: {}, group: null, hidden: [], layout: "table", order: [], sort: [] } satisfies DataViewSavedView["state"];
 function seedQuoteViews(): DataViewSavedView[] {
@@ -674,9 +696,10 @@ function contractPdf(c: StoredContract): Blob {
     { text: `${COMPANY} and ${c.client}`, y: 124 },
     { text: `${longDay(c.start)} to ${longDay(c.endsOn ?? c.renews)} · ${c.termMonths} months · billed ${c.billing}`, y: 140 },
     { text: `Notice: ${c.noticeDays} days · ${c.autoRenew ? "Renews automatically" : "Does not renew automatically"}`, y: 156 },
-    { bold: true, text: "Lines", y: 192 },
+    ...(clauseText(c).length ? [{ text: clauseText(c).join(" · "), y: 172 }] : []),
+    { bold: true, text: "Lines", y: 200 },
   ];
-  let y = 210;
+  let y = 218;
   for (const i of c.items) {
     lines.push({ text: `${i.name} · ${i.qty} ${i.unit}${i.qty === 1 ? "" : "s"} × ${euro(i.price)}`, y }, { right: true, text: euro(i.qty * i.price), x: 539, y });
     y += 16;
@@ -713,31 +736,132 @@ function itemsFrom(quote: StoredQuote | undefined, client: ClientOption, product
   return [{ id: "l-plan", kind: "plan", name: client.plan, price: perSeat, qty: Math.max(1, client.seats), unit: client.plan === "Virtual office" ? "address" : "seat", ...(list && { list }) }];
 }
 
-function builderFor(client: ClientOption, quote: StoredQuote | undefined, products: readonly PriceListProduct[], start: string, owner: string) {
-  const plans = sellable(products, client.location).filter((p) => p.kind === "plan" && p.unit === "seat-month");
-  const addons = sellable(products, client.location).filter((p) => p.kind === "addon");
-  const seats = quote ? figures(quote, products).seats || client.seats : client.seats;
+/** The terms a contract can run for, and what committing that long takes off. */
+const TERMS = [
+  { discount: 0, months: 12 },
+  { discount: 0.08, months: 24 },
+  { discount: 0.15, months: 36 },
+];
+const MAX_SEATS = 500;
+const addonUnit = (id: string) => (id === "a-parking" ? "space" : id === "a-locker" ? "locker" : id === "a-credits" ? "pack" : "mailbox");
+const builderPlans = (products: readonly PriceListProduct[], location: string) => sellable(products, location).filter((p) => p.kind === "plan" && p.unit === "seat-month");
+const builderAddons = (products: readonly PriceListProduct[], location: string) => sellable(products, location).filter((p) => p.kind === "addon");
+
+/** A plan the builder offers, with what a seat costs on it now and its list price. */
+interface OfferedPlan {
+  id: string;
+  name: string;
+  perSeat: number;
+  list: number;
+  note: string;
+}
+
+/**
+ * The plans the builder offers: every seat plan on sale at the location at
+ * its list price, except the quote's (or the client's) own plan, which is
+ * offered at the price agreed, even when the price list doesn't sell it.
+ */
+function offeredPlans(client: ClientOption, quote: StoredQuote | undefined, products: readonly PriceListProduct[]): OfferedPlan[] {
+  const current = itemsFrom(quote, client, products).find((i) => i.kind === "plan");
+  const note = quote ? "Quoted" : "Their plan now";
+  const sold: OfferedPlan[] = builderPlans(products, client.location).map((p) => {
+    const list = priceAt(p, client.location);
+    const own = current?.name === p.name;
+    return { id: p.id, list, name: p.name, note: own ? note : "", perSeat: own && current ? current.price : list };
+  });
+  if (current && !sold.some((p) => p.name === current.name)) sold.unshift({ id: planId(current.name), list: current.list ?? current.price, name: current.name, note, perSeat: current.price });
+  return sold;
+}
+
+/** The builder's first draft: the quote's lines or the client's plan and seats, for a year, nothing added. */
+function draftFrom(client: ClientOption, quote: StoredQuote | undefined, products: readonly PriceListProduct[]): ContractDraft {
+  const items = itemsFrom(quote, client, products);
+  const plans = offeredPlans(client, quote, products);
+  const plan = items.find((i) => i.kind === "plan");
+  const extras: Record<string, number> = {};
+  for (const a of builderAddons(products, client.location)) {
+    const line = items.find((i) => i.id === `l-${a.id}`);
+    if (line) extras[a.id] = line.qty;
+  }
+  return {
+    breakClause: false,
+    extras,
+    freeMonth: false,
+    growth: [],
+    noticeMonths: (plan?.qty ?? client.seats) >= 10 ? 2 : 1,
+    plan: (plans.find((p) => p.name === plan?.name) ?? plans[0])?.id ?? "",
+    priceRise: "3",
+    seats: Math.max(1, Math.min(MAX_SEATS, plan?.qty ?? client.seats)),
+    term: 12,
+  };
+}
+
+function builderFor(client: ClientOption, quote: StoredQuote | undefined, products: readonly PriceListProduct[], start: string, owner: string, saved: ContractDraft | null) {
+  const plans = offeredPlans(client, quote, products);
+  const draft = saved && plans.some((p) => p.id === saved.plan) ? saved : draftFrom(client, quote, products);
   const first = Number(start.slice(5, 7)) - 1;
   return {
-    addons: addons.map((p) => ({ id: p.id, name: p.name, price: priceAt(p, client.location), unit: p.id === "a-parking" ? "space" : p.id === "a-locker" ? "locker" : p.id === "a-credits" ? "pack" : "mailbox" })),
+    addons: builderAddons(products, client.location).map((p) => ({ id: p.id, name: p.name, price: priceAt(p, client.location), unit: addonUnit(p.id) })),
     approver: APPROVER,
     currency: "€",
     customer: client.name,
+    initialDraft: draft,
+    initialPlan: draft.plan,
     location: client.location,
     months: [...MONTHS.slice(first), ...MONTHS.slice(0, first)],
-    plans: plans.map((p) => ({ id: p.id, name: p.name, note: p.name === client.plan ? "Their plan now" : "", perSeat: priceAt(p, client.location) })),
-    seats: Math.max(1, seats),
+    plans: plans.map(({ id, name, note, perSeat }) => ({ id, name, note, perSeat })),
+    seats: draft.seats,
     signers: [
       { name: owner, role: `${COMPANY}, ${client.location}` },
       { name: client.contact?.name ?? client.name, role: client.name },
     ],
     start: longDay(start),
-    terms: [
-      { discount: 0, months: 12 },
-      { discount: 0.08, months: 24 },
-      { discount: 0.15, months: 36 },
-    ],
+    terms: TERMS,
   };
+}
+
+/** The builder's draft, checked against the plans it offers and what the location sells. */
+function checkContractDraft(d: ContractDraft, plans: readonly OfferedPlan[], products: readonly PriceListProduct[], location: string) {
+  const plan = plans.find((p) => p.id === d.plan);
+  if (!plan) throw new Error(`Pick a plan on sale at ${location}.`);
+  const term = TERMS.find((t) => t.months === d.term);
+  if (!term) throw new Error("Pick a term of 12, 24 or 36 months.");
+  const seatsOk = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_SEATS;
+  if (!seatsOk(d.seats)) throw new Error(`Seats run from 1 to ${MAX_SEATS}.`);
+  if (d.growth.length > 3) throw new Error("A contract grows in up to three steps.");
+  if (d.growth.some((g) => !seatsOk(g.seats) || !Number.isInteger(g.at) || g.at < 1)) throw new Error("A growth step adds seats from a later month.");
+  const addons = builderAddons(products, location);
+  for (const [id, qty] of Object.entries(d.extras)) {
+    if (qty && !addons.some((a) => a.id === id)) throw new Error(`That extra isn't on sale at ${location}.`);
+    if (!Number.isInteger(qty) || qty < 0 || qty > 100) throw new Error("Extras run from 0 to 100.");
+  }
+  if (![1, 2, 3].includes(d.noticeMonths)) throw new Error("Notice is one to three months.");
+  return { addons, plan, term };
+}
+
+/**
+ * The lines a builder's draft signs up for, and the amendments that grow
+ * it: each growth step adds seats from its month, and the yearly rise lifts
+ * the seat price from each anniversary.
+ */
+function contractFromDraft(d: ContractDraft, plans: readonly OfferedPlan[], products: readonly PriceListProduct[], location: string, start: string) {
+  const { addons, plan, term } = checkContractDraft(d, plans, products, location);
+  const extras: ContractLineItem[] = addons.filter((a) => (d.extras[a.id] ?? 0) > 0).map((a) => ({ id: `l-${a.id}`, kind: "addon", list: priceAt(a, location), name: a.name, price: priceAt(a, location), qty: d.extras[a.id] ?? 0, unit: addonUnit(a.id) }));
+  const linesAt = (month: number): ContractLineItem[] => {
+    const seats = d.seats + d.growth.filter((g) => g.at <= month && g.at < d.term).reduce((n, g) => n + g.seats, 0);
+    const rise = d.priceRise === "3" ? 1.03 ** Math.floor(month / 12) : 1;
+    return [{ id: "l-plan", kind: "plan", list: plan.list, name: plan.name, price: Math.round(plan.perSeat * (1 - term.discount) * rise), qty: Math.min(MAX_SEATS, seats), unit: "seat" }, ...extras];
+  };
+  const months = [...new Set([...d.growth.map((g) => g.at), ...(d.priceRise === "3" ? [12, 24] : [])])].filter((m) => m >= 1 && m < d.term).toSorted((a, b) => a - b);
+  const pending: ContractAmendment[] = months.map((m) => ({ effective: addMonths(start, m), id: `am-${m}-${Date.now().toString(36).slice(-4)}`, items: linesAt(m) }));
+  return { items: linesAt(0), pending, plan: plan.name };
+}
+
+/** The clauses a contract carries beyond its lines, in a few words. */
+function clauseText(c: StoredContract) {
+  const k = c.clauses;
+  if (!k) return [];
+  return [k.freeMonth && "First month free", k.priceRise === "locked" ? "Price locked" : "3% rise each year", k.breakClause && c.termMonths > 12 && "Break after the first year"].filter((x): x is string => !!x);
 }
 
 /** The first of next month: when a new contract usually starts. */
@@ -1090,8 +1214,9 @@ export const contractsService: ContractsService = {
     const quote = quoteId ? (quoteStore.read() ?? []).find((q) => q.id === quoteId) : undefined;
     const [prices, { client, clients }, you] = await Promise.all([financeService.priceList(), forClient(quote?.clientId ?? clientId ?? null, null), me()]);
     const start = nextFirst();
+    const saved = client ? draftStore({ clientId: client.id, quoteId: quote?.id }).read() : null;
     return {
-      builder: client ? builderFor(client, quote, prices.products, start, you) : null,
+      builder: client ? builderFor(client, quote, prices.products, start, you, saved) : null,
       client,
       clientFixed: !!quote?.clientId,
       clients,
@@ -1100,7 +1225,16 @@ export const contractsService: ContractsService = {
       ...(quote && { quote: { id: quote.id, number: quote.number, status: quoteStatus(quote), ...(quote.contractId && { contractId: quote.contractId }) } }),
     };
   },
-  createContract: async ({ clientId, quoteId, start }) => {
+  saveContractDraft: async (from, draft) => {
+    await latency();
+    await readQuotes();
+    const quote = from.quoteId ? (quoteStore.read() ?? []).find((q) => q.id === from.quoteId) : undefined;
+    const [prices, { client }] = await Promise.all([financeService.priceList(), forClient(quote?.clientId ?? from.clientId ?? null, null)]);
+    if (!client) throw new Error("Pick a client for the contract.");
+    checkContractDraft(draft, offeredPlans(client, quote, prices.products), prices.products, client.location);
+    draftStore({ clientId: client.id, quoteId: from.quoteId }).write(draft);
+  },
+  createContract: async ({ clientId, quoteId, start, draft }) => {
     await latency();
     const all = await readContracts();
     await readQuotes();
@@ -1114,14 +1248,16 @@ export const contractsService: ContractsService = {
     if (quote?.clientId && quote.clientId !== client.id) throw new Error(`${quote.number} is for ${quote.customer}.`);
     const n = all.reduce((top, c) => Math.max(top, Number(c.number.replace(/\D/g, "")) || 0), 2017) + 1;
     const id = `ct-${n}-${Date.now().toString(36).slice(-3)}`;
-    const items = itemsFrom(quote, client, prices.products);
-    const plan = items.find((i) => i.kind === "plan")?.name ?? client.plan;
+    const built = draft ? contractFromDraft(draft, offeredPlans(client, quote, prices.products), prices.products, client.location, start) : null;
+    const items = built?.items ?? itemsFrom(quote, client, prices.products);
+    const plan = built?.plan ?? items.find((i) => i.kind === "plan")?.name ?? client.plan;
     const detail = await clientsService.get(client.id);
     const contacts = (detail?.record.contacts ?? []).toSorted((a, b) => Number(!!b.main) - Number(!!a.main)).map((p) => ({ email: p.email, name: p.name }));
     const signer = contacts[0] ?? (client.contact ? { email: client.contact.email, name: client.contact.name } : { email: "", name: client.name });
-    const term = 12;
+    const term = draft?.term ?? 12;
     const contract: StoredContract = {
       activity: [{ at: nowIso(), id: freshId("a"), kind: "change", text: quote ? `Drafted from ${quote.number}` : "Drafted", who: you }],
+      ...(draft && { clauses: { breakClause: draft.breakClause, freeMonth: draft.freeMonth, priceRise: draft.priceRise } }),
       applied: [],
       autoRenew: true,
       billing: "monthly",
@@ -1135,10 +1271,10 @@ export const contractsService: ContractsService = {
       location: client.location,
       logo: client.logo,
       name: `${plan}, ${client.location}`,
-      noticeDays: client.seats >= 10 ? 60 : 30,
+      noticeDays: draft ? draft.noticeMonths * 30 : client.seats >= 10 ? 60 : 30,
       number: `CT-${n}`,
       owner: you,
-      pending: [],
+      pending: built?.pending ?? [],
       plan,
       reminded: [],
       renews: addMonths(start, term),
@@ -1158,9 +1294,24 @@ export const contractsService: ContractsService = {
       if (lead) contract.lead = lead.name;
     }
     contractStore.update((list) => [...(list ?? []), contract]);
+    // The builder's draft is the contract now.
+    draftStore({ clientId: client.id, quoteId: quote?.id }).reset();
     // A quote for a lead that wasn't a client yet is for the client picked now.
     if (quote) saveQuotes([{ ...quote, contractId: id, ...(!quote.clientId && { clientId: client.id, customer: client.name, logo: client.logo }) }]);
     return contractRow(contract);
+  },
+  discardContract: async (id) => {
+    await latency();
+    await readContracts();
+    const c = findContract(id);
+    if (c.status !== "draft" && c.status !== "awaiting") throw new Error(`${c.number} is signed. End it from its record.`);
+    if (c.signers.some((s) => s.side === "client" && s.status === "signed")) throw new Error(`${c.client} has signed ${c.number}.`);
+    contractStore.update((all) => (all ?? []).filter((x) => x.id !== id));
+    await inboxService.withdraw(`contracts:signed:${id}`);
+    if (c.quoteId) {
+      const q = (quoteStore.read() ?? []).find((x) => x.id === c.quoteId);
+      if (q?.contractId === id) saveQuotes([{ ...q, contractId: undefined }]);
+    }
   },
   changeContracts: async (changes) => {
     await latency();

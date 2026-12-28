@@ -9,9 +9,10 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/comp
 import { ArrowLeftIcon, FileTextIcon, ScrollTextIcon } from "@/components/base/icons";
 import { toast } from "@/components/base/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/base/tooltip";
-import { ContractBuilder } from "@/components/screens/contract-builder";
+import { ContractBuilder, type ContractDraft } from "@/components/screens/contract-builder";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
+import { useSaver } from "@/lib/use-saver";
 import { ClientPicker } from "./client-picker";
 import { CONTRACTS_HREF, contractHref, newContractHref, quoteHref } from "./links";
 import { contractsService } from "./service";
@@ -28,28 +29,59 @@ const startingOn = (iso: string) => {
 export function NewContractScreen({ quoteId, clientId }: { quoteId: string | null; clientId: string | null }) {
   const load = React.useCallback(() => contractsService.contractDraft({ clientId, quoteId }), [clientId, quoteId]);
   const draft = useResource(load);
-  return <ScreenState resource={draft}>{(data) => <NewContract data={data} key={`${data.client?.id ?? ""}:${data.quote?.id ?? ""}`} />}</ScreenState>;
+  return <ScreenState resource={draft}>{(data) => <NewContract data={data} key={`${data.client?.id ?? ""}:${data.quote?.id ?? ""}`} reload={draft.reload} />}</ScreenState>;
 }
 
 /**
  * The library's contract builder for the client, under a bar that keeps
- * the contract: who it's for, its first day, and Create. A contract from
- * a quote takes the quote's client and lines; the record it opens on is
- * where it's sent for signature.
+ * the contract: who it's for, its first day, and Create. The builder's
+ * choices are kept as they settle, per quote (or per client without
+ * one), so a reload opens them again; Create makes the contract from
+ * them and opens its record. Sending from the builder makes it and sends
+ * it for signature at once; its undo throws that contract away again.
  */
-function NewContract({ data }: { data: ContractStart }) {
+function NewContract({ data, reload }: { data: ContractStart; reload: () => void }) {
   const router = useRouter();
   const [start, setStart] = React.useState<string | null>(data.start);
   const [busy, setBusy] = React.useState(false);
   const { client, quote } = data;
-  const made = quote?.contractId;
+  /** The contract this page made, by Create or by the builder's send. */
+  const [made, setMade] = React.useState<{ id: string; number: string } | null>(quote?.contractId ? { id: quote.contractId, number: "" } : null);
+  const latest = React.useRef<ContractDraft | null>(data.builder?.initialDraft ?? null);
+  const run = useSaver(reload);
+  const key = { clientId: client?.id ?? null, quoteId: quote?.id ?? null };
   const blocked = !client ? "Pick a client" : quote && quote.status !== "accepted" ? `${quote.number} isn't accepted` : !start ? "Pick the first day" : null;
+  const input = () => (client && start ? { clientId: client.id, start, ...(quote && { quoteId: quote.id }), ...(latest.current && { draft: latest.current }) } : null);
+
+  const keepDraft = (draft: ContractDraft) => {
+    latest.current = draft;
+    run(() => contractsService.saveContractDraft(key, draft));
+  };
+  // Sent from the builder: made and out for signature in one go; the builder shows its signers.
+  const sendNow = () =>
+    run(async () => {
+      const ready = input();
+      if (!ready || blocked) throw new Error(blocked ?? "Pick the first day");
+      const contract = await contractsService.createContract(ready);
+      await contractsService.sendForSignature(contract.id);
+      setMade({ id: contract.id, number: contract.number });
+      toast(`${contract.number} sent for signature`, { action: { label: "Open", onAction: () => router.push(contractHref(contract.id, "signers")) } });
+    });
+  const unsend = () =>
+    run(async () => {
+      if (!made) return;
+      await contractsService.discardContract(made.id);
+      setMade(null);
+      // The draft goes back to being the builder's own.
+      if (latest.current) await contractsService.saveContractDraft(key, latest.current);
+    });
 
   const create = async () => {
-    if (!client || !start || busy || blocked) return;
+    const ready = input();
+    if (!ready || busy || blocked) return;
     setBusy(true);
     try {
-      const contract = await contractsService.createContract({ clientId: client.id, start, ...(quote && { quoteId: quote.id }) });
+      const contract = await contractsService.createContract(ready);
       toast(`${contract.number} drafted`);
       router.push(contractHref(contract.id, "signers"));
     } catch (error) {
@@ -77,8 +109,8 @@ function NewContract({ data }: { data: ContractStart }) {
         <DatePicker aria-label="First day" className="w-36" disabled={busy || !!made} min={data.today} onValueChange={setStart} today={data.today} value={start} />
         <div className="ms-auto">
           {made ? (
-            <Button render={<Link href={contractHref(made)} />} size="sm" variant="outline">
-              <ScrollTextIcon className="size-3.5" /> Open contract
+            <Button render={<Link href={contractHref(made.id)} />} size="sm" variant="outline">
+              <ScrollTextIcon className="size-3.5" /> {made.number ? <span className="font-mono text-xs tabular-nums">{made.number}</span> : "Open contract"}
             </Button>
           ) : (
             <Tooltip>
@@ -93,7 +125,7 @@ function NewContract({ data }: { data: ContractStart }) {
         </div>
       </div>
       {data.builder ? (
-        <ContractBuilder {...data.builder} {...(start && startingOn(start))} className="flex-1 rounded-none border-0" />
+        <ContractBuilder {...data.builder} {...(start && startingOn(start))} className="flex-1 rounded-none border-0" onChange={keepDraft} onSend={sendNow} onUnsend={unsend} />
       ) : (
         <div className="grid flex-1 place-items-center p-6">
           <Empty>

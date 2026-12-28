@@ -124,6 +124,8 @@ export interface StoredContract {
   activity: StoredActivity[];
   /** Invoice ids already reminded from here. */
   reminded: string[];
+  /** What the builder agreed beyond the lines. */
+  clauses?: { freeMonth: boolean; priceRise: "3" | "locked"; breakClause: boolean };
 }
 
 /** The client a seed is built from: what the clients list knows, and its people. */

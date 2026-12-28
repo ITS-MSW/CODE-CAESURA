@@ -1,9 +1,9 @@
 import type { DataViewSavedView, DataViewState } from "@/components/blocks/data-view";
-import type { ContractBuilderProps } from "@/components/screens/contract-builder";
+import type { ContractBuilderProps, ContractDraft } from "@/components/screens/contract-builder";
 import type { ContractBilling, ContractRecordProps, ContractRecordTab, ContractStatus } from "@/components/screens/contract-record";
 import type { QuoteComposerProps } from "@/components/screens/quote-composer";
 
-export type { ContractBilling, ContractRecordTab, ContractStatus };
+export type { ContractBilling, ContractDraft, ContractRecordTab, ContractStatus };
 
 export const QUOTE_STATUSES = ["draft", "sent", "viewed", "accepted", "declined", "expired"] as const;
 /** Where a quote stands. Expired is worked out: sent or viewed, and past its last day. */
@@ -161,12 +161,20 @@ export interface ContractStart {
   today: string;
 }
 
-/** What creating a contract stores; plan, seats and lines come from the quote, or the client's plan. */
+/** What creating a contract stores: the builder's draft when there is one, else the quote's lines or the client's plan. */
 export interface NewContract {
   clientId: string;
   quoteId?: string;
   /** YYYY-MM-DD, from today on. */
   start: string;
+  /** Plan, seats, term, extras, growth steps and clauses as the builder left them. */
+  draft?: ContractDraft;
+}
+
+/** Whose draft the builder is: the accepted quote's, or the client's when there is no quote. */
+export interface ContractDraftKey {
+  quoteId?: string | null;
+  clientId?: string | null;
 }
 
 /** What a bulk change or a board move can set on many quotes. */
