@@ -22,6 +22,8 @@ export interface InboxItem {
   workspace?: string;
   mention?: boolean;
   read?: boolean;
+  /** Put away: out of the list and the count, kept under Archived until it's restored or ages out. */
+  archived?: boolean;
   icon?: InboxIcon;
   /** Names the event it tells, so a later post about it replaces it and undo can take it back. */
   key?: string;
@@ -53,12 +55,13 @@ export type InboxChange = { kind: "arrived"; item: InboxItem } | { kind: "gone";
 
 /** What the inbox needs from a backend. Swap `inboxService` for a real one. */
 export interface InboxService {
-  /** Everything not archived, newest first. */
+  /** Everything, archived items included and marked, newest first. */
   list(): Promise<InboxItem[]>;
   setRead(ids: string[], read: boolean): Promise<void>;
-  archive(id: string): Promise<void>;
-  /** Puts an archived item back, for undo. */
-  restore(item: InboxItem): Promise<void>;
+  /** Puts items away. The newest archived ones are kept to restore; older ones age out. */
+  archive(ids: string[]): Promise<void>;
+  /** Brings archived items back, from Archived or an undo. */
+  restore(ids: string[]): Promise<void>;
   /** The next item to arrive while the app is open, once; null when nothing is due. */
   next(): Promise<InboxItem | null>;
   /** Adds an item, or holds it until its time. Modules post through their own services. */
@@ -97,6 +100,8 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOSt
 const store = createMockStore<Stored>("inbox", () => ({ arrived: false, items: SEED.map(({ minutesAgo, ...item }) => ({ ...item, at: ago(minutesAgo) })) }));
 const newestFirst = (a: InboxItem, b: InboxItem) => b.at.localeCompare(a.at);
 const TEXT_LIMIT = 160;
+/** How many archived items stay to restore; the oldest go first. */
+export const ARCHIVE_LIMIT = 50;
 
 const listeners = new Set<(change: InboxChange) => void>();
 const tell = (change: InboxChange) => {
@@ -159,10 +164,16 @@ function checkPost(item: InboxPost) {
 }
 
 export const inboxService: InboxService = {
-  archive: async (id) => {
+  archive: async (ids) => {
     await latency();
-    if (!store.read().items.some((n) => n.id === id)) throw new Error("That notification is already gone.");
-    store.update((s) => ({ ...s, items: s.items.filter((n) => n.id !== id) }));
+    const wanted = new Set(ids);
+    if (!store.read().items.some((n) => wanted.has(n.id) && !n.archived)) throw new Error(ids.length === 1 ? "That notification is already gone." : "Those notifications are already gone.");
+    store.update((s) => {
+      const items = s.items.map((n) => (wanted.has(n.id) ? { ...n, archived: true } : n));
+      // Only the newest archived items are kept to restore.
+      const kept = new Set(items.filter((n) => n.archived).toSorted(newestFirst).slice(0, ARCHIVE_LIMIT).map((n) => n.id));
+      return { ...s, items: items.filter((n) => !n.archived || kept.has(n.id)) };
+    });
   },
   list: async () => {
     await latency();
@@ -174,7 +185,7 @@ export const inboxService: InboxService = {
     await latency();
     if (store.read().arrived) return null;
     const item = { ...LIVE, at: new Date().toISOString() };
-    store.update((s) => ({ arrived: true, items: [item, ...s.items.filter((n) => n.id !== item.id)] }));
+    store.update((s) => ({ ...s, arrived: true, items: [item, ...s.items.filter((n) => n.id !== item.id)] }));
     return item;
   },
   // Posting rides on the call of the module that posts, so it adds no wait of its own.
@@ -198,9 +209,12 @@ export const inboxService: InboxService = {
     tell({ item, kind: "arrived" });
     return item;
   },
-  restore: async (item) => {
+  restore: async (ids) => {
     await latency();
-    store.update((s) => ({ ...s, items: [...s.items.filter((n) => n.id !== item.id), item].toSorted(newestFirst) }));
+    const wanted = new Set(ids);
+    const found = store.read().items.filter((n) => wanted.has(n.id));
+    if (found.length < wanted.size) throw new Error(ids.length === 1 ? "That notification can't come back anymore." : "Some of those can't come back anymore.");
+    store.update((s) => ({ ...s, items: s.items.map((n) => (wanted.has(n.id) ? { ...n, archived: false } : n)) }));
   },
   setRead: async (ids, read) => {
     await latency();

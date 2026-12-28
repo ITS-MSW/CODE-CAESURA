@@ -29,7 +29,7 @@ Who is signed in and to which workspace, held by the mock auth service.
 The fictional flexible workspace company the demo data describes.
 
 **Inbox**:
-The top bar's list of things that happened in the workspace, each linking to a record.
+The top bar's list of things that happened in the workspace, each linking to a record, shown with the library's Notification Center (titled Notifications on screen).
 _Avoid_: notifications, alerts
 
 **Post**:

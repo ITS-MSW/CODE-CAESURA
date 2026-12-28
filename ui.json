@@ -472,6 +472,11 @@
         "components/blocks/not-found.tsx": "0a6d59ce7ea94173"
       }
     },
+    "notification-center-block": {
+      "files": {
+        "components/blocks/notification-center.tsx": "72e061d12962b5ca"
+      }
+    },
     "number-input": {
       "files": {
         "components/base/number-input.tsx": "f243c427a37d1d62"

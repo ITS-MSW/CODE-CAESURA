@@ -19,7 +19,7 @@ Library screens apply a change on screen first, then call their `on…` callback
 
 ## Posting to the inbox
 
-A module tells the inbox about an event from its own service: `inboxService.post({ module, text, href, … })` in `features/shell/inbox-service.ts`, after the change it tells about is stored. The inbox stamps the id and time and files it under the signed-in workspace (`workspaceAt(location)` picks another by its location's name, `null` shows it in every one). The bell and the list update while the app is open through `inboxService.subscribe`, and an unread arrival rings the bell.
+A module tells the inbox about an event from its own service: `inboxService.post({ module, text, href, … })` in `features/shell/inbox-service.ts`, after the change it tells about is stored. The inbox stamps the id and time and files it under the signed-in workspace (`workspaceAt(location)` picks another by its location's name, `null` shows it in every one). The bell and the list update while the app is open through `inboxService.subscribe`, and an unread arrival rings the bell. The top bar shows it with the library's Notification Center in controlled mode (`features/shell/inbox.tsx`): every read, archive and restore goes to the service, and archived items stay under Archived, the newest 50, until they are restored or age out.
 
 - Post only what is worth finding later, in a few plain words, never on every keystroke.
 - What the signed-in person did comes in `read`, written "You …", so it waits in the list without ringing; what others or the app did comes in unread, with `who` when a person did it. A scheduled workspace deletion is the one exception: it comes in unread, since everyone should notice it.

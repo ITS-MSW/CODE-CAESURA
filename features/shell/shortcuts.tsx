@@ -16,10 +16,10 @@ const ANYWHERE: ShortcutGroup = {
 const INBOX: ShortcutGroup = {
   items: [
     { keys: ["↑", "↓"], label: "Move between items" },
-    { keys: ["E"], label: "Archive" },
+    { keys: ["E"], label: "Archive or restore" },
     { keys: ["U"], label: "Mark read or unread" },
   ],
-  name: "Inbox",
+  name: "Notifications",
 };
 const GO_TO: ShortcutGroup = { items: modules.map((m) => ({ keys: ["G", m.key.toUpperCase()], label: m.label })), name: "Go to" };
 const own = (m: AppModule): ShortcutGroup[] => (m.shortcuts?.length ? [{ items: m.shortcuts, name: m.label }] : []);
