@@ -339,7 +339,7 @@
     },
     "command": {
       "files": {
-        "components/base/command.tsx": "5edd250ae698ea3e"
+        "components/base/command.tsx": "608d429945adbfde"
       }
     },
     "content-swap": {
@@ -479,12 +479,12 @@
     },
     "ops-dashboard-demo": {
       "files": {
-        "demo/screens/ops-dashboard.ts": "38e253cc3a045d3f"
+        "demo/screens/ops-dashboard.ts": "0310f9bd0934d2af"
       }
     },
     "ops-dashboard-screen": {
       "files": {
-        "components/screens/ops-dashboard.tsx": "c6eaa08855b877c8"
+        "components/screens/ops-dashboard.tsx": "6c726e44bf40d4e4"
       }
     },
     "password-field": {
@@ -499,7 +499,7 @@
     },
     "payments-screen": {
       "files": {
-        "components/screens/payments.tsx": "7c1231f823989f87"
+        "components/screens/payments.tsx": "e33ba57a88714be9"
       }
     },
     "popover": {
@@ -569,7 +569,7 @@
     },
     "shortcut-sheet-block": {
       "files": {
-        "components/blocks/shortcut-sheet.tsx": "1dae1d1967333d62"
+        "components/blocks/shortcut-sheet.tsx": "aadfa33677fbc865"
       }
     },
     "slider": {
