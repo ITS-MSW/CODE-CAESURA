@@ -14,9 +14,13 @@ import { setParam } from "@/lib/use-saver";
 import { LeadsView } from "./leads-view";
 import { leadHref } from "./links";
 import { NewLead } from "./new-lead";
+import { PipelineView } from "./pipeline-view";
 import { leadsService } from "./service";
 
-const VIEWS = [{ id: "leads", key: "1", label: "Leads" }] as const;
+const VIEWS = [
+  { id: "leads", key: "1", label: "Leads" },
+  { id: "pipeline", key: "2", label: "Pipeline" },
+] as const;
 type View = (typeof VIEWS)[number]["id"];
 /** Leads is the page itself: its `?view=` names a saved view of the list instead. */
 const DEFAULT_VIEW: View = "leads";
@@ -38,8 +42,9 @@ function LeadsTab({ slot, onNew }: { slot: HTMLElement | null; onNew: () => void
 
 /**
  * Everyone interested in space, one view at a time: the leads as a list
- * or board. The view lives in `?view=`; 1 switches, N adds a lead and
- * `?new=1` opens the wizard once.
+ * or board, and the same leads as a sales pipeline. `?view=pipeline`
+ * opens the pipeline; 1 and 2 switch, N adds a lead and `?new=1` opens
+ * the wizard once.
  */
 export function LeadsScreen() {
   const router = useRouter();
@@ -91,7 +96,11 @@ export function LeadsScreen() {
         </Button>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
-        <LeadsTab onNew={() => setCreating(true)} slot={slot} />
+        {view === "pipeline" ? (
+          <PipelineView />
+        ) : (
+          <LeadsTab onNew={() => setCreating(true)} slot={slot} />
+        )}
       </ContentSwap>
       {options.status === "ready" && (
         <NewLead
