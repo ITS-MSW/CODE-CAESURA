@@ -14,24 +14,32 @@ import { Receivables } from "@/components/screens/receivables";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
+import { setParam, useSaver } from "@/lib/use-saver";
 import { InvoicesView, NEW_INVOICE } from "./invoices-view";
+import { OverviewView } from "./overview-view";
 import { PriceListView } from "./price-list-view";
 import { financeService } from "./service";
-import { setParam, useSaver } from "@/lib/use-saver";
 
 const VIEWS = [
-  { id: "payments", key: "1", label: "Payments" },
-  { id: "receivables", key: "2", label: "Receivables" },
-  { id: "revenue", key: "3", label: "Revenue" },
-  { id: "invoices", key: "4", label: "Invoices" },
-  { id: "prices", key: "5", label: "Price list" },
+  { id: "overview", key: "1", label: "Overview" },
+  { id: "invoices", key: "2", label: "Invoices" },
+  { id: "payments", key: "3", label: "Payments" },
+  { id: "receivables", key: "4", label: "Receivables" },
+  { id: "revenue", key: "5", label: "Revenue" },
+  { id: "prices", key: "6", label: "Price list" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
-const DEFAULT_VIEW: View = "payments";
+const DEFAULT_VIEW: View = "overview";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
-/** What each view keeps in the address so a reload lands on it: the open record, or the invoices filter. */
+/** What each view keeps in the address so a reload lands on it: the open record, or the invoice tabs. */
 const OPEN = { invoices: "show", payments: "payment", prices: "product", receivables: "invoice" } as const;
+/** A link that names a record but no view, like an older one to a payment, opens the view that record lives in. */
+const viewOf = (params: URLSearchParams): View => {
+  const asked = params.get("view");
+  if (isView(asked)) return asked;
+  return (Object.entries(OPEN) as [View, string][]).find(([, name]) => params.has(name))?.[0] ?? DEFAULT_VIEW;
+};
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
 
@@ -97,16 +105,15 @@ function RevenueView() {
 }
 
 /**
- * Money coming in: payments taken, invoices still owed, recurring
- * revenue, every invoice kept from the editor and the prices behind them,
- * one view at a time. The view lives in `?view=` so a link or a reload
- * keeps it; 1 to 5 switch, N starts an invoice.
+ * Money in, one view at a time: what needs doing, every invoice, payments
+ * taken, what is still owed, recurring revenue and the prices behind it.
+ * The view lives in `?view=` so a link or a reload keeps it; 1 to 6
+ * switch, N starts an invoice.
  */
 export function FinanceScreen() {
   const router = useRouter();
   const params = useSearchParams();
-  const asked = params.get("view");
-  const view: View = isView(asked) ? asked : DEFAULT_VIEW;
+  const view = viewOf(params);
 
   // The native history API keeps useSearchParams in sync without a round trip.
   // A record open in one view means nothing in another, so switching drops it.
@@ -127,28 +134,30 @@ export function FinanceScreen() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <SegmentedControl aria-label="Finance view" onValueChange={(v) => isView(v) && show(v)} value={view}>
-          {VIEWS.map((v) => (
-            <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
-              {v.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button aria-keyshortcuts="N" aria-label="New invoice" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
-            <PlusIcon className="size-3.5" />
-            <span className="max-sm:hidden">New invoice</span>
-            <Kbd className="max-sm:hidden">N</Kbd>
-          </Button>
+        <div className="scrollbar-none -my-1 min-w-0 overflow-x-auto overflow-y-hidden py-1">
+          <SegmentedControl aria-label="Finance view" onValueChange={(v) => isView(v) && show(v)} value={view}>
+            {VIEWS.map((v) => (
+              <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
+                {v.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
         </div>
+        <Button aria-keyshortcuts="N" aria-label="New invoice" className="ml-auto shrink-0" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
+          <PlusIcon className="size-3.5" />
+          <span className="max-md:hidden">New invoice</span>
+          <Kbd className="max-md:hidden">N</Kbd>
+        </Button>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
-        {view === "payments" ? (
+        {view === "overview" ? (
+          <OverviewView />
+        ) : view === "invoices" ? (
+          <InvoicesView show={params.get(OPEN.invoices)} />
+        ) : view === "payments" ? (
           <PaymentsView openId={params.get(OPEN.payments) ?? undefined} />
         ) : view === "receivables" ? (
           <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} />
-        ) : view === "invoices" ? (
-          <InvoicesView show={params.get(OPEN.invoices)} />
         ) : view === "prices" ? (
           <PriceListView openId={params.get(OPEN.prices)} />
         ) : (

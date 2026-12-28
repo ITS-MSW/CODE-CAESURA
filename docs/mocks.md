@@ -43,3 +43,4 @@ Finance keeps a demo clock (`features/finance/clock.ts`) that starts on the edit
 
 - A dispute arrives already open in the payments demo, so opening one is never posted; only accepting it (losing it) is.
 - Undoing a product copy in the Price list only hides it on screen: the library's Price List has no callback for that undo, so the stored copy stays until it is archived.
+- Revenue's months and the headline trends are demo shapes: the mock keeps no history, so each trend is scaled to end on today's figure.

@@ -67,6 +67,28 @@ export interface InvoiceListData {
   view: InvoiceListView;
 }
 
+/** One thing on the Overview that waits for someone, with where it opens. */
+export interface AttentionItem {
+  id: string;
+  kind: "failed" | "dispute" | "overdue" | "draft" | "scheduled" | "price";
+  title: string;
+  /** Who it is about, or what changes. */
+  detail: string;
+  amount: number;
+  /** When it is due or happens, as shown. */
+  when: string;
+  href: string;
+}
+
+/** The Overview's headline figures and what needs doing, most pressing first. */
+export interface OverviewData {
+  currency: string;
+  figures: { outstanding: number; overdue: number; collected: number; mrr: number; openCount: number; lateCount: number; oldestLate: number; collectedCount: number; mrrChange: number };
+  /** Recent values, oldest first, for each figure's sparkline. */
+  trends: Partial<Record<"outstanding" | "overdue" | "collected" | "mrr", number[]>>;
+  attention: AttentionItem[];
+}
+
 /** One line in a list of kept invoices. */
 export interface InvoiceSummary {
   id: string;
@@ -132,6 +154,8 @@ export interface FinanceService {
   voidInvoice(id: string): Promise<StoredInvoice>;
   /** A sent invoice or credit note as a PDF file, with its file name. */
   invoiceFile(id: string): Promise<{ file: Blob; name: string }>;
+  /** Headline figures and what waits for someone, across payments, receivables, invoices and prices. */
+  overview(): Promise<OverviewData>;
   /** Every product and its price, with the list as last left. Scheduled prices whose day has come take over first. */
   priceList(): Promise<PriceListData>;
   savePriceListState(state: DataViewState): Promise<void>;
@@ -608,6 +632,50 @@ function invoicePdf(kept: StoredInvoice) {
   );
 }
 
+/* ----- overview ----- */
+
+const NEEDS_ORDER: AttentionItem["kind"][] = ["failed", "dispute", "overdue", "scheduled", "draft", "price"];
+const endOf = (m: RevenueData["months"][number]) => m.start + m.moves.new.reduce((n, x) => n + x.amount, 0) + m.moves.expansion.reduce((n, x) => n + x.amount, 0) - m.moves.contraction.reduce((n, x) => n + x.amount, 0) - m.moves.churn.reduce((n, x) => n + x.amount, 0);
+
+function attention(): AttentionItem[] {
+  const pays = readPayments().payments;
+  const rec = receivablesStore.read();
+  const members = billedMembers();
+  const nameOf = (k: StoredInvoice) => members.find((m) => m.id === k.invoice.memberId)?.name ?? "";
+  const kept = keptStore.read().filter((k) => !k.voided);
+  const items: AttentionItem[] = [
+    ...pays
+      .filter((p) => p.status === "failed")
+      .map((p) => ({ amount: p.amount, detail: p.description, href: `/finance?view=payments&payment=${encodeURIComponent(p.id)}`, id: `failed:${p.id}`, kind: "failed" as const, title: p.member, when: p.at })),
+    ...pays
+      .filter((p) => p.status === "disputed" && p.dispute && !p.dispute.lost && !p.dispute.sent)
+      .map((p) => ({ amount: p.amount, detail: p.description, href: `/finance?view=payments&payment=${encodeURIComponent(p.id)}`, id: `dispute:${p.id}`, kind: "dispute" as const, title: p.member, when: p.dispute?.due ?? "" })),
+    ...rec.invoices
+      .filter((r) => !isClosed(r) && r.late > 0 && r.status !== "disputed")
+      .toSorted((a, b) => b.late - a.late)
+      .map((r) => ({ amount: owedOn(r), detail: r.customer, href: receivableHref(r.id), id: `overdue:${r.id}`, kind: "overdue" as const, title: r.number, when: `${r.late}d late` })),
+    ...kept
+      .filter((k) => k.invoice.status.kind === "scheduled")
+      .map((k) => {
+        const s = k.invoice.status as Extract<InvoiceStatus, { kind: "scheduled" }>;
+        return { amount: k.invoice.totals.total, detail: nameOf(k), href: invoiceHref(k.id), id: `scheduled:${k.id}`, kind: "scheduled" as const, title: k.invoice.number, when: `${shortDate(s.day)}, ${s.time}` };
+      }),
+    ...kept
+      .filter((k) => k.invoice.status.kind === "draft")
+      .map((k) => ({ amount: k.invoice.totals.total, detail: nameOf(k), href: invoiceHref(k.id), id: `draft:${k.id}`, kind: "draft" as const, title: k.invoice.number || "Draft", when: shortDate(localDay(Date.parse(k.updated))) })),
+    ...products.upcoming().map((p) => ({
+      amount: p.scheduled?.price ?? p.price,
+      detail: `${euros(invoiceStore.read().currency, p.price)} → ${euros(invoiceStore.read().currency, p.scheduled?.price ?? p.price)}`,
+      href: products.href(p.id),
+      id: `price:${p.id}`,
+      kind: "price" as const,
+      title: p.name,
+      when: shortDate(p.scheduled?.effective ?? ""),
+    })),
+  ];
+  return items.toSorted((a, b) => NEEDS_ORDER.indexOf(a.kind) - NEEDS_ORDER.indexOf(b.kind));
+}
+
 
 export const financeService: FinanceService = {
   archiveProducts: async (ids) => {
@@ -743,6 +811,41 @@ export const financeService: FinanceService = {
     await sendDue();
     const kept = findKept(id);
     return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId, voided: Boolean(kept.voided) };
+  },
+  overview: async () => {
+    await latency();
+    await sendDue();
+    const rec = receivablesStore.read();
+    const open = rec.invoices.filter((r) => !isClosed(r));
+    const late = open.filter((r) => r.late > 0 && r.status !== "disputed");
+    const paid = readPayments().payments.filter((p) => p.status === "succeeded");
+    const { months } = revenueStore.read();
+    const mrrs = months.map(endOf);
+    const [mrr = 0, before = 0] = [mrrs.at(-1), mrrs.at(-2)];
+    const outstanding = cents(open.reduce((n, r) => n + owedOn(r), 0));
+    const overdue = cents(late.reduce((n, r) => n + owedOn(r), 0));
+    const collected = cents(paid.reduce((n, p) => n + p.amount - refundedOf(p), 0));
+    return {
+      attention: attention(),
+      currency: invoiceStore.read().currency,
+      figures: {
+        collected,
+        collectedCount: paid.length,
+        lateCount: late.length,
+        mrr,
+        mrrChange: before ? (mrr - before) / before : 0,
+        oldestLate: late.reduce((n, r) => Math.max(n, r.late), 0),
+        openCount: open.length,
+        outstanding,
+        overdue,
+      },
+      trends: {
+        collected: endingOn(invoiceListTrends?.paid, collected),
+        mrr: mrrs.length > 1 ? mrrs : undefined,
+        outstanding: endingOn(invoiceListTrends?.outstanding, outstanding),
+        overdue: endingOn(invoiceListTrends?.overdue, overdue),
+      },
+    };
   },
   payment: async (id) => {
     await latency();

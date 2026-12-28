@@ -45,8 +45,20 @@ Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](
 
 ## Finance
 
-`features/finance/` holds money in: payments, receivables, revenue and invoices, behind one service (`financeService`) and the views of `/finance`, switched with number keys and kept in `?view=`. The editor lives at `/finance/invoices/new` (`?member=<name>` starts it for that member, with no lines) and `/finance/invoices/<id>`. The old `/billing` addresses redirect there, query and all (`app/(app)/billing/`, through `features/finance/billing-redirect.ts`); removing Finance removes that folder too.
+`features/finance/` holds money in, behind one service (`financeService`) and six views of `/finance`, switched with 1 to 6 and kept in `?view=`.
 
+| View | `?view=` | Library piece | In the address |
+| --- | --- | --- | --- |
+| Overview | (none) | Kpi Strip block, composed | |
+| Invoices | `invoices` | Invoice List block | `show=drafts,sent` (tabs) |
+| Payments | `payments` | Payments screen | `payment=<id>` |
+| Receivables | `receivables` | Receivables screen | `invoice=<id>` |
+| Revenue | `revenue` | Finance Dashboard screen | |
+| Price list | `prices` | Price List screen | `product=<id>` or `new` |
+
+A link that names a record but no view opens the view it lives in. The editor lives at `/finance/invoices/new` (`?member=<name>` starts it for that member, with no lines) and `/finance/invoices/<id>`. The old `/billing` addresses redirect there, query and all (`app/(app)/billing/`, through `features/finance/billing-redirect.ts`); removing Finance removes that folder too.
+
+- `service.ts` is the interface and the mock for payments, receivables, revenue and invoices; `products.ts` holds the price list's mock, `clock.ts` the demo clock, `seed-invoices.ts` the first invoices.
 - Invoices and receivables are one story: sending an invoice opens its receivable, paying or writing it off closes it, and the Invoices view shows that as Paid or Void. A void invoice is owed nothing and takes no more changes.
-- The Invoices view is the library's Invoice List: tabs in `?show=` (`drafts,sent`), filters, sort, columns and saved views kept on the device through the service.
-- The Price list view is the library's Price List over a products mock (`products.ts`), the open product in `?product=` (`new` for a new one). The editor's catalog is its products on sale, at list price.
+- The Invoice List and the Price List keep their filters, sort, columns and saved views on the device through the service; open records and tabs stay in the address.
+- The editor's catalog is the price list's products on sale, at list price.
