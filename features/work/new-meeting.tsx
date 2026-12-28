@@ -1,133 +1,101 @@
 "use client";
 
 import * as React from "react";
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandItem, CommandItemText, CommandList, CommandInput } from "@/components/base/command";
-import { Building2Icon, CalendarIcon, ScrollTextIcon, UserIcon, UsersIcon } from "@/components/base/icons";
 import { toast } from "@/components/base/toast";
-import { MeetingWizard, type NewMeeting } from "@/components/blocks/meeting-wizard";
+import { MeetingWizard, type MeetingRecord, type NewMeeting } from "@/components/blocks/meeting-wizard";
 import { workService } from "./service";
 import type { Meeting, MeetingSetup, WorkRecord } from "./types";
 
-const INTERNAL = "internal";
-const GROUPS: { kind: WorkRecord["kind"]; label: string; icon: typeof UserIcon }[] = [
-  { icon: Building2Icon, kind: "client", label: "Clients" },
-  { icon: UserIcon, kind: "lead", label: "Leads" },
-  { icon: ScrollTextIcon, kind: "contract", label: "Contracts" },
-  { icon: CalendarIcon, kind: "booking", label: "Bookings" },
-];
-const keyOf = (r: WorkRecord) => `${r.kind}:${r.id}`;
+/** Records go to the wizard under `kind:id`, since ids are only unique within a kind. */
+const keyOf = (r: { kind: string; id: string }) => `${r.kind}:${r.id}`;
+const asPick = (r: WorkRecord): MeetingRecord => ({ ...r, id: keyOf(r) });
 
 /**
- * A new meeting in two moves: what it's about (a client, lead, contract
- * or booking, or nothing for an internal one), picked the way ⌘K picks,
- * then the library's Meeting Wizard with the team, that record's
- * contacts and Meridian's rooms, everyone's busy times included.
- * `about` (`client:c01`) skips the first move.
+ * A new meeting in the library's Meeting Wizard: its first step picks
+ * what it's about (a client, lead, contract or booking, or nothing for
+ * the team only), and each pick brings that record's contacts in, with
+ * the team and Meridian's rooms, everyone's busy times included.
+ * `about` (`client:c01`) starts on that record. A form closed without
+ * booking stays as it was for the next time; booking starts it over.
  */
 export function NewMeetingFlow({ open, about, onOpenChange, onCreated }: { open: boolean; about: string | null; onOpenChange: (open: boolean) => void; onCreated: (meeting: Meeting) => void }) {
-  const [records, setRecords] = React.useState<WorkRecord[] | null>(null);
-  const [setup, setSetup] = React.useState<{ key: string; data: MeetingSetup } | null>(null);
-  const [stage, setStage] = React.useState<"pick" | "loading" | "wizard" | null>(null);
-  const [query, setQuery] = React.useState("");
-  // Closing ends whichever step was showing; opening shows the picker at once when the records are known.
-  const [wasOpen, setWasOpen] = React.useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    setStage(open && !about && records ? "pick" : null);
-    if (open) setQuery("");
-  }
+  const [records, setRecords] = React.useState<WorkRecord[]>([]);
+  const [setup, setSetup] = React.useState<MeetingSetup | null>(null);
+  // What the form starts on (a new start resets it), and what it's on now.
+  const [initial, setInitial] = React.useState<WorkRecord | null>(null);
+  const current = React.useRef<WorkRecord | null>(null);
+  const [round, setRound] = React.useState(0);
+  const asked = React.useRef(0);
 
+  /** Reads who and where for a record; only the latest ask lands. */
   const prepare = React.useCallback((record: WorkRecord | null) => {
-    const key = record ? keyOf(record) : INTERNAL;
+    const mine = ++asked.current;
+    current.current = record;
     workService.meetingSetup(record).then(
-      (data) => {
-        setSetup({ data, key: `${key}:${Date.now()}` });
-        setStage("wizard");
-      },
-      (error: unknown) => {
-        toast.error(error instanceof Error ? error.message : "Couldn't start the meeting");
-        onOpenChange(false);
-      },
+      (data) => mine === asked.current && setSetup(data),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't read who's free"),
     );
-  }, [onOpenChange]);
+  }, []);
 
-  // Opening reads the records fresh; an `about` that names one goes straight to the wizard.
+  // Ready before the first open, so New opens at once.
+  React.useEffect(() => {
+    workService.records().then(setRecords, () => {});
+    prepare(null);
+  }, [prepare]);
+
+  // Opening reads busy times fresh; an `about` not seen yet starts the form on that record.
+  const seenAbout = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!open) return;
     let live = true;
     workService.records().then((list) => {
       if (!live) return;
       setRecords(list);
-      const wanted = about ? list.find((r) => keyOf(r) === about) : undefined;
-      if (wanted) prepare(wanted);
-      else setStage((s) => (s === null ? "pick" : s));
+      if (about && about !== seenAbout.current) {
+        const wanted = list.find((r) => keyOf(r) === about) ?? null;
+        seenAbout.current = about;
+        setInitial(wanted);
+        prepare(wanted);
+      } else prepare(current.current);
     });
     return () => {
       live = false;
     };
   }, [open, about, prepare]);
 
-  const pick = (value: string) => {
-    setStage("loading");
-    prepare(value === INTERNAL ? null : (records?.find((r) => keyOf(r) === value) ?? null));
-  };
+  const byKey = React.useMemo(() => new Map(records.map((r) => [keyOf(r), r])), [records]);
+  const picks = React.useMemo(() => records.map(asPick), [records]);
+  const real = (pick: MeetingRecord | null) => (pick ? (byKey.get(pick.id) ?? null) : null);
 
   const create = async (meeting: NewMeeting) => {
     try {
-      const saved = await workService.createMeeting(meeting);
+      const saved = await workService.createMeeting({ ...meeting, record: real(meeting.record) });
       toast.success(`${saved.title} booked`);
       onCreated(saved);
+      // The next one starts blank, about nothing.
+      seenAbout.current = null;
+      setInitial(null);
+      setRound((r) => r + 1);
+      prepare(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "That meeting didn't save");
       throw error;
     }
   };
 
+  if (!setup) return null;
+  const { record: _record, ...rest } = setup;
   return (
-    <>
-      <CommandDialog onOpenChange={(next) => !next && stage === "pick" && onOpenChange(false)} open={open && stage === "pick"} title="Meeting about">
-        <Command onAction={pick} onQueryChange={setQuery} query={query}>
-          <CommandInput aria-label="Meeting about" placeholder="About…" />
-          <CommandEmpty>Nothing by that name</CommandEmpty>
-          <CommandList>
-            <CommandGroup>
-              <CommandItem keywords={["team", "internal", "staff"]} label="Team only" value={INTERNAL}>
-                <UsersIcon className="size-4 text-muted-foreground" />
-                <CommandItemText className="flex-1">Team only</CommandItemText>
-              </CommandItem>
-            </CommandGroup>
-            {GROUPS.map(({ kind, label, icon: Icon }) => {
-              const list = (records ?? []).filter((r) => r.kind === kind);
-              if (!list.length) return null;
-              return (
-                <CommandGroup key={kind}>
-                  <CommandGroupLabel>{label}</CommandGroupLabel>
-                  {list.map((r) => (
-                    <CommandItem key={keyOf(r)} label={r.name} value={keyOf(r)}>
-                      <Icon className="size-4 text-muted-foreground" />
-                      <CommandItemText className="min-w-0 flex-1 truncate">{r.name}</CommandItemText>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              );
-            })}
-          </CommandList>
-        </Command>
-      </CommandDialog>
-      {setup && (
-        <MeetingWizard
-          {...setup.data}
-          key={setup.key}
-          onCreate={create}
-          onOpenChange={(next) => {
-            if (!next) {
-              setStage(null);
-              onOpenChange(false);
-            }
-          }}
-          open={open && stage === "wizard"}
-        />
-      )}
-    </>
+    <MeetingWizard
+      {...rest}
+      key={round}
+      onCreate={create}
+      onDiscard={() => prepare(initial)}
+      onOpenChange={(next) => !next && onOpenChange(false)}
+      onRecordChange={(pick) => prepare(real(pick))}
+      open={open}
+      record={initial && asPick(initial)}
+      records={picks}
+    />
   );
 }
