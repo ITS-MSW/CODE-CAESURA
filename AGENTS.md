@@ -30,7 +30,7 @@ Next.js 16 (App Router), React 19, Tailwind CSS 4, UI SDK, Motion, Keyline Icons
 ## Done means
 
 1. Lint, typecheck, `bun run ui check` and build pass.
-2. The page works signed in (demo password `atlas-house-7`, any 6-digit code but 000000), in light and dark (press D), with no console errors.
+2. The page works signed in (sign-in opens filled in: press Sign in, pick a workspace), in light and dark (press D), with no console errors.
 3. Keyboard works: ⌘K, G then a module letter, and the module's own keys.
 4. Docs touched by the change are current: [GLOSSARY.md](GLOSSARY.md), an ADR for any new decision.
 

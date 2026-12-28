@@ -14,6 +14,8 @@ interface SessionLockProps {
   session: Session;
   onUnlock: (password: string) => Promise<void>;
   onSignOut: () => void;
+  /** Fills the password in ahead, for a demo. */
+  prefill?: string | null;
 }
 
 /**
@@ -21,8 +23,8 @@ interface SessionLockProps {
  * page stays as it was behind it, so nothing typed or open is lost; it
  * can't be dismissed, only unlocked or left by signing out.
  */
-export function SessionLock({ session, onUnlock, onSignOut }: SessionLockProps) {
-  const [password, setPassword] = React.useState("");
+export function SessionLock({ session, onUnlock, onSignOut, prefill }: SessionLockProps) {
+  const [password, setPassword] = React.useState(prefill ?? "");
   const [error, setError] = React.useState("");
   const [tries, setTries] = React.useState(0);
   const [busy, setBusy] = React.useState(false);

@@ -7,7 +7,7 @@ There is no backend. Each module's `service.ts` exports an interface and a mock 
 
 ## Sign-in
 
-`features/auth/` holds the session. The library's sign-in card checks the demo account itself (password `atlas-house-7`, any 6-digit code but 000000) and calls `onEnter` with the picked workspace; the auth service stores the session. `AuthGate` sends anyone without one to `/sign-in?next=…`. The session also holds the person's workspaces (switch them from the account menu or ⌘K). After 15 idle minutes, or Lock the app in ⌘K, the page stays behind a lock that asks for the password again; five wrong tries end the session. Signing out on purpose goes to `/sign-in` with no `next`.
+`features/auth/` holds the session. The library's sign-in card checks the demo account itself (password `atlas-house-7`, any 6-digit code but 000000) and calls `onEnter` with the picked workspace. `authService.prefill()` returns that password, so the card opens filled in with this device trusted (one press reaches the workspaces, no code step) and the idle lock opens filled in too; a real service returns null; the auth service stores the session. `AuthGate` sends anyone without one to `/sign-in?next=…`. The session also holds the person's workspaces (switch them from the account menu or ⌘K). After 15 idle minutes, or Lock the app in ⌘K, the page stays behind a lock that asks for the password again; five wrong tries end the session. Signing out on purpose goes to `/sign-in` with no `next`.
 
 ## Swapping in a real backend
 

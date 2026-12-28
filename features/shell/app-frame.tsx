@@ -11,6 +11,7 @@ import { useToggleTheme } from "@/components/providers/theme-provider";
 import { isTypingTarget } from "@/hooks/use-theme-hotkey";
 import { useIdle } from "@/features/auth/idle";
 import { useSession } from "@/features/auth/session";
+import { authService } from "@/features/auth/service";
 import { SessionLock } from "@/features/auth/session-lock";
 import { modules } from "@/features/modules";
 import { useStoredFlag } from "@/lib/use-stored-flag";
@@ -176,7 +177,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
 
-      {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
+      {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} prefill={authService.prefill()} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
       <CommandPalette
         onOpenChange={setPalette}
         onShowShortcuts={openShortcuts}

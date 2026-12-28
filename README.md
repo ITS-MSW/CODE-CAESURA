@@ -7,6 +7,6 @@ bun install
 bun run dev
 ```
 
-Sign in with the demo password `atlas-house-7` and any 6-digit code except 000000.
+The sign-in opens filled in: press Sign in, then pick a workspace. The demo password is `atlas-house-7`; to see the two-step code screen, make `prefill()` in `features/auth/service.ts` return null (any 6-digit code except 000000 works).
 
 Modules: Dashboard, Members, Bookings, Billing and Settings, each removable. Agents and people start at [AGENTS.md](AGENTS.md).

@@ -8,6 +8,8 @@ export interface AuthService {
   /** The sign-in screen's setup: product name, the demo account, an invite and workspaces. */
   screen(): Promise<Omit<AuthProps, "className" | "onEnter">>;
   current(): Session | null;
+  /** The password filled in ahead on sign-in and the idle lock, so the demo opens with one press. A real service returns null. */
+  prefill(): string | null;
   start(workspace: Workspace): Promise<Session>;
   /** Moves the session to another of its workspaces. */
   switchWorkspace(id: string): Promise<Session>;
@@ -42,9 +44,10 @@ export const authService: AuthService = {
     sessions.write(next);
     return next;
   },
+  prefill: () => demo.account.password,
   screen: async () => {
     await latency();
-    return demo;
+    return { ...demo, prefill: authService.prefill() !== null };
   },
   signOut: async () => {
     await latency();
