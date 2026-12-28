@@ -15,6 +15,7 @@ import { resetAllMocks } from "@/lib/mock/store";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
+import { InboxButton, useInbox } from "./inbox";
 import { places, usePlaces } from "./places";
 import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
@@ -34,6 +35,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [rail, setRail] = useStoredFlag("caesura:rail");
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
+  const inbox = useInbox();
   const current = modules.find((m) => pathname === m.href || pathname.startsWith(`${m.href}/`));
   // Opening a record puts it at the top of Recent.
   const place = useCurrentPlace();
@@ -196,6 +198,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               <Kbd>K</Kbd>
             </KbdGroup>
           </button>
+          <InboxButton inbox={inbox} workspace={session.workspace.id} />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
