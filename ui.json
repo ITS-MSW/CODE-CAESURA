@@ -557,6 +557,11 @@
         "components/screens/settings.tsx": "7b15d4cb18ec53fd"
       }
     },
+    "shortcut-sheet-block": {
+      "files": {
+        "components/blocks/shortcut-sheet.tsx": "1dae1d1967333d62"
+      }
+    },
     "slider": {
       "files": {
         "components/base/slider.tsx": "75840920f8643fac"

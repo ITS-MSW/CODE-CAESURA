@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDownIcon, LogOutIcon, MoonIcon, RotateCcwIcon } from "@/components/base/icons";
+import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon, MoonIcon, RotateCcwIcon } from "@/components/base/icons";
 import { ContentSwap } from "@/components/base/content-swap";
 import { Kbd } from "@/components/base/kbd";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuItemIcon, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/base/menu";
@@ -16,6 +16,7 @@ interface AccountMenuProps {
   unreadIn: (workspace: string) => number;
   onSwitch: (workspace: string) => Promise<void>;
   onToggleTheme: () => void;
+  onShowShortcuts: () => void;
   onSignOut: () => void;
 }
 
@@ -31,7 +32,7 @@ function Tile({ name, current }: { name: string; current?: boolean }) {
 }
 
 /** The workspace and the person, opening on the workspaces they can switch to and the account's actions. */
-export function AccountMenu({ session, compact, unreadIn, onSwitch, onToggleTheme, onSignOut }: AccountMenuProps) {
+export function AccountMenu({ session, compact, unreadIn, onSwitch, onToggleTheme, onShowShortcuts, onSignOut }: AccountMenuProps) {
   const workspaces = session.workspaces ?? [session.workspace];
   const switchTo = async (id: string) => {
     if (id === session.workspace.id) return;
@@ -95,6 +96,13 @@ export function AccountMenu({ session, compact, unreadIn, onSwitch, onToggleThem
             </MenuItemIcon>
             Switch theme
             <Kbd className="ml-auto">D</Kbd>
+          </MenuItem>
+          <MenuItem onSelect={onShowShortcuts}>
+            <MenuItemIcon>
+              <KeyRoundIcon />
+            </MenuItemIcon>
+            Keyboard shortcuts
+            <Kbd className="ml-auto">?</Kbd>
           </MenuItem>
           <MenuItem
             onSelect={() => {

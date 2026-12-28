@@ -17,6 +17,7 @@ import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { InboxButton, useInbox } from "./inbox";
 import { places, usePlaces } from "./places";
+import { openShortcuts, Shortcuts } from "./shortcuts";
 import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
 
@@ -93,7 +94,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   );
 
   const account = (compact: boolean) => (
-    <AccountMenu compact={compact} onSignOut={() => void signOut()} onSwitch={switchWorkspace} onToggleTheme={toggleTheme} session={session} unreadIn={inbox.unreadIn} />
+    <AccountMenu compact={compact} onShowShortcuts={openShortcuts} onSignOut={() => void signOut()} onSwitch={switchWorkspace} onToggleTheme={toggleTheme} session={session} unreadIn={inbox.unreadIn} />
   );
 
   return (
@@ -156,8 +157,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
 
+      <Shortcuts current={current} />
       <CommandPalette
         onOpenChange={setPalette}
+        onShowShortcuts={openShortcuts}
         onSignOut={() => void signOut()}
         onSwitchWorkspace={(id) => switchWorkspace(id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That workspace didn't open"))}
         onTogglePin={canPin ? togglePin : undefined}

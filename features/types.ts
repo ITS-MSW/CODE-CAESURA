@@ -15,4 +15,6 @@ export interface AppModule {
   key: string;
   /** Extra words ⌘K should match. */
   keywords?: string[];
+  /** The module's own keys, for the shortcut sheet (?). Bind them with `useKeys`. */
+  shortcuts?: { keys: string[]; label: string }[];
 }
