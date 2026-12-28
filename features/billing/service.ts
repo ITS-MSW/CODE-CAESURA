@@ -9,6 +9,7 @@ import { memberDirectory } from "@/demo/screens/member-directory";
 import { receivables as receivablesDemo } from "@/demo/screens/receivables";
 import { type InboxPost, inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
+import { MORE_MEMBERS, seedInvoices } from "./seed-invoices";
 
 /** What a screen is drawn from: its props without callbacks, initial view state and styling. */
 type ScreenData<P> = { [K in keyof P as K extends `on${string}` | `initial${string}` | "className" ? never : K]: P[K] };
@@ -28,6 +29,8 @@ export interface StoredInvoice {
   updated: string;
   /** How the receivables each recent send touched stood before it, last send last, so sends undo in turn. */
   sends?: { id: string; was: Receivable | null }[][];
+  /** The receivable it is owed under, for one sent before billing kept invoices; others are `r-` and their id. */
+  receivable?: string;
 }
 
 /** One line in a list of kept invoices. */
@@ -118,8 +121,23 @@ type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallme
 
 const receivablesStore = createMockStore<ReceivablesState>("billing:receivables", () => receivablesDemo);
 const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
-const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => invoiceEditor);
-const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () => []);
+const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => ({ ...invoiceEditor, members: [...invoiceEditor.members, ...MORE_MEMBERS] }));
+/** Everyone billing invoices, with the members the seeded invoices need even when the editor's data was kept before them. */
+function billedMembers() {
+  const stored = invoiceStore.read().members;
+  return [...stored, ...MORE_MEMBERS.filter((m) => !stored.some((x) => x.id === m.id))];
+}
+/** Starts with the invoices behind every open receivable, a draft and a scheduled one, numbered on from the editor's run. */
+const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () =>
+  seedInvoices({
+    home: invoiceEditor.seller.country,
+    members: billedMembers(),
+    receivables: receivablesStore.read().invoices,
+    receivablesToday: receivablesStore.read().today,
+    sequence: { ...invoiceEditor.sequence, next: nextInRun(invoiceEditor.sequence, [...invoiceEditor.used, ...receivablesDemo.invoices.map((r) => r.number)]) },
+    today: invoiceEditor.today,
+  }),
+);
 /**
  * The demo's clock: the real one, moved so the first visit lands on the
  * editor demo's day. Kept once, so time then runs on and a scheduled
@@ -151,7 +169,7 @@ function nextInRun(run: { prefix: string; next: number }, used: string[]) {
 const invoiceHref = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;
 /** The workspace a member belongs to, by the location billing or the directory knows for it. */
 function workspaceOf(member: string) {
-  const location = invoiceStore.read().members.find((m) => m.name === member)?.location ?? memberDirectory.members.find((m) => m.name === member)?.location;
+  const location = billedMembers().find((m) => m.name === member)?.location ?? memberDirectory.members.find((m) => m.name === member)?.location;
   return workspaceAt(location);
 }
 
@@ -202,7 +220,7 @@ const vatFits = (country: string, vat: string) => vat.startsWith(country === "GR
 const dayGap = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 const stamp = () => new Date().toISOString();
 const newId = () => `inv_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const receivableIdOf = (kept: StoredInvoice) => `r-${kept.id}`;
+const receivableIdOf = (kept: StoredInvoice) => kept.receivable ?? `r-${kept.id}`;
 const isSent = (kept: StoredInvoice) => kept.invoice.status.kind === "sent";
 
 function findKept(id: string) {
@@ -229,7 +247,9 @@ function usedNumbers(except?: string) {
 function membersNow(): InvoiceMember[] {
   const sent = keptStore.read().filter((k) => isSent(k) && k.invoice.kind === "invoice");
   const billed = new Set(sent.flatMap((k) => k.invoice.lines.map((l) => l.usageId).filter(Boolean)));
-  return invoiceStore.read().members.map((m) => {
+  // A number billing keeps an invoice for is told by that invoice, not by the demo's own past list.
+  const keptNumbers = new Set(keptStore.read().map((k) => k.invoice.number));
+  return billedMembers().map((m) => {
     const theirs = sent.filter((k) => k.invoice.memberId === m.id);
     return {
       ...m,
@@ -239,7 +259,7 @@ function membersNow(): InvoiceMember[] {
           lines: k.invoice.lines.filter((l) => l.quantity > 0).map((l, i) => ({ description: l.description, id: `${k.id}-${i}`, price: l.price, quantity: l.quantity, unit: l.unit, vat: l.vat })),
           number: k.invoice.number,
         })),
-        ...(m.invoices ?? []),
+        ...(m.invoices ?? []).filter((past) => !keptNumbers.has(past.number)),
       ],
       unbilled: m.unbilled?.filter((u) => !billed.has(u.id)),
     };
@@ -261,7 +281,7 @@ function editorData(except?: string): InvoiceDraftData {
 
 /** What a backend checks before an invoice goes out, in words. */
 function problemToSend(invoice: InvoiceDocument, id?: string): string | null {
-  const member = invoiceStore.read().members.find((m) => m.id === invoice.memberId);
+  const member = billedMembers().find((m) => m.id === invoice.memberId);
   if (!member) return "Pick who it is for";
   if (!invoice.number) return "It needs a number";
   if (usedNumbers(id).includes(invoice.number)) return `${invoice.number} is already used`;
@@ -285,7 +305,7 @@ function put(invoice: InvoiceDocument, id: string | undefined, allowed: (current
 function receivablesForSend(kept: StoredInvoice, invoice: InvoiceDocument, again: boolean) {
   const data = receivablesStore.read();
   const when = shortDate(data.today);
-  const member = invoiceStore.read().members.find((m) => m.id === invoice.memberId);
+  const member = billedMembers().find((m) => m.id === invoice.memberId);
   const late = dayGap(invoice.due, data.today);
   const total = cents(invoice.totals.total);
   if (invoice.kind === "invoice") {
@@ -345,7 +365,7 @@ async function sendDue() {
   // Every due invoice moves before the first post, so a read that runs meanwhile can't send one twice.
   const posts: InboxPost[] = [];
   for (const kept of due) {
-    const member = invoiceStore.read().members.find((m) => m.id === kept.invoice.memberId);
+    const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
     // Told at the time it was due, in real time, even when the read comes long after.
     const at = new Date(Math.min(Date.now(), dueAt(kept.invoice.status) - clockStore.read())).toISOString();
     const told = { at, href: invoiceHref(kept.id), key: `billing:sent:${kept.id}`, module: "billing", workspace: workspaceAt(member?.location) };
@@ -401,7 +421,7 @@ export const billingService: BillingService = {
   invoices: async () => {
     await latency();
     await sendDue();
-    const members = invoiceStore.read().members;
+    const members = billedMembers();
     return keptStore.read().map(({ id, invoice, updated }) => ({
       currency: invoice.currency,
       id,
@@ -427,7 +447,7 @@ export const billingService: BillingService = {
       invoices: data.invoices.map((r) => (r.id === rid ? { ...r, history: [...(r.history ?? []), { text: "Opened", when: shortDate(today) }] } : r)),
     }));
     const opened = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
-    const member = invoiceStore.read().members.find((m) => m.id === kept.invoice.memberId);
+    const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
     await inboxService.post({ href: invoiceHref(id), icon: "opened", key: `billing:opened:${id}`, module: "billing", text: `opened ${kept.invoice.number}`, who: member?.contact || member?.name, workspace: workspaceAt(member?.location) });
     return opened;
   },
@@ -561,10 +581,10 @@ export const billingService: BillingService = {
   saveVatNumber: async (memberId, raw) => {
     await latency();
     const vatNumber = raw.replace(/[\s.-]/g, "").toUpperCase();
-    const member = invoiceStore.read().members.find((m) => m.id === memberId);
+    const member = billedMembers().find((m) => m.id === memberId);
     if (!member) throw new Error("That member is no longer here");
     if (!vatFits(member.country, vatNumber)) throw new Error(`${raw} doesn't look like a VAT number from ${member.country}`);
-    invoiceStore.update((data) => ({ ...data, members: data.members.map((m) => (m.id === memberId ? { ...m, vatNumber } : m)) }));
+    invoiceStore.update((data) => ({ ...data, members: billedMembers().map((m) => (m.id === memberId ? { ...m, vatNumber } : m)) }));
   },
   scheduleInvoice: async (invoice, id) => {
     await latency();

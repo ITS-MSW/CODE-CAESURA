@@ -22,16 +22,22 @@ Library screens apply a change on screen first, then call their `on…` callback
 A module tells the inbox about an event from its own service: `inboxService.post({ module, text, href, … })` in `features/shell/inbox-service.ts`, after the change it tells about is stored. The inbox stamps the id and time and files it under the signed-in workspace (`workspaceAt(location)` picks another by its location's name, `null` shows it in every one). The bell and the list update while the app is open through `inboxService.subscribe`, and an unread arrival rings the bell.
 
 - Post only what is worth finding later, in a few plain words, never on every keystroke.
-- What the signed-in person did comes in `read`, written "You …", so it waits in the list without ringing; what others or the app did comes in unread, with `who` when a person did it.
+- What the signed-in person did comes in `read`, written "You …", so it waits in the list without ringing; what others or the app did comes in unread, with `who` when a person did it. A scheduled workspace deletion is the one exception: it comes in unread, since everyone should notice it.
 - A `key` names the event. Posting under a key already in the inbox replaces that item; `withdraw(key)` takes it back when the change is undone.
 - An `at` later than now holds the item until then, kept across reloads, the way a member accepting an invite a little later would arrive.
 - `icon` picks one of `INBOX_ICONS` when the module's own icon says too little.
 
+What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), billing (a scheduled invoice sent or turned back to a draft, an invoice opened, a refund), settings (people invited or removed, workspace deletion scheduled or cancelled).
+
 A real backend posts from the server instead, and `subscribe` becomes its push (a socket or server-sent events).
+
+## Billing's first invoices
+
+On fresh data the Invoices view already holds what Receivables is owed for: each open receivable's invoice as sent, under its number and member, issued 30 days before it fell due, with lines that add up to the amount owed (`features/billing/seed-invoices.ts`). A late or chased one shows as opened. A January draft (MW-2436) and one scheduled for the next morning (MW-2437) follow on from the editor's run, so a new invoice starts at MW-2438. A seeded invoice keeps the id of its receivable, so a correction, a credit note or an undo changes that row rather than adding one. Members the receivables bill but the editor demo lacks are added to billing's member list.
 
 ## The demo clock
 
-Billing keeps a demo clock that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come; one that can no longer go out returns to a draft.
+Billing keeps a demo clock that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come and posts it to the inbox at the time it was due; one that can no longer go out returns to a draft and says so there.
 
 ## Known gaps
 
