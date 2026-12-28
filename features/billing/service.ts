@@ -95,8 +95,12 @@ export interface BillingService {
   cancelSchedule(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
   /** Reopens a sent invoice as a draft of its next version; what is owed stays until the correction is sent. */
   correctInvoice(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
-  /** Throws away a draft that was never sent. */
-  deleteDraft(id: string): Promise<void>;
+  /** Throws away a draft that was never sent, and gives it back for undo. */
+  deleteDraft(id: string): Promise<StoredInvoice>;
+  /** Puts a discarded draft back where it stood, as undo does. */
+  restoreDraft(kept: StoredInvoice): Promise<StoredInvoice>;
+  /** Starts a new draft with the same member and lines as an invoice, numbered next in the run. */
+  duplicateInvoice(id: string): Promise<StoredInvoice>;
   /** Saves a checked VAT number to a member. */
   saveVatNumber(memberId: string, vatNumber: string): Promise<void>;
   /** Keeps a note to reuse on later invoices. */
@@ -350,8 +354,20 @@ export const billingService: BillingService = {
   },
   deleteDraft: async (id) => {
     await latency();
-    if (findKept(id).invoice.status.kind !== "draft") throw new Error("Only a draft can be discarded");
+    const kept = findKept(id);
+    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft can be discarded");
     keptStore.update((all) => all.filter((k) => k.id !== id));
+    return kept;
+  },
+  duplicateInvoice: async (id) => {
+    await latency();
+    const { invoice } = findKept(id);
+    if (invoice.kind !== "invoice") throw new Error("Only an invoice can be duplicated");
+    const { sequence, today } = editorData();
+    const { credit: _, instalments: __, ...rest } = invoice;
+    // Usage on the original stays billed there; the copy bills the same lines again, not the same usage.
+    const lines = invoice.lines.map(({ usageId: ___, ...line }) => line);
+    return keep({ id: newId(), invoice: { ...rest, issued: today, lines, number: `${sequence.prefix}${sequence.next}`, status: { kind: "draft" }, version: 1 }, updated: stamp() });
   },
   dispute: async (id, reason) => {
     await latency();
@@ -482,6 +498,18 @@ export const billingService: BillingService = {
       for (const x of invoices) if (x.status !== "plan") delete plans[x.id];
       return { ...data, invoices: data.invoices.map((r) => invoices.find((x) => x.id === r.id) ?? r), plans };
     });
+  },
+  restoreDraft: async (kept) => {
+    await latency();
+    if (keptStore.read().some((k) => k.id === kept.id)) throw new Error("That draft is already back");
+    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft comes back this way");
+    if (kept.invoice.number && usedNumbers().includes(kept.invoice.number)) throw new Error(`${kept.invoice.number} has been used since`);
+    // Back in its place among the rest, last changed first.
+    keptStore.update((all) => {
+      const at = all.findIndex((k) => k.updated < kept.updated);
+      return at < 0 ? [...all, kept] : [...all.slice(0, at), kept, ...all.slice(at)];
+    });
+    return kept;
   },
   retry: async (id, result) => {
     await latency();

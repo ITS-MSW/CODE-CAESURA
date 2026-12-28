@@ -11,9 +11,9 @@ import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { billingService, type InvoiceDraftData, type InvoiceEditorData, type StoredInvoice } from "./service";
 import { useSaver } from "@/lib/use-saver";
+import { invoicePath } from "./invoices-view";
 
-const BACK = "/billing?view=receivables";
-const pathOf = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;
+const BACK = "/billing?view=invoices";
 
 /**
  * One invoice or credit note in the editor. A new one is kept from its first
@@ -54,7 +54,7 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
       if (keptRef.current === stored.id) return;
       keptRef.current = stored.id;
       setKeptId(stored.id);
-      if (live.current) window.history.replaceState(null, "", pathOf(stored.id));
+      if (live.current) window.history.replaceState(null, "", invoicePath(stored.id));
     },
     [keptRef],
   );
@@ -87,7 +87,7 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         <Button render={<Link href={BACK} />} size="sm" variant="ghost">
           <ArrowLeftIcon className="size-3.5" />
-          Billing
+          Invoices
         </Button>
         {keptId && status.kind === "draft" && (
           <Button aria-label="Discard draft" className="ml-auto" onClick={discard} size="sm" variant="ghost">

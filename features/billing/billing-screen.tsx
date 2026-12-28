@@ -14,7 +14,7 @@ import { Receivables } from "@/components/screens/receivables";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
-import { InvoicesMenu } from "./invoices-menu";
+import { InvoicesView, NEW_INVOICE } from "./invoices-view";
 import { billingService } from "./service";
 import { setParam, useSaver } from "@/lib/use-saver";
 
@@ -22,14 +22,14 @@ const VIEWS = [
   { id: "payments", key: "1", label: "Payments" },
   { id: "receivables", key: "2", label: "Receivables" },
   { id: "revenue", key: "3", label: "Revenue" },
+  { id: "invoices", key: "4", label: "Invoices" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "payments";
-const NEW_INVOICE = "/billing/invoices/new";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
-/** The open record of each view, kept in the address so a reload lands on it. */
-const OPEN = { payments: "payment", receivables: "invoice" } as const;
+/** What each view keeps in the address so a reload lands on it: the open record, or the invoices filter. */
+const OPEN = { invoices: "show", payments: "payment", receivables: "invoice" } as const;
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
 
@@ -96,8 +96,9 @@ function RevenueView() {
 
 /**
  * Money coming in: payments taken, invoices still owed and recurring
- * revenue, one view at a time. The view lives in `?view=` so a link or a
- * reload keeps it; 1, 2 and 3 switch, N starts an invoice.
+ * revenue, and every invoice kept from the editor, one view at a time.
+ * The view lives in `?view=` so a link or a reload keeps it; 1 to 4
+ * switch, N starts an invoice.
  */
 export function BillingScreen() {
   const router = useRouter();
@@ -131,7 +132,6 @@ export function BillingScreen() {
           ))}
         </SegmentedControl>
         <div className="ml-auto flex items-center gap-1.5">
-          <InvoicesMenu />
           <Button aria-keyshortcuts="N" aria-label="New invoice" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
             <PlusIcon className="size-3.5" />
             <span className="max-sm:hidden">New invoice</span>
@@ -140,7 +140,15 @@ export function BillingScreen() {
         </div>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
-        {view === "payments" ? <PaymentsView openId={params.get(OPEN.payments) ?? undefined} /> : view === "receivables" ? <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} /> : <RevenueView />}
+        {view === "payments" ? (
+          <PaymentsView openId={params.get(OPEN.payments) ?? undefined} />
+        ) : view === "receivables" ? (
+          <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} />
+        ) : view === "invoices" ? (
+          <InvoicesView show={params.get(OPEN.invoices)} />
+        ) : (
+          <RevenueView />
+        )}
       </ContentSwap>
     </div>
   );
