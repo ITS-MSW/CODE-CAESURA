@@ -1,0 +1,34 @@
+# Glossary
+
+## Language
+
+**Module**:
+One area of the app (Dashboard, Members, Bookings, Billing, Settings): a folder under `features/`, its routes under `app/(app)/`, and an entry in `features/modules.ts`.
+_Avoid_: page, section, plugin
+
+**Service**:
+The typed interface a module's screens call for data and changes, with one implementation today: the mock.
+_Avoid_: API, client, repository
+
+**Mock**:
+A service implementation that keeps its data in the browser (`lib/mock/store.ts`), with network-like delays.
+_Avoid_: fake, stub
+
+**Library**:
+CODE-STILL, the design system and component repo this template pulls from.
+_Avoid_: UI kit, package
+
+**Pulled file**:
+A file copied from the library by `bun run ui`, tracked in `ui.json`, never edited here.
+_Avoid_: vendored, generated
+
+**Session**:
+Who is signed in and to which workspace, held by the mock auth service.
+
+**Meridian Works**:
+The fictional flexible workspace company the demo data describes.
+
+## Relationships
+
+- A **Module** owns one **Service** and renders **Pulled files** fed by it.
+- A real backend replaces a **Service**'s **Mock**, never the screens that call it.
