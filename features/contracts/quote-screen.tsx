@@ -11,10 +11,11 @@ import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger }
 import { toast } from "@/components/base/toast";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { NotFound } from "@/components/blocks/not-found";
-import { QuoteComposer } from "@/components/screens/quote-composer";
+import { QuoteComposer, type QuoteComposerDraft } from "@/components/screens/quote-composer";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
+import { useSaver } from "@/lib/use-saver";
 import { ClientPicker } from "./client-picker";
 import { clientHref, contractHref, leadHref, newContractHref, newQuoteHref, QUOTES_HREF, quoteHref } from "./links";
 import { QuoteStatusPill, relDay, shortDate } from "./quote-columns";
@@ -39,9 +40,12 @@ const errorText = (error: unknown, fallback: string) => (error instanceof Error 
 
 /**
  * The library's quote composer under a bar that keeps the quote: who it
- * is for, where it stands and what comes next. A new quote is kept the
- * first time it's saved or sent, numbered next in the run. Sending,
- * recording the client's answer and starting a new version each offer
+ * is for, where it stands and what comes next. Everything chosen in the
+ * composer (options, prices, discount, billing, validity, note) is kept
+ * on the quote as it settles, with its status and version, and it opens
+ * that way again. A new quote is kept the first time it's saved, sent or
+ * sent for approval, numbered next in the run. Sending, recording the
+ * client's answer and starting a new version from the bar each offer
  * undo; an accepted quote becomes a contract from here. J and K step
  * through quotes, S sends a draft.
  */
@@ -51,12 +55,20 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
   const [busy, setBusy] = React.useState(false);
   const { quote, clients, prev, next, contract, lead } = detail;
   const [clientId, setClientId] = React.useState<string | null>(quote?.clientId ?? clients.find((c) => c.name === first.composer.customer)?.id ?? null);
+  // The composer's changes save in order; a refusal says why and reads the quote again.
+  const run = useSaver(reload);
+  /** A new quote's draft so far, kept with it the first time it's saved. */
+  const latest = React.useRef<{ draft: QuoteComposerDraft; figures: { monthly: number; margin: number } } | null>(null);
+  /** Bumped when the bar changes the quote, so the composer opens again the way it's now stored. */
+  const [generation, setGeneration] = React.useState(0);
+  const keep = (row: QuoteRow | undefined) => row && setDetail((d) => ({ ...d, quote: row }));
 
-  /** Reads the quote again without a loading screen, after a change the composer draws from. */
+  /** Reads the quote again without a loading screen, and opens the composer on it. */
   const refresh = async (id: string) => {
     const fresh = await contractsService.quote(id);
-    if (fresh) setDetail(fresh);
-    else reload();
+    if (!fresh) return reload();
+    setDetail(fresh);
+    setGeneration((g) => g + 1);
   };
   /** Runs one change, shows the stored quote, and offers to take it back. */
   const act = async (change: () => Promise<QuoteRow>, done?: string, undoable = true) => {
@@ -64,7 +76,7 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
     setBusy(true);
     try {
       const row = await change();
-      setDetail((d) => ({ ...d, quote: row }));
+      await refresh(row.id);
       if (done)
         toast(done, {
           ...(undoable && {
@@ -72,7 +84,7 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
               label: "Undo",
               onAction: () => {
                 contractsService.undoQuotes([row.id]).then(
-                  ([back]) => back && setDetail((d) => ({ ...d, quote: back })),
+                  () => refresh(row.id),
                   (error: unknown) => toast.error(errorText(error, "That couldn't be taken back.")),
                 );
               },
@@ -86,12 +98,12 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
     }
   };
 
-  const create = async (send: boolean) => {
+  const create = async (send: boolean, approval?: "asked") => {
     if (busy) return;
     setBusy(true);
     try {
-      const made = await contractsService.createQuote({ clientId, leadId, send });
-      toast(send ? `${made.number} sent` : `${made.number} saved as a draft`);
+      const made = await contractsService.createQuote({ clientId, leadId, send, ...latest.current, ...(approval && { approval }) });
+      toast(send ? `${made.number} sent` : approval ? `${made.number} sent for approval` : `${made.number} saved as a draft`);
       router.replace(quoteHref(made.id));
     } catch (error) {
       toast.error(errorText(error, "The quote didn't save."));
@@ -287,7 +299,21 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
       <div className="border-b px-3 py-2 sm:hidden">
         <ClientPicker clients={clients} disabled={!editable || busy} onChange={(id) => void pickClient(id)} value={clientId} />
       </div>
-      <QuoteComposer {...detail.composer} className="flex-1 rounded-none border-0" key={`${quote?.id ?? "new"}:${quote?.version ?? 1}:${clientId ?? ""}`} />
+      <ContentSwap className="flex min-h-0 flex-1 flex-col" id={`${quote?.id ?? "new"}:${generation}:${clientId ?? ""}`}>
+        <QuoteComposer
+          {...detail.composer}
+          className="flex-1 rounded-none border-0"
+          onAskApproval={() => (quote ? run(async () => keep(await contractsService.askApproval(quote.id))) : void create(false, "asked"))}
+          onChange={(draft, figures) => {
+            if (!quote) latest.current = { draft, figures };
+            else run(async () => keep(await contractsService.saveQuoteDraft(quote.id, draft, figures)));
+          }}
+          onNewVersion={() => quote && run(async () => keep(await contractsService.reviseQuote(quote.id)))}
+          onSend={() => (quote ? run(async () => keep((await contractsService.sendQuotes([quote.id]))[0])) : void create(true))}
+          onStatusChange={(to) => to === "approved" && quote && run(async () => keep(await contractsService.approveQuote(quote.id)))}
+          onUnsend={() => quote && run(async () => keep(await contractsService.unsendQuote(quote.id)))}
+        />
+      </ContentSwap>
     </div>
   );
 }

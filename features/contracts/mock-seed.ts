@@ -1,7 +1,7 @@
 import { addDays, addMonths, daysBetween } from "@ui-sdk/react/date";
 import type { ContractActivityKind, ContractAmendment, ContractBilling, ContractContact, ContractEndReason, ContractLineItem, ContractSigner } from "@/components/screens/contract-record";
 import type { PriceListProduct } from "@/components/screens/price-list";
-import type { QuoteLine } from "@/components/screens/quote-composer";
+import type { QuoteComposerDraft, QuoteLine } from "@/components/screens/quote-composer";
 import { dataViewToday } from "@/demo/data-view";
 import { team } from "@/demo/team";
 import { hash } from "@/lib/names";
@@ -68,6 +68,20 @@ export interface StoredQuote {
   viewAt?: string;
   decided?: string;
   contractId?: string;
+  /** The composer's draft (options, prices, discount, billing, validity, note) once it has been edited. */
+  draft?: QuoteComposerDraft;
+  /** What the draft comes to, as the composer works it out. */
+  figures?: QuoteFigures;
+  /** Edits made after it went out, waiting for its next version. */
+  edits?: { draft: QuoteComposerDraft; figures: QuoteFigures };
+  /** A draft under the margin floor, waiting for the approver or approved. */
+  approval?: "asked" | "approved";
+}
+
+/** The recommended option a month after discounts, and the lowest margin of all options (0 to 1). */
+export interface QuoteFigures {
+  monthly: number;
+  margin: number;
 }
 
 /** A signer with when the mock has them open and sign. */

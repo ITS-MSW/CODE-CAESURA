@@ -2,7 +2,7 @@ import { addDays, addMonths, daysBetween, formatDate } from "@ui-sdk/react/date"
 import type { DataViewSavedView } from "@/components/blocks/data-view";
 import type { ContractActivity, ContractAmendment, ContractEndReason, ContractInvoice, ContractLineItem, ContractRecordUpdate, ContractSeatChange, ContractSigner } from "@/components/screens/contract-record";
 import type { PriceListProduct } from "@/components/screens/price-list";
-import type { QuoteLine } from "@/components/screens/quote-composer";
+import type { QuoteStatus as ComposerStatus, QuoteComposerDraft, QuoteDraftLine, QuoteLine } from "@/components/screens/quote-composer";
 import { clientsService } from "@/features/clients/service";
 import { financeService } from "@/features/finance/service";
 import { pdfOf, type PdfLine } from "@/features/settings/invoice-pdf";
@@ -19,6 +19,7 @@ import {
   priceAt,
   QUOTE_DISCOUNT,
   quoteFromLead,
+  type QuoteFigures,
   quoteLineOf,
   type SeedClient,
   type StoredActivity,
@@ -64,15 +65,22 @@ export interface ContractsService {
   quote(id: string): Promise<QuoteDetail | null>;
   /** What a new quote opens with: for a client, a lead, or no one yet. */
   quoteDraft(start: QuoteStart): Promise<QuoteDetail>;
-  /** Keeps a new quote as a draft, numbered next in the run; `send` sends it at once. */
-  createQuote(input: QuoteStart & { send?: boolean }): Promise<QuoteRow>;
+  /** Keeps a new quote as a draft, numbered next in the run, with the composer's draft when it has one; `send` sends it at once, `approval` asks the approver. */
+  createQuote(input: QuoteStart & { send?: boolean; draft?: QuoteComposerDraft; figures?: QuoteFigures; approval?: "asked" }): Promise<QuoteRow>;
+  /** Keeps the composer's draft as it settles; on a quote that has gone out, the edits wait for its next version. */
+  saveQuoteDraft(id: string, draft: QuoteComposerDraft, figures: QuoteFigures): Promise<QuoteRow>;
+  /** Takes a send back: the quote is a draft again and its contact's open won't come. */
+  unsendQuote(id: string): Promise<QuoteRow>;
+  /** Sends a draft under the margin floor to the approver; `approveQuote` keeps the answer, in the inbox. */
+  askApproval(id: string): Promise<QuoteRow>;
+  approveQuote(id: string): Promise<QuoteRow>;
   /** Sets who a quote is for. */
   setQuoteClient(id: string, clientId: string): Promise<QuoteRow>;
-  /** Sends drafts; each contact opens theirs a little later, in the inbox. */
+  /** Sends drafts; each contact opens theirs a little later, in the inbox. A draft under the margin floor waits for its approval. */
   sendQuotes(ids: string[]): Promise<QuoteRow[]>;
   /** Records the client's answer on sent quotes. Accepting one says so in the inbox. */
   decideQuotes(ids: string[], answer: "accepted" | "declined"): Promise<QuoteRow[]>;
-  /** A declined or expired quote becomes a draft of its next version. */
+  /** A quote that went out, and wasn't accepted, becomes a draft of its next version, with any edits made since. */
   reviseQuote(id: string): Promise<QuoteRow>;
   /** Takes each quote's last send, answer or revision back, as undo does. */
   undoQuotes(ids: string[]): Promise<QuoteRow[]>;
@@ -277,12 +285,72 @@ function catalogFor(products: readonly PriceListProduct[], location: string, lin
   return catalog;
 }
 
+/** The composer's yearly billing takes this much off on top of the discount. */
+const YEARLY_OFF = 0.05;
+const MAX_QUOTE_DISCOUNT = 0.3;
+const VALID_CHOICES = new Set([7, 14, 30]);
+const isPlanLine = (products: readonly PriceListProduct[]) => (l: { id: string; unit: string }) => l.unit === "seat" || products.some((p) => p.id === l.id && p.kind === "plan");
+
+/** A draft's recommended option: the lines it keeps and what one unit costs a month after its discounts. */
+function draftTotals(d: QuoteComposerDraft, products: readonly PriceListProduct[]) {
+  const pick = d.options.find((o) => o.id === d.recommended) ?? d.options[0];
+  const kept = (pick?.lines ?? []).filter((l) => !l.off);
+  const factor = (1 - d.discount) * (d.yearly ? 1 - YEARLY_OFF : 1);
+  const plans = kept.filter(isPlanLine(products));
+  return { factor, kept, monthly: Math.round(kept.reduce((n, l) => n + l.price * l.quantity, 0) * factor), plan: plans[0]?.name ?? kept[0]?.name ?? "", seats: plans.reduce((n, l) => n + l.quantity, 0) };
+}
+
 function figures(q: StoredQuote, products: readonly PriceListProduct[]) {
   const catalog = catalogFor(products, q.location, q.lines);
+  if (q.draft) {
+    const t = draftTotals(q.draft, products);
+    return { catalog, lineCount: t.kept.length, monthly: t.monthly, plan: t.plan, seats: t.seats };
+  }
   const on = catalog.filter((c) => q.lines.some((l) => l.id === c.id));
   const list = on.reduce((n, l) => n + l.price * l.quantity, 0);
-  const plans = on.filter((l) => l.unit === "seat" || products.some((p) => p.id === l.id && p.kind === "plan"));
-  return { catalog, monthly: Math.round(list * (1 - QUOTE_DISCOUNT)), plan: plans[0]?.name ?? on[0]?.name ?? "", seats: plans.reduce((n, l) => n + l.quantity, 0) };
+  const plans = on.filter(isPlanLine(products));
+  return { catalog, lineCount: on.length, monthly: Math.round(list * (1 - QUOTE_DISCOUNT)), plan: plans[0]?.name ?? on[0]?.name ?? "", seats: plans.reduce((n, l) => n + l.quantity, 0) };
+}
+
+/** How the composer opens a stored quote: a draft waits for or has its approval; anything that went out was sent. */
+const composerStatus = (q: StoredQuote): ComposerStatus => (q.status === "draft" ? (q.approval ?? "draft") : "sent");
+const underFloor = (q: StoredQuote) => !!q.figures && q.figures.margin < FLOOR;
+
+/** The composer's draft, checked the way a backend would before keeping it. */
+function checkDraft(d: QuoteComposerDraft, f: QuoteFigures): { draft: QuoteComposerDraft; figures: QuoteFigures } {
+  if (!Array.isArray(d.options) || d.options.length < 1 || d.options.length > 3) throw new Error("A quote has one to three options.");
+  if (!d.options.some((o) => o.id === d.recommended)) throw new Error("Recommend one of the options.");
+  if (!(d.discount >= 0) || d.discount > MAX_QUOTE_DISCOUNT) throw new Error("The discount runs from 0 to 30%.");
+  if (!VALID_CHOICES.has(d.validDays)) throw new Error("A quote holds for 7, 14 or 30 days.");
+  const note = d.note.trim();
+  if (note.length > 2000) throw new Error("Keep the note under 2,000 characters.");
+  for (const o of d.options) {
+    if (o.lines.length > 40) throw new Error("Keep an option under 40 lines.");
+    for (const l of o.lines) {
+      if (!Number.isInteger(l.quantity) || l.quantity < 0 || l.quantity > 1000) throw new Error(`${l.name}: quantities run from 0 to 1,000.`);
+      if (!(l.price >= 0) || l.price > 1_000_000) throw new Error(`${l.name}: that price doesn't look right.`);
+    }
+  }
+  if (!Number.isFinite(f.monthly) || !Number.isFinite(f.margin)) throw new Error("That quote's figures can't be read.");
+  return { draft: { ...d, note }, figures: { margin: f.margin, monthly: Math.round(f.monthly) } };
+}
+
+/** The lines a draft puts on the quote: its recommended option, kept for the lists and the contract. */
+function linesOf(d: QuoteComposerDraft, products: readonly PriceListProduct[], location: string): StoredQuoteLine[] {
+  const sold = sellable(products, location);
+  return draftTotals(d, products).kept.map((l) => (sold.some((p) => p.id === l.id) ? { id: l.id, quantity: l.quantity } : { id: l.id, name: l.name, price: l.listPrice, quantity: l.quantity }));
+}
+
+/** A draft's lines at another location's prices; lines it doesn't sell drop off, a price agreed below the list stays. */
+function repriced(d: QuoteComposerDraft, products: readonly PriceListProduct[], location: string): QuoteComposerDraft {
+  const sold = sellable(products, location);
+  const at = (l: QuoteDraftLine): QuoteDraftLine | null => {
+    const p = sold.find((x) => x.id === l.id);
+    if (!p) return l.name && !products.some((x) => x.id === l.id) ? l : null;
+    const fresh = quoteLineOf(p, location, l.quantity);
+    return { ...l, cost: fresh.cost, listPrice: fresh.price, price: l.price < l.listPrice ? Math.min(l.price, fresh.price) : fresh.price };
+  };
+  return { ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.map(at).filter((l): l is QuoteDraftLine => !!l) })) };
 }
 
 function quoteRow(q: StoredQuote, products: readonly PriceListProduct[]): QuoteRow {
@@ -295,7 +363,7 @@ function quoteRow(q: StoredQuote, products: readonly PriceListProduct[]): QuoteR
     decided: q.decided ?? null,
     expires: expiresOf(q),
     id: q.id,
-    lineCount: q.lines.length,
+    lineCount: f.lineCount,
     location: q.location,
     logo: q.logo,
     monthly: f.monthly,
@@ -329,9 +397,9 @@ function saveQuotes(next: StoredQuote[]) {
 }
 
 /** Each status change keeps how the quote stood before it, so one undo puts it back. */
-type QuoteSnapshot = Pick<StoredQuote, "status" | "version" | "sent" | "viewAt" | "decided">;
+type QuoteSnapshot = Pick<StoredQuote, "status" | "version" | "sent" | "viewAt" | "decided" | "draft" | "figures" | "edits" | "approval" | "lines" | "validDays">;
 const lastStatus = new Map<string, QuoteSnapshot>();
-const snapshot = (q: StoredQuote): QuoteSnapshot => ({ decided: q.decided, sent: q.sent, status: q.status, version: q.version, viewAt: q.viewAt });
+const snapshot = (q: StoredQuote): QuoteSnapshot => ({ approval: q.approval, decided: q.decided, draft: q.draft, edits: q.edits, figures: q.figures, lines: q.lines, sent: q.sent, status: q.status, validDays: q.validDays, version: q.version, viewAt: q.viewAt });
 
 /** The next number in the run: one after every quote ever numbered, thrown-away drafts included. */
 function nextQuoteNumber(all: readonly StoredQuote[]) {
@@ -355,7 +423,20 @@ async function forClient(clientId: string | null | undefined, lead: QuoteLead | 
 
 function composerFor(q: StoredQuote, products: readonly PriceListProduct[]) {
   const { catalog } = figures(q, products);
-  return { approver: APPROVER, catalog, contact: q.contact || "the client", currency: "€", customer: q.customer || "a new client", floor: FLOOR, lines: q.lines.map((l) => l.id), reference: q.number, today: TODAY };
+  return {
+    approver: APPROVER,
+    catalog,
+    contact: q.contact || "the client",
+    currency: "€",
+    customer: q.customer || "a new client",
+    floor: FLOOR,
+    initialStatus: composerStatus(q),
+    initialVersion: q.version,
+    lines: q.lines.map((l) => l.id),
+    reference: q.number,
+    today: q.sent ?? TODAY,
+    ...(q.draft && { initialDraft: q.draft }),
+  };
 }
 
 /** The lines a new quote opens with: the client's plan for its seats, and mail handling. */
@@ -612,6 +693,13 @@ function contractPdf(c: StoredContract): Blob {
 
 /** Starting lines for a new contract: the quote's, or the client's plan for its seats. */
 function itemsFrom(quote: StoredQuote | undefined, client: ClientOption, products: readonly PriceListProduct[]): ContractLineItem[] {
+  if (quote?.draft) {
+    // The recommended option, at the prices agreed and after the quote's discount and billing.
+    const { kept, factor } = draftTotals(quote.draft, products);
+    const plan = kept.filter(isPlanLine(products));
+    const ordered = [...plan.slice(0, 1), ...kept.filter((l) => !plan.slice(0, 1).includes(l))];
+    return ordered.map((l, i) => ({ id: `l-${l.id}`, kind: i === 0 && plan.length ? "plan" : "addon", list: l.listPrice, name: l.name, price: Math.round(l.price * factor), qty: l.quantity, unit: l.unit }));
+  }
   if (quote) {
     const { catalog } = figures(quote, products);
     const on = catalog.filter((l) => quote.lines.some((x) => x.id === l.id));
@@ -720,15 +808,21 @@ export const contractsService: ContractsService = {
     const draft = draftQuote(client, lead, prices.products, nextQuoteNumber(all), you);
     return { clients, composer: composerFor(draft, prices.products), quote: null, ...(lead && { lead: { id: lead.id, name: lead.name } }) };
   },
-  createQuote: async ({ clientId, leadId, send }) => {
+  createQuote: async ({ clientId, leadId, send, draft, figures: f, approval }) => {
     await latency();
     const all = await readQuotes();
     const lead = leadId ? await leadForQuote(leadId) : null;
     const [prices, { client }, you] = await Promise.all([financeService.priceList(), forClient(clientId, lead), me()]);
     if (clientId && !client) throw new Error("That client no longer exists.");
     let quote = draftQuote(client, lead, prices.products, nextQuoteNumber(all), you);
+    if (draft && f) {
+      const kept = checkDraft(draft, f);
+      quote = { ...quote, ...kept, lines: linesOf(kept.draft, prices.products, quote.location), validDays: kept.draft.validDays };
+    }
+    if (approval) quote = { ...quote, approval };
     if (send) {
       if (!quote.customer) throw new Error("Pick who the quote is for first.");
+      if (underFloor(quote) && quote.approval !== "approved") throw new Error(`${quote.number} is under the margin floor. Ask ${APPROVER} first.`);
       quote = { ...quote, sent: TODAY, status: "sent", viewAt: new Date(Date.now() + VIEWED_AFTER_MS).toISOString() };
     }
     quoteStore.update((list) => [...(list ?? []), quote]);
@@ -744,8 +838,55 @@ export const contractsService: ContractsService = {
     if (!client) throw new Error("That client no longer exists.");
     // Prices follow the client's location; the plan follows the client unless the quote already has its own.
     const lines = q.lines.length ? q.lines.filter((l) => sellable(prices.products, client.location).some((p) => p.id === l.id) || l.name) : startingLines(client, prices.products, client.location);
-    const next: StoredQuote = { ...q, clientId: client.id, contact: client.contact?.name ?? "", customer: client.name, lines: lines.length ? lines : startingLines(client, prices.products, client.location), location: client.location, logo: client.logo };
+    const draft = q.draft && repriced(q.draft, prices.products, client.location);
+    const kept = draft?.options.some((o) => o.lines.length) ? draft : undefined;
+    const base: StoredQuote = { ...q, clientId: client.id, contact: client.contact?.name ?? "", customer: client.name, draft: kept, lines: lines.length ? lines : startingLines(client, prices.products, client.location), location: client.location, logo: client.logo };
+    const next: StoredQuote = kept ? { ...base, lines: linesOf(kept, prices.products, client.location) } : { ...base, figures: undefined };
     saveQuotes([next]);
+    return quoteRow(next, prices.products);
+  },
+  saveQuoteDraft: async (id, draft, f) => {
+    await latency();
+    await readQuotes();
+    const q = findQuote(id);
+    const kept = checkDraft(draft, f);
+    const prices = await financeService.priceList();
+    const next: StoredQuote = q.status === "draft" ? { ...q, ...kept, lines: linesOf(kept.draft, prices.products, q.location), validDays: kept.draft.validDays } : { ...q, edits: kept };
+    saveQuotes([next]);
+    return quoteRow(next, prices.products);
+  },
+  unsendQuote: async (id) => {
+    await latency();
+    await readQuotes();
+    const q = findQuote(id);
+    if (q.status !== "sent" && q.status !== "viewed") throw new Error(q.status === "draft" ? `${q.number} hasn't gone out.` : `${q.number} already has an answer.`);
+    lastStatus.delete(id);
+    // Under the floor it goes back approved, the way the composer shows it.
+    const next: StoredQuote = { ...q, approval: underFloor(q) ? "approved" : undefined, edits: undefined, sent: undefined, status: "draft", viewAt: undefined };
+    saveQuotes([next]);
+    await inboxService.withdraw(`contracts:quote-viewed:${id}`);
+    const prices = await financeService.priceList();
+    return quoteRow(next, prices.products);
+  },
+  askApproval: async (id) => {
+    await latency();
+    await readQuotes();
+    const q = findQuote(id);
+    if (q.status !== "draft") throw new Error(`${q.number} has gone out.`);
+    const next: StoredQuote = { ...q, approval: q.approval === "approved" ? "approved" : "asked" };
+    saveQuotes([next]);
+    const prices = await financeService.priceList();
+    return quoteRow(next, prices.products);
+  },
+  approveQuote: async (id) => {
+    await latency();
+    await readQuotes();
+    const q = findQuote(id);
+    if (q.approval !== "asked") return quoteRow(q, (await financeService.priceList()).products);
+    const next: StoredQuote = { ...q, approval: "approved" };
+    saveQuotes([next]);
+    await inboxService.post({ href: quoteHref(id), icon: "kept", key: `contracts:quote-approved:${id}:${q.version}`, module: "contracts", read: true, text: `approved ${q.number} for ${q.customer || "a new client"}`, who: APPROVER, workspace: workspaceAt(q.location) });
+    const prices = await financeService.priceList();
     return quoteRow(next, prices.products);
   },
   sendQuotes: async (ids) => {
@@ -756,6 +897,8 @@ export const contractsService: ContractsService = {
     if (late) throw new Error(`${late.number} has already gone out.`);
     const nameless = picked.find((q) => !q.customer);
     if (nameless) throw new Error(`Pick who ${nameless.number} is for first.`);
+    const waiting = picked.find((q) => underFloor(q) && q.approval !== "approved");
+    if (waiting) throw new Error(`${waiting.number} is under the margin floor. Ask ${APPROVER} first.`);
     const at = Date.now();
     const next = picked.map((q, i) => {
       lastStatus.set(q.id, snapshot(q));
@@ -789,12 +932,15 @@ export const contractsService: ContractsService = {
     await latency();
     await readQuotes();
     const q = findQuote(id);
-    const status = quoteStatus(q);
-    if (status !== "declined" && status !== "expired") throw new Error(`${q.number} can be revised once it's declined or expired.`);
+    if (q.status === "draft") throw new Error(`${q.number} is still a draft.`);
+    if (q.status === "accepted") throw new Error(`${q.number} is accepted. Duplicate it to change it.`);
     lastStatus.set(q.id, snapshot(q));
-    const next: StoredQuote = { ...q, created: TODAY, decided: undefined, sent: undefined, status: "draft", version: q.version + 1, viewAt: undefined };
-    saveQuotes([next]);
     const prices = await financeService.priceList();
+    const edited = q.edits ? { draft: q.edits.draft, figures: q.edits.figures, lines: linesOf(q.edits.draft, prices.products, q.location), validDays: q.edits.draft.validDays } : {};
+    const next: StoredQuote = { ...q, ...edited, approval: undefined, created: TODAY, decided: undefined, edits: undefined, sent: undefined, status: "draft", version: q.version + 1, viewAt: undefined };
+    saveQuotes([next]);
+    // A new version before the contact's open was due means it won't come now.
+    if (q.viewAt && q.viewAt > nowIso()) await inboxService.withdraw(`contracts:quote-viewed:${q.id}`);
     return quoteRow(next, prices.products);
   },
   undoQuotes: async (ids) => {
@@ -821,7 +967,7 @@ export const contractsService: ContractsService = {
     const all = await readQuotes();
     const q = findQuote(id);
     const n = nextQuoteNumber(all);
-    const copy: StoredQuote = { ...q, contractId: undefined, created: TODAY, decided: undefined, id: `q-${n}`, number: `Q-${n}`, owner: await me(), sent: undefined, status: "draft", version: 1, viewAt: undefined };
+    const copy: StoredQuote = { ...q, approval: undefined, contractId: undefined, created: TODAY, decided: undefined, edits: undefined, id: `q-${n}`, number: `Q-${n}`, owner: await me(), sent: undefined, status: "draft", version: 1, viewAt: undefined };
     quoteStore.update((list) => [...(list ?? []), copy]);
     const prices = await financeService.priceList();
     return quoteRow(copy, prices.products);
