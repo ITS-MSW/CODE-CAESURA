@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
+import { Button } from "@/components/base/button";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
 import { GradientAvatar } from "@/components/base/gradient-avatar";
-import { CircleCheckIcon, CircleDashedIcon, EyeIcon, FileTextIcon, MessageSquareIcon, Trash2Icon } from "@/components/base/icons";
+import { CircleCheckIcon, CircleDashedIcon, EyeIcon, FileTextIcon, MessageSquareIcon, PlusIcon, Trash2Icon } from "@/components/base/icons";
 import { StatusPill, type StatusTone } from "@/components/base/status-pill";
 import { toast } from "@/components/base/toast";
 import { type DataViewBulkAction, type DataViewColumn, DataView, DataViewHighlight, type DataViewState } from "@/components/blocks/data-view";
@@ -27,8 +28,8 @@ const loadDocs = () => workService.docs();
 const loadFiles = () => workService.files();
 
 /** Written documents in a table, or the location's files in the media library (`?show=files`). */
-export function DocumentsView({ files }: { files: boolean }) {
-  return files ? <FilesView /> : <DocsView />;
+export function DocumentsView({ files, onNew }: { files: boolean; onNew: () => void }) {
+  return files ? <FilesView /> : <DocsView onNew={onNew} />;
 }
 
 function FilesView() {
@@ -36,9 +37,9 @@ function FilesView() {
   return <ScreenState resource={resource}>{(data) => <MediaLibrary {...data} className="h-auto min-h-0 flex-1 rounded-none border-0" />}</ScreenState>;
 }
 
-function DocsView() {
+function DocsView({ onNew }: { onNew: () => void }) {
   const resource = useResource(loadDocs);
-  return <ScreenState resource={resource}>{(data) => <DocsTable data={data} reload={resource.reload} />}</ScreenState>;
+  return <ScreenState resource={resource}>{(data) => <DocsTable data={data} onNew={onNew} reload={resource.reload} />}</ScreenState>;
 }
 
 function columns(locations: string[], staff: string[]): DataViewColumn<DocRow>[] {
@@ -122,7 +123,7 @@ function columns(locations: string[], staff: string[]): DataViewColumn<DocRow>[]
  * change status or delete in bulk with undo. Enter opens one in the doc
  * editor at /work/docs/<id>. The list's view is kept on the device.
  */
-function DocsTable({ data, reload }: { data: DocsData; reload: () => void }) {
+function DocsTable({ data, reload, onNew }: { data: DocsData; reload: () => void; onNew: () => void }) {
   const router = useRouter();
   const save = useSaver(reload);
   const [rows, setRows] = React.useState(data.rows);
@@ -205,6 +206,11 @@ function DocsTable({ data, reload }: { data: DocsData; reload: () => void }) {
             </EmptyMedia>
             <EmptyTitle>No documents</EmptyTitle>
           </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={onNew} size="sm" variant="outline">
+              <PlusIcon className="size-3.5" /> New document
+            </Button>
+          </EmptyContent>
         </Empty>
       }
       exportName="documents"

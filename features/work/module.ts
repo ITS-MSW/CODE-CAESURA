@@ -14,7 +14,7 @@ export const workModule: AppModule = {
     { keys: ["2"], label: "Notes" },
     { keys: ["3"], label: "Meetings" },
     { keys: ["4"], label: "Documents" },
-    { keys: ["N"], label: "New task, note or meeting" },
+    { keys: ["N"], label: "New task, note, meeting or document" },
     { keys: ["J", "K"], label: "Next or previous" },
     { keys: ["↵"], label: "Open" },
     { keys: ["X"], label: "Task done" },

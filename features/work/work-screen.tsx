@@ -1,18 +1,21 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { ContentSwap } from "@/components/base/content-swap";
 import { PlusIcon } from "@/components/base/icons";
 import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
+import { toast } from "@/components/base/toast";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
 import { DocumentsView } from "./documents-view";
+import { docHref } from "./links";
 import { MeetingsView } from "./meetings-view";
 import { NewMeetingFlow } from "./new-meeting";
 import { NotesView } from "./notes-view";
+import { workService } from "./service";
 import { TasksView } from "./tasks-view";
 import type { Meeting } from "./types";
 
@@ -20,7 +23,7 @@ const VIEWS = [
   { id: "tasks", key: "1", label: "Tasks", noun: "task" },
   { id: "notes", key: "2", label: "Notes", noun: "note" },
   { id: "meetings", key: "3", label: "Meetings", noun: "meeting" },
-  { id: "docs", key: "4", label: "Documents", noun: null },
+  { id: "docs", key: "4", label: "Documents", noun: "document" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
@@ -46,11 +49,12 @@ const unlessPicking = (run: () => void) => () => {
 /**
  * The team's own work, one view at a time: tasks, notes, the week's
  * meetings and the documents and files the locations run on. The view
- * lives in `?view=`; 1 to 4 switch, N adds a task, note or meeting where
- * it makes sense, and `?new=1` does the same once (from ⌘K or another
- * module). `?about=client:c01` starts a meeting about that record.
+ * lives in `?view=`; 1 to 4 switch, N adds a task, note, meeting or
+ * document (opened in the editor), and `?new=1` does the same once (from
+ * ⌘K or another module). `?about=client:c01` starts a meeting about that record.
  */
 export function WorkScreen() {
+  const router = useRouter();
   const params = useSearchParams();
   const view = viewOf(params);
   const files = view === "docs" && params.get("show") === "files";
@@ -63,6 +67,18 @@ export function WorkScreen() {
   // An ask for a new task or note, waiting for its view to load and take it.
   const [newAsked, setNewAsked] = React.useState(false);
   const takeNew = React.useCallback(() => setNewAsked(false), []);
+  // A new document is made, then opened; one at a time.
+  const [making, setMaking] = React.useState(false);
+  const newDoc = React.useCallback(() => {
+    setMaking(true);
+    workService.createDoc().then(
+      (id) => router.push(docHref(id)),
+      (error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Couldn't start a document");
+        setMaking(false);
+      },
+    );
+  }, [router]);
 
   // `?new=1` asks once, then leaves the address.
   const wantsNew = params.get("new") === "1";
@@ -75,8 +91,13 @@ export function WorkScreen() {
     }
   }
   React.useEffect(() => {
-    if (wantsNew) setParam("new", null);
-  }, [wantsNew]);
+    if (!wantsNew) return;
+    setParam("new", null);
+    if (view !== "docs") return;
+    // Next tick, so an effect run twice in development still makes one document.
+    const id = setTimeout(newDoc);
+    return () => clearTimeout(id);
+  }, [wantsNew, view, newDoc]);
   // `?about=` names what a new meeting is about, and opens it.
   const about = view === "meetings" ? params.get("about") : null;
   const [followedAbout, setFollowedAbout] = React.useState<string | null>(null);
@@ -95,7 +116,13 @@ export function WorkScreen() {
     window.history.replaceState(null, "", url);
   }, []);
   const toWeek = React.useCallback((monday: string) => setParam("week", monday || null), []);
-  const create = () => (view === "meetings" ? setMeeting(true) : view !== "docs" && setNewAsked(true));
+  const create = () => {
+    if (view === "meetings") setMeeting(true);
+    else if (view === "docs") {
+      if (!files && !making) newDoc();
+    }
+    else setNewAsked(true);
+  };
 
   const closeMeeting = React.useCallback((open: boolean) => {
     if (open) return;
@@ -119,6 +146,7 @@ export function WorkScreen() {
   );
 
   const current = VIEWS.find((v) => v.id === view);
+  const noun = files ? null : current?.noun;
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
@@ -142,10 +170,10 @@ export function WorkScreen() {
           )}
           {view === "meetings" && <div className="contents" ref={setSlot} />}
         </div>
-        {current?.noun && (
-          <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant="outline">
+        {noun && (
+          <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm" variant="outline">
             <PlusIcon className="size-3.5" />
-            <span className="max-md:hidden">{`New ${current.noun}`}</span>
+            <span className="max-md:hidden">{`New ${noun}`}</span>
             <Kbd className="max-md:hidden">N</Kbd>
           </Button>
         )}
@@ -156,7 +184,7 @@ export function WorkScreen() {
         ) : view === "meetings" ? (
           <MeetingsView monday={week} onNew={() => setMeeting(true)} onWeek={toWeek} slot={slot} version={version} />
         ) : view === "docs" ? (
-          <DocumentsView files={files} />
+          <DocumentsView files={files} onNew={newDoc} />
         ) : (
           <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
         )}
