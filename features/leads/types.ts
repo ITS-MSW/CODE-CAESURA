@@ -1,6 +1,6 @@
 import type { DataViewSavedView, DataViewState } from "@/components/blocks/data-view";
 import type { LeadWizardProps, NewLead } from "@/components/blocks/lead-wizard";
-import type { SalesPipelineProps } from "@/components/screens/sales-pipeline";
+import type { Deal, DealActivity, PipelineFilters, PipelineView, SalesPipelineProps } from "@/components/screens/sales-pipeline";
 import type {
   Lead,
   LeadActivity,
@@ -16,6 +16,7 @@ import type {
   LeadUpdate,
 } from "@/components/screens/lead-record";
 
+export type { Deal, DealActivity, PipelineFilters, PipelineView };
 export type { Lead, LeadActivity, LeadContact, LeadQuote, LeadRecordTab, LeadSource, LeadSpaceKind, LeadStage, LeadTask, LeadTour, LeadUpdate, NewLead };
 
 /** Every stage in order, lost last. */
@@ -103,6 +104,22 @@ export interface LeadDetail {
 
 /** The pipeline screen's data, without its class name. */
 export type LeadPipeline = Omit<SalesPipelineProps, "className">;
+
+/** A deal changed on the pipeline, in the deal's terms. */
+export interface DealChange {
+  /** What changed on the card; won converts the lead. */
+  fields: Partial<Omit<Deal, "id" | "activity">>;
+  /** Timeline entries the pipeline added, under the ids to keep them by. */
+  log?: LeadActivity[];
+  /** Timeline entries taken back, by id. */
+  unlog?: string[];
+}
+
+/** How the pipeline was left: board or table, and its filters. */
+export interface PipelineMemory {
+  view: PipelineView;
+  filters: PipelineFilters;
+}
 
 /** What a bulk change or a board move can set on many leads. */
 export interface LeadPatch {

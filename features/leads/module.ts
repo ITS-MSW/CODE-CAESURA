@@ -15,6 +15,7 @@ export const leadsModule: AppModule = {
     { keys: ["N"], label: "New lead" },
     { keys: ["Space"], label: "Peek at a lead" },
     { keys: ["↵"], label: "Open a lead" },
+    { keys: ["O"], label: "Open a deal's lead" },
     { keys: ["X"], label: "Select a lead" },
     { keys: ["J", "K"], label: "Next or previous lead" },
     { keys: ["1–4"], label: "Record tabs" },

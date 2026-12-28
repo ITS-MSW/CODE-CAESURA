@@ -2,13 +2,16 @@ import type { DataViewSavedView } from "@/components/blocks/data-view";
 import type { NewClient } from "@/components/blocks/client-wizard";
 import type { LeadWizardRecord } from "@/components/blocks/lead-wizard";
 import { type LeadBookedTour, leadScore } from "@/components/screens/lead-record";
-import type { Deal, DealActivity, DealStage } from "@/components/screens/sales-pipeline";
+import type { DealStage } from "@/components/screens/sales-pipeline";
 import { authService } from "@/features/auth/service";
 import { clientsService } from "@/features/clients/service";
 import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { addDays, LOCATIONS, LOST_REASONS, MUST_HAVES, OTHER_TOURS, RATES, STAFF, type StoredLead, type StoredQuote, seedLeads, TARGETS, TODAY, YOU } from "./mock-seed";
 import {
+  type Deal,
+  type DealActivity,
+  type DealChange,
   LEAD_STAGES,
   type Lead,
   type LeadActivity,
@@ -29,6 +32,7 @@ import {
   type LeadViewMemory,
   type LeadWizardOptions,
   type NewLead,
+  type PipelineMemory,
 } from "./types";
 
 /** What the leads area needs from a backend. Swap `leadsService` for a real one. */
@@ -48,8 +52,20 @@ export interface LeadsService {
    * Stage moves are logged under `batch`; the same call with `undo` takes those entries back.
    */
   change(changes: { id: string; patch: LeadPatch }[], options?: { batch?: string; undo?: boolean }): Promise<LeadRow[]>;
-  /** The leads as the pipeline's deals, with targets and the tours booked. */
+  /** The leads as the pipeline's deals, with targets, the tours booked and how the pipeline was left. */
   pipeline(): Promise<LeadPipeline>;
+  /**
+   * A deal changed on the pipeline: its stage, numbers, next step or
+   * timeline, kept on the lead it is. Won makes the client, as Convert
+   * does, and says what it made; a lost one is reopened first.
+   */
+  updateDeal(id: string, change: DealChange): Promise<LeadConversion | null>;
+  /** A deal added from a pipeline column becomes a lead with its first entries, and says so in the inbox. */
+  addDeal(deal: Deal, log: LeadActivity[]): Promise<LeadRow>;
+  /** Takes a lead added from the pipeline back out, as undoing its quick add does. */
+  removeDeal(id: string): Promise<void>;
+  /** Keeps the pipeline's board or table and its filters for the next visit. */
+  rememberPipeline(memory: Partial<PipelineMemory>): Promise<void>;
 
   // The list
   saveViews(views: DataViewSavedView[]): Promise<void>;
@@ -80,6 +96,7 @@ const store = createMockStore<StoredLead[]>("leads", seedLeads);
 const views = createMockStore<DataViewSavedView[]>("lead-views", seedViews);
 const memory = createMockStore<LeadViewMemory | null>("lead-view", () => null);
 const prefs = createMockStore<{ panel: boolean }>("lead-prefs", () => ({ panel: true }));
+const pipelinePrefs = createMockStore<PipelineMemory>("lead-pipeline", () => ({ filters: { locations: [], needsAction: false, owners: [] }, view: "board" }));
 
 /** Views a fresh workspace starts with: the hot ones, the follow-ups due and the stages as a board. */
 function seedViews(): DataViewSavedView[] {
@@ -148,7 +165,7 @@ function save(id: string, change: (l: StoredLead) => StoredLead): StoredLead {
 
 /** The lead as the record knows it, without what only the mock keeps. */
 function leadOf(l: StoredLead): Lead {
-  const { activity: _a, quotes: _q, tasks: _t, since: _s, clientId: _c, referrer: _r, ...lead } = l;
+  const { activity: _a, quotes: _q, tasks: _t, since: _s, clientId: _c, referrer: _r, pipelineStage: _p, ...lead } = l;
   return lead;
 }
 
@@ -278,6 +295,7 @@ function patched(l: StoredLead, patch: LeadPatch): StoredLead {
     if (patch.stage === "won") throw new Error(`Convert ${l.name} from its record to win it.`);
     next.stage = patch.stage;
     next.since = TODAY;
+    delete next.pipelineStage;
     if (patch.stage === "lost") {
       const reason = clean(patch.lostReason ?? "");
       if (!reason) throw new Error("Say why it was lost.");
@@ -294,7 +312,7 @@ function patched(l: StoredLead, patch: LeadPatch): StoredLead {
 
 function dealStage(l: StoredLead): DealStage {
   if (l.stage === "new" || l.stage === "contacted") return "lead";
-  if (l.stage === "proposal") return l.quotes.length > 1 || l.quotes.some((q) => q.status === "accepted") ? "negotiating" : "proposal";
+  if (l.stage === "proposal") return l.pipelineStage ?? (l.quotes.length > 1 || l.quotes.some((q) => q.status === "accepted") ? "negotiating" : "proposal");
   return l.stage;
 }
 const DEAL_KIND: Record<LeadActivity["kind"], DealActivity["kind"]> = { call: "call", email: "email", note: "note", quote: "email", stage: "stage", task: "note", tour: "tour" };
@@ -358,6 +376,101 @@ async function clientFrom(lead: Lead, accepted: LeadQuote | undefined): Promise<
     vat: "",
     website: lead.website,
   };
+}
+
+/** Where a deal's column puts its lead: an early lead keeps New or Contacted, a proposal stays one either way. */
+function leadStageOf(stage: Exclude<DealStage, "won">, l: Pick<StoredLead, "stage" | "lostFrom">): LeadStage {
+  if (stage === "lead") {
+    const from = l.stage === "lost" ? l.lostFrom : l.stage;
+    return from === "new" || from === "contacted" ? from : "contacted";
+  }
+  if (stage === "negotiating") return "proposal";
+  return stage;
+}
+
+/** Space a team of that size usually takes, for a lead added from the pipeline. */
+const kindsFor = (seats: number): LeadSpaceKind[] => (seats <= 3 ? ["hot-desk"] : seats <= 9 ? ["dedicated", "meeting"] : ["office", "meeting"]);
+
+/** A timeline entry as the record or the pipeline sends it, checked. */
+function checkEntry(entry: LeadActivity): LeadActivity {
+  if (!ACTIVITY_KINDS.has(entry.kind)) throw new Error("That can't go on the timeline.");
+  if (!AT.test(entry.at)) throw new Error("That entry has no time.");
+  const text = entry.text.trim();
+  if (!text) throw new Error("Write something first.");
+  if (text.length > 4000) throw new Error("Keep it under 4,000 characters.");
+  return { ...entry, text };
+}
+
+/** The pipeline's entries in the record's terms, newest first, skipping ones already kept. */
+function logged(l: StoredLead, log: readonly LeadActivity[], unlog: readonly string[]): LeadActivity[] {
+  const gone = new Set(unlog);
+  const kept = l.activity.filter((a) => !gone.has(a.id));
+  const fresh = log.map(checkEntry).filter((a) => !kept.some((k) => k.id === a.id));
+  return [...fresh.toSorted((a, b) => b.at.localeCompare(a.at)), ...kept];
+}
+
+/** A deal's numbers, place and next step on the lead, checked the way the record's are. */
+function dealFields(l: StoredLead, fields: DealChange["fields"]): StoredLead {
+  const next: StoredLead = { ...l, needs: { ...l.needs } };
+  if (fields.company !== undefined) {
+    const name = clean(fields.company);
+    if (!name) throw new Error("Enter the company's name.");
+    if (name.length > 80) throw new Error("Keep the name under 80 characters.");
+    next.name = name;
+  }
+  if (fields.owner !== undefined) {
+    checkOwner(fields.owner);
+    next.owner = fields.owner;
+  }
+  if (fields.monthly !== undefined) {
+    if (!(fields.monthly >= 0) || fields.monthly > MAX_VALUE) throw new Error("That value doesn't look right.");
+    next.value = Math.round(fields.monthly);
+  }
+  if (fields.seats !== undefined) {
+    if (!Number.isInteger(fields.seats) || fields.seats < 1 || fields.seats > MAX_TEAM) throw new Error(`Seats run from 1 to ${MAX_TEAM}.`);
+    next.needs.teamSize = fields.seats;
+  }
+  if (fields.location !== undefined) {
+    if (!LOCATION_NAMES.includes(fields.location)) throw new Error("Pick a location from the list.");
+    next.needs.locations = [fields.location, ...l.needs.locations.filter((x) => x !== fields.location)];
+  }
+  if (fields.start !== undefined) {
+    checkDate(fields.start, "move-in");
+    next.needs.moveIn = fields.start;
+  }
+  if ("next" in fields) {
+    const step = fields.next;
+    if (step) {
+      checkDate(step.due, "due date");
+      const text = checkText(step.text, "next step");
+      if (!text) throw new Error("Say what the next step is.");
+      next.next = { due: step.due, text };
+    } else next.next = null;
+  }
+  return next;
+}
+
+/** Makes the client a lead became and marks it won: Convert in the record, Won on the pipeline. */
+async function makeClient(id: string, moveIn: string | null): Promise<LeadConversion> {
+  const l = find(id);
+  if (l.clientId) throw new Error(`${l.name} is already a client.`);
+  if (l.stage === "lost") throw new Error(`Reopen ${l.name} before converting it.`);
+  checkDate(moveIn, "move-in");
+  const accepted = l.quotes.find((q) => q.status === "accepted");
+  // The clients area makes the client and says so in the inbox; the lead only keeps where it went.
+  const client = await clientsService.create(await clientFrom({ ...leadOf(l), needs: { ...l.needs, moveIn } }, accepted));
+  save(id, (x) => {
+    const { pipelineStage: _p, ...rest } = x;
+    return { ...rest, clientId: client.id, lostFrom: null, lostReason: null, needs: { ...x.needs, moveIn }, next: null, since: TODAY, stage: "won", tour: null };
+  });
+  if (l.tour) await inboxService.withdraw(`leads:tour:${id}`);
+  return { clientId: client.id, clientName: client.name };
+}
+
+function checkFilters(f: PipelineMemory["filters"]): PipelineMemory["filters"] {
+  if (f.owners.some((o) => !STAFF.includes(o))) throw new Error("Pick owners from the team.");
+  if (f.locations.some((l) => !LOCATION_NAMES.includes(l))) throw new Error("Pick locations from the list.");
+  return { locations: [...new Set(f.locations)], needsAction: !!f.needsAction, owners: [...new Set(f.owners)] };
 }
 
 export const leadsService: LeadsService = {
@@ -474,6 +587,7 @@ export const leadsService: LeadsService = {
       if (fields.stage === "won") throw new Error(`Convert ${l.name} to win it.`);
       next.stage = fields.stage;
       next.since = TODAY;
+      delete next.pipelineStage;
     }
     if (fields.lostReason !== undefined) next.lostReason = fields.lostReason === null ? null : checkText(fields.lostReason, "reason", 60);
     if (fields.lostFrom !== undefined) next.lostFrom = fields.lostFrom;
@@ -541,9 +655,12 @@ export const leadsService: LeadsService = {
   pipeline: async () => {
     await latency();
     const all = store.read();
+    const left = pipelinePrefs.read();
     return {
       currency: "EUR",
       deals: all.toSorted(byNewest).map(dealOf),
+      initialFilters: left.filters,
+      initialView: left.view,
       locations: LOCATION_NAMES,
       staff: STAFF,
       targets: TARGETS,
@@ -551,6 +668,93 @@ export const leadsService: LeadsService = {
       tours: bookedTours(all).map(({ date, end, location, start }) => ({ date, end, location, start })),
       you: author(),
     };
+  },
+
+  updateDeal: async (id, { fields, log = [], unlog = [] }) => {
+    await latency();
+    const l = find(id);
+    let next = dealFields(l, fields);
+    next = { ...next, activity: logged(l, log, unlog) };
+    const to = fields.stage;
+    if (to !== undefined && to !== "won") {
+      const stage = leadStageOf(to, l);
+      if (l.clientId) throw new Error(`${l.name} is already a client.`);
+      if (stage !== l.stage) {
+        next.stage = stage;
+        next.since = TODAY;
+      }
+      if (stage === "lost") {
+        const reason = clean(fields.lostReason ?? l.lostReason ?? "");
+        if (!reason) throw new Error("Say why it was lost.");
+        if (reason.length > 60) throw new Error("Keep the reason under 60 characters.");
+        next.lostReason = reason;
+        if (l.stage !== "lost") next.lostFrom = l.stage;
+      } else {
+        next.lostReason = null;
+        next.lostFrom = null;
+      }
+      // Proposal and Negotiating are both a proposal here; the column picked is kept for the board.
+      if (to === "proposal" || to === "negotiating") next.pipelineStage = to;
+      else delete next.pipelineStage;
+    }
+    if (to === "won" && !l.clientId && l.stage === "lost") {
+      // Won straight from Lost: back where it was lost first, then converted.
+      next = { ...next, lostFrom: null, lostReason: null, since: TODAY, stage: l.lostFrom && l.lostFrom !== "lost" ? l.lostFrom : "proposal" };
+    }
+    save(id, () => next);
+    if (to === "won" && !l.clientId) return makeClient(id, next.needs.moveIn);
+    return null;
+  },
+  addDeal: async (deal, log) => {
+    await latency();
+    const name = clean(deal.company);
+    if (!name) throw new Error("Enter the company's name.");
+    if (name.length > 80) throw new Error("Keep the name under 80 characters.");
+    if (deal.stage === "won" || deal.stage === "lost") throw new Error("Add a deal to an open column.");
+    const id = freshId("ld");
+    const base: StoredLead = {
+      activity: [],
+      contact: { email: "", name: "", phone: "", role: "" },
+      created: TODAY,
+      id,
+      kind: "company",
+      logo: name,
+      lostFrom: null,
+      lostReason: null,
+      name,
+      needs: { budget: { max: null, min: null }, kinds: kindsFor(deal.seats), locations: [], moveIn: null, mustHaves: [], teamSize: 1 },
+      next: null,
+      owner: deal.owner,
+      quotes: [],
+      since: TODAY,
+      source: "phone",
+      stage: leadStageOf(deal.stage, { lostFrom: null, stage: "new" }),
+      tags: [],
+      tasks: [],
+      tour: null,
+      value: 0,
+      website: "",
+      ...(deal.stage === "negotiating" && { pipelineStage: "negotiating" as const }),
+    };
+    const { company: _c, activity: _a, id: _i, stage: _s, since: _d, lostFrom: _f, lostReason: _r, contact: _p, ...fields } = deal;
+    const lead = { ...dealFields(base, fields), activity: logged(base, log, []) };
+    store.update((all) => [...all, lead]);
+    await inboxService.post({ href: `/leads/${id}`, key: `leads:added:${id}`, module: "leads", read: true, text: `You added ${name} as a lead`, workspace: workspaceAt(lead.needs.locations[0] ?? "") });
+    return rowOf(lead);
+  },
+  removeDeal: async (id) => {
+    await latency();
+    const l = find(id);
+    if (l.clientId) throw new Error(`${l.name} is already a client.`);
+    if (l.tour) await inboxService.withdraw(`leads:tour:${id}`);
+    store.update((all) => all.filter((x) => x.id !== id));
+    await inboxService.withdraw(`leads:added:${id}`);
+  },
+  rememberPipeline: async (left) => {
+    await latency();
+    const was = pipelinePrefs.read();
+    if (left.view !== undefined && left.view !== "board" && left.view !== "table") throw new Error("That view can't be read.");
+    pipelinePrefs.write({ filters: left.filters ? checkFilters(left.filters) : was.filters, view: left.view ?? was.view });
   },
 
   // The list
@@ -567,12 +771,8 @@ export const leadsService: LeadsService = {
   // One lead's record
   addActivity: async (id, entry) => {
     await latency();
-    if (!ACTIVITY_KINDS.has(entry.kind)) throw new Error("That can't go on the timeline.");
-    if (!AT.test(entry.at)) throw new Error("That entry has no time.");
-    const text = entry.text.trim();
-    if (!text) throw new Error("Write something first.");
-    if (text.length > 4000) throw new Error("Keep it under 4,000 characters.");
-    save(id, (l) => (l.activity.some((a) => a.id === entry.id) ? l : { ...l, activity: [{ ...entry, text }, ...l.activity] }));
+    const checked = checkEntry(entry);
+    save(id, (l) => (l.activity.some((a) => a.id === entry.id) ? l : { ...l, activity: [checked, ...l.activity] }));
   },
   removeActivity: async (id, entryId) => {
     await latency();
@@ -604,16 +804,7 @@ export const leadsService: LeadsService = {
   },
   convert: async (id, lead) => {
     await latency();
-    const l = find(id);
-    if (l.clientId) throw new Error(`${l.name} is already a client.`);
-    if (l.stage === "lost") throw new Error(`Reopen ${l.name} before converting it.`);
-    checkDate(lead.needs.moveIn, "move-in");
-    const accepted = l.quotes.find((q) => q.status === "accepted");
-    // The clients area makes the client and says so in the inbox; the lead only keeps where it went.
-    const client = await clientsService.create(await clientFrom({ ...leadOf(l), needs: { ...l.needs, moveIn: lead.needs.moveIn } }, accepted));
-    save(id, (x) => ({ ...x, clientId: client.id, lostFrom: null, lostReason: null, needs: { ...x.needs, moveIn: lead.needs.moveIn }, next: null, since: TODAY, stage: "won", tour: null }));
-    if (l.tour) await inboxService.withdraw(`leads:tour:${id}`);
-    return { clientId: client.id, clientName: client.name };
+    return makeClient(id, lead.needs.moveIn);
   },
   updateQuote: async (id, quoteId, fields) => {
     await latency();

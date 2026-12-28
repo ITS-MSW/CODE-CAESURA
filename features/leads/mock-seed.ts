@@ -24,6 +24,8 @@ export interface StoredLead extends Lead {
   clientId?: string;
   /** Who sent them, for referrals, partners and brokers. */
   referrer?: string;
+  /** The pipeline column a proposal was last moved to, when one was picked there. */
+  pipelineStage?: "proposal" | "negotiating";
 }
 
 export interface StoredQuote extends LeadQuote {
