@@ -15,7 +15,7 @@ import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { membersService } from "./service";
 import type { MemberDetail, Plan } from "./types";
-import { useKeys } from "./use-keys";
+import { useKeys } from "@/lib/use-keys";
 
 export function MemberDetailScreen({ id }: { id: string }) {
   const load = React.useCallback(() => membersService.get(id), [id]);

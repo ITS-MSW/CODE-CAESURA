@@ -12,7 +12,7 @@ import { InviteDialog } from "./invite-dialog";
 import { MemberFinder } from "./member-finder";
 import { membersService } from "./service";
 import type { InviteOptions, MemberList } from "./types";
-import { useKeys } from "./use-keys";
+import { useKeys } from "@/lib/use-keys";
 
 const load = () => Promise.all([membersService.list(), membersService.inviteOptions()]);
 

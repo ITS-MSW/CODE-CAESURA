@@ -16,7 +16,7 @@ import { useResource } from "@/lib/use-resource";
 import { NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
 import type { Booking, BookingOptions, BookingsData, RoomsData } from "./types";
-import { useKeys } from "./use-keys";
+import { useKeys } from "@/lib/use-keys";
 
 type View = "calendar" | "rooms";
 
