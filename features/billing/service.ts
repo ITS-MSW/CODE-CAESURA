@@ -5,7 +5,9 @@ import type { PlanInstallment, Receivable, ReceivablesProps, ReminderTone } from
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
 import { invoiceEditor } from "@/demo/screens/invoice-editor";
 import { payments as paymentsDemo } from "@/demo/screens/payments";
+import { memberDirectory } from "@/demo/screens/member-directory";
 import { receivables as receivablesDemo } from "@/demo/screens/receivables";
+import { type InboxPost, inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 
 /** What a screen is drawn from: its props without callbacks, initial view state and styling. */
@@ -46,7 +48,7 @@ export interface BillingService {
   /** Payments, newest first. A payment still arriving comes as `incoming`. */
   payments(): Promise<PaymentsData>;
   payment(id: string): Promise<Payment>;
-  /** Gives back all or part of a paid payment. */
+  /** Gives back all or part of a paid payment, noted in the inbox. */
   refund(id: string, refund: PaymentRefund): Promise<Payment>;
   /** Takes back a refund just made, as undo does. */
   undoRefund(id: string, refund: PaymentRefund): Promise<Payment>;
@@ -87,9 +89,9 @@ export interface BillingService {
   sendInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
   /** Takes the last send back, receivables included. */
   undoSend(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
-  /** Records that the member opened a sent invoice. */
+  /** Records that the member opened a sent invoice, and tells the inbox. */
   markViewed(id: string): Promise<StoredInvoice>;
-  /** Keeps it to go out at the day and time in its status; every read sends the ones whose time has come. */
+  /** Keeps it to go out at the day and time in its status; every read sends the ones whose time has come and tells the inbox. */
   scheduleInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
   /** Makes a scheduled invoice a draft again. */
   cancelSchedule(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
@@ -143,6 +145,14 @@ const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStri
 function nextInRun(run: { prefix: string; next: number }, used: string[]) {
   const taken = used.filter((n) => n.startsWith(run.prefix)).map((n) => Number(n.slice(run.prefix.length)));
   return Math.max(run.next, ...taken.filter(Number.isFinite).map((n) => n + 1));
+}
+
+/** Where an invoice opens in the app. */
+const invoiceHref = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;
+/** The workspace a member belongs to, by the location billing or the directory knows for it. */
+function workspaceOf(member: string) {
+  const location = invoiceStore.read().members.find((m) => m.name === member)?.location ?? memberDirectory.members.find((m) => m.name === member)?.location;
+  return workspaceAt(location);
 }
 
 function findPayment(id: string) {
@@ -329,18 +339,27 @@ const dueAt = (status: InvoiceStatus) => (status.kind === "scheduled" ? Date.par
  * whose time has come. One that can no longer go out, say its number was
  * taken since, goes back to a draft rather than failing every read.
  */
-function sendDue() {
+async function sendDue() {
   const now = demoNow();
   const due = keptStore.read().filter((k) => dueAt(k.invoice.status) <= now);
+  // Every due invoice moves before the first post, so a read that runs meanwhile can't send one twice.
+  const posts: InboxPost[] = [];
   for (const kept of due) {
+    const member = invoiceStore.read().members.find((m) => m.id === kept.invoice.memberId);
+    // Told at the time it was due, in real time, even when the read comes long after.
+    const at = new Date(Math.min(Date.now(), dueAt(kept.invoice.status) - clockStore.read())).toISOString();
+    const told = { at, href: invoiceHref(kept.id), key: `billing:sent:${kept.id}`, module: "billing", workspace: workspaceAt(member?.location) };
     const problem = problemToSend(kept.invoice, kept.id);
     if (problem) {
       keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "draft" } }, updated: stamp() });
+      posts.push({ ...told, icon: "failed", text: `${kept.invoice.number || "A scheduled invoice"} couldn't go out and is a draft again` });
       continue;
     }
     const sent = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: false } }, updated: stamp() });
     deliver(sent, sent.invoice, false);
+    posts.push({ ...told, icon: "sent", text: `${sent.invoice.number} went out to ${member?.name ?? "the member"}` });
   }
+  await Promise.all(posts.map((post) => inboxService.post(post)));
 }
 
 export const billingService: BillingService = {
@@ -376,12 +395,12 @@ export const billingService: BillingService = {
   },
   invoiceDraft: async () => {
     await latency();
-    sendDue();
+    await sendDue();
     return editorData();
   },
   invoices: async () => {
     await latency();
-    sendDue();
+    await sendDue();
     const members = invoiceStore.read().members;
     return keptStore.read().map(({ id, invoice, updated }) => ({
       currency: invoice.currency,
@@ -407,11 +426,14 @@ export const billingService: BillingService = {
       ...data,
       invoices: data.invoices.map((r) => (r.id === rid ? { ...r, history: [...(r.history ?? []), { text: "Opened", when: shortDate(today) }] } : r)),
     }));
-    return keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
+    const opened = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
+    const member = invoiceStore.read().members.find((m) => m.id === kept.invoice.memberId);
+    await inboxService.post({ href: invoiceHref(id), icon: "opened", key: `billing:opened:${id}`, module: "billing", text: `opened ${kept.invoice.number}`, who: member?.contact || member?.name, workspace: workspaceAt(member?.location) });
+    return opened;
   },
   openInvoice: async (id) => {
     await latency();
-    sendDue();
+    await sendDue();
     const kept = findKept(id);
     return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId };
   },
@@ -444,7 +466,7 @@ export const billingService: BillingService = {
   },
   receivables: async () => {
     await latency();
-    sendDue();
+    await sendDue();
     const { plans: _, ...shown } = receivablesStore.read();
     return shown;
   },
@@ -464,7 +486,7 @@ export const billingService: BillingService = {
     await latency();
     const { currency } = paymentsStore.read();
     const { amount, reason } = refund;
-    return changePayment(id, (payment) => {
+    const next = changePayment(id, (payment) => {
       if (payment.status !== "succeeded") throw new Error("Only paid payments can be refunded");
       if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
       const left = cents(payment.amount - refundedOf(payment));
@@ -473,6 +495,9 @@ export const billingService: BillingService = {
       if (!reason.trim()) throw new Error("Give a reason for the refund");
       return { ...payment, refunds: [...(payment.refunds ?? []), { ...refund, amount: cents(amount), reason: reason.trim() }] };
     });
+    // Keyed by its place among the payment's refunds, so undoing that one takes it back.
+    await inboxService.post({ href: `/billing?payment=${id}`, icon: "refund", key: `billing:refund:${id}:${next.refunds?.length ?? 1}`, module: "billing", read: true, text: `You refunded ${euros(currency, cents(amount))} to ${next.member}`, workspace: workspaceOf(next.member) });
+    return next;
   },
   remind: async (ids, tone) => {
     await latency();
@@ -577,13 +602,17 @@ export const billingService: BillingService = {
   },
   undoRefund: async (id, refund) => {
     await latency();
-    return changePayment(id, (p) => {
+    let place = 0;
+    const next = changePayment(id, (p) => {
       const refunds = p.refunds ?? [];
       const at = refunds.findLastIndex((r) => sameRefund(r, { ...refund, amount: cents(refund.amount), reason: refund.reason.trim() }));
       if (at < 0) throw new Error("That refund is no longer on the payment");
+      place = at + 1;
       const left = refunds.filter((_, i) => i !== at);
       return { ...p, refunds: left.length ? left : undefined };
     });
+    await inboxService.withdraw(`billing:refund:${id}:${place}`);
+    return next;
   },
   undoSend: async (id, invoice) => {
     await latency();

@@ -1,6 +1,7 @@
 import type { MemberRole, SettingsDeletion, SettingsMember, SettingsPasskey, SettingsProps, SettingsSession, SettingsValues } from "@/components/screens/settings";
 import { settings as demo } from "@/demo/screens/settings";
 import { authService } from "@/features/auth/service";
+import { inboxService } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { pdfOf } from "./invoice-pdf";
 
@@ -58,7 +59,7 @@ export interface SettingsService {
   /** Puts a removed passkey back where it was, as undo does. */
   restorePasskey(passkey: SettingsPasskey): Promise<SettingsPasskey[]>;
   team(): Promise<SettingsTeam>;
-  /** Invites new people; an address already a member or invited is refused. */
+  /** Invites new people, noted in the inbox; an address already a member or invited is refused. */
   invite(people: { email: string; role: MemberRole }[]): Promise<SettingsInvite[]>;
   resendInvite(email: string): Promise<SettingsInvite>;
   cancelInvite(email: string): Promise<void>;
@@ -70,7 +71,7 @@ export interface SettingsService {
   restoreMember(member: SettingsMember): Promise<void>;
   /** When the workspace is set to be deleted, or null. */
   deletion(): Promise<SettingsDeletion | null>;
-  /** Sets the workspace to be deleted on that day; members keep access until then in this mock. */
+  /** Sets the workspace to be deleted on that day, and tells the inbox; members keep access until then in this mock. */
   scheduleDeletion(deletion: SettingsDeletion): Promise<SettingsDeletion>;
   cancelDeletion(): Promise<void>;
   /** The plans on offer and where the workspace stands. */
@@ -168,6 +169,10 @@ const planNamed = (name: string) => PLANS.find((p) => p.name === name || p.id ==
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const today = () => new Date().toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
+/** The inbox key for something done to one person, by their address. */
+const personKey = (what: string, email: string) => `settings:${what}:${email.trim().toLowerCase().replace(/[^\w@.-]/g, "_").slice(0, 100)}`;
+const TEAM = "/settings?section=members";
+
 function findMember(email: string) {
   const member = store.read().members.find((m) => same(m.email, email));
   if (!member) throw new Error(`${email} is not in this workspace`);
@@ -227,7 +232,9 @@ export const settingsService: SettingsService = {
   cancelDeletion: async () => {
     await latency();
     if (!deletionOf(store.read())) throw new Error("The workspace is not set to be deleted");
-    store.update((data) => ({ ...data, deletion: null, deletionScheduled: undefined }));
+    const { values } = store.update((data) => ({ ...data, deletion: null, deletionScheduled: undefined }));
+    // Replaces the notice that it was scheduled.
+    await inboxService.post({ href: "/settings?section=general", icon: "kept", key: "settings:deletion", module: "settings", read: true, text: `You cancelled deleting ${values.workspace}` });
   },
   cancelInvite: async (email) => {
     await latency();
@@ -292,6 +299,8 @@ export const settingsService: SettingsService = {
       sent.push({ email, role: person.role, sent: today() });
     }
     store.update((data) => ({ ...data, invites: [...sent, ...data.invites] }));
+    const [first] = sent;
+    if (first) await inboxService.post({ href: TEAM, icon: "invited", module: "settings", read: true, text: sent.length === 1 ? `You invited ${first.email} as ${first.role}` : `You invited ${sent.length} people to the team` });
     return sent;
   },
   invoiceFile: async (invoiceId) => {
@@ -340,6 +349,7 @@ export const settingsService: SettingsService = {
       (m) => m.email === member.email,
       (m) => m.email,
     );
+    await inboxService.post({ href: TEAM, icon: "left", key: personKey("removed", member.email), module: "settings", read: true, text: `You removed ${member.name} from the team` });
   },
   removePasskey: async (passkeyId) => {
     await latency();
@@ -370,6 +380,7 @@ export const settingsService: SettingsService = {
     await latency();
     if (store.read().members.some((m) => same(m.email, member.email))) throw new Error(`${member.name} is already in this workspace`);
     putBack("members", member, member.email);
+    await inboxService.withdraw(personKey("removed", member.email));
   },
   restorePasskey: async (passkey) => {
     await latency();
@@ -405,7 +416,9 @@ export const settingsService: SettingsService = {
     await latency();
     if (deletionOf(store.read())) throw new Error("The workspace is already set to be deleted");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(deletion.scheduledFor) || deletion.scheduledFor <= isoDay(Date.now())) throw new Error("Pick a day after today");
-    store.update((data) => ({ ...data, deletion: { scheduledFor: deletion.scheduledFor }, deletionScheduled: undefined }));
+    const { values } = store.update((data) => ({ ...data, deletion: { scheduledFor: deletion.scheduledFor }, deletionScheduled: undefined }));
+    // The one thing done here that everyone should notice, so it comes in unread.
+    await inboxService.post({ href: "/settings?section=general", icon: "deletion", key: "settings:deletion", module: "settings", text: `${values.workspace} will be deleted on ${shortDay(deletion.scheduledFor)}` });
     return { scheduledFor: deletion.scheduledFor };
   },
   sessions: async () => {
