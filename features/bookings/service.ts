@@ -6,7 +6,7 @@ import type { Booking, BookingDates, BookingKind, BookingOptions, BookingsData, 
 
 /** What the bookings area needs from a backend. Swap `bookingsService` for a real one. */
 export interface BookingsService {
-  /** Every booking, for a calendar that pages through months itself. */
+  /** Every booking, for a calendar that pages through months itself, with each series' moved and skipped days. */
   list(): Promise<BookingsData>;
   /** Bookings with a day in one month, YYYY-MM, repeats and moved days included. */
   month(month: string): Promise<Booking[]>;
@@ -56,10 +56,10 @@ export interface BookingsService {
 
 /**
  * A booking as stored: series keep their moved and skipped days by
- * original date, and a moved booking remembers where it was, so putting
- * it back is never refused.
+ * original date (handed back to the calendar as `overrides`), and a moved
+ * booking remembers where it was, so putting it back is never refused.
  */
-type StoredBooking = Booking & { overrides?: Record<string, string>; was?: BookingDates };
+type StoredBooking = Booking & { was?: BookingDates };
 
 const DAY = 86_400_000;
 const KINDS = new Set<BookingKind>(["room", "event", "tour", "maintenance"]);
@@ -103,9 +103,8 @@ function runs(b: StoredBooking): [string, string][] {
   return out;
 }
 
-/** The booking as the calendar takes it. */
-function strip({ overrides, was, ...booking }: StoredBooking): Booking {
-  void overrides;
+/** The booking as the calendar takes it, moved and skipped days included. */
+function strip({ was, ...booking }: StoredBooking): Booking {
   void was;
   return booking;
 }
@@ -352,7 +351,10 @@ export const bookingsService: BookingsService = {
     if (current.cancelled) throw new Error("A cancelled booking can't move.");
     if (!!dates.repeat !== !!current.repeat) throw new Error("Moving a booking can't change whether it repeats.");
     const back = current.was && sameDates(current.was, dates);
-    const moved: StoredBooking = { ...current, end: dates.end, repeat: dates.repeat, start: dates.start, was: { end: current.end, repeat: current.repeat, start: current.start } };
+    // A day that left the series moves with it, the way the calendar shows it, so it stays moved or skipped.
+    const delta = diff(current.start, dates.start);
+    const overrides = current.overrides && Object.fromEntries(Object.entries(current.overrides).map(([date, to]) => [addDays(date, delta), to === "skip" ? to : addDays(to, delta)]));
+    const moved: StoredBooking = { ...current, end: dates.end, overrides, repeat: dates.repeat, start: dates.start, was: { end: current.end, repeat: current.repeat, start: current.start } };
     return strip(replace(moved, !back));
   },
   restore: async (id) => {
@@ -369,6 +371,8 @@ export const bookingsService: BookingsService = {
     if (!current.repeat) throw new Error("Only a repeating booking has days to move one by one.");
     if (current.cancelled) throw new Error("A cancelled booking can't change.");
     const series = runs({ ...current, overrides: undefined }).map(([s]) => s);
+    // Putting back in step a day that has nothing to undo, as after the series moved under it, changes nothing.
+    if (override === null && !current.overrides?.[date]) return;
     if (!series.includes(date)) throw new Error("That day isn't part of the series.");
     if (override !== null && override !== "skip" && !isDate(override)) throw new Error("Pick a day.");
     const { [date]: old, ...rest } = current.overrides ?? {};

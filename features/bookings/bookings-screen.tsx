@@ -17,7 +17,7 @@ import { NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
 import type { Booking, BookingOptions, RoomBooking } from "./types";
 import { useKeys } from "@/lib/use-keys";
-import { useSave } from "@/lib/use-saver";
+import { setParam, useSave } from "@/lib/use-saver";
 
 type View = "calendar" | "rooms";
 
@@ -28,14 +28,6 @@ const loadOptions = () => bookingsService.options();
 const loadCalendar = () => bookingsService.list();
 const loadRooms = () => bookingsService.rooms();
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", weekday: "short" });
-
-/** Sets or clears one search param. The native history API keeps useSearchParams in sync without a round trip. */
-function setParam(name: string, value: string | null) {
-  const url = new URL(window.location.href);
-  if (value === null) url.searchParams.delete(name);
-  else url.searchParams.set(name, value);
-  window.history.replaceState(null, "", url);
-}
 
 export function BookingsScreen() {
   const options = useResource(loadOptions);
