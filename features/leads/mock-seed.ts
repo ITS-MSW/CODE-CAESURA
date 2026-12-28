@@ -1,24 +1,24 @@
-import type { Lead, LeadActivity, LeadQuote, LeadSource, LeadSpaceKind, LeadStage, LeadTask, LeadTour } from "@/components/screens/lead-record";
+import type { Lead, LeadActivity, LeadSource, LeadSpaceKind, LeadStage, LeadTask, LeadTour } from "@/components/screens/lead-record";
 import { leadWizard } from "@/demo/lead-wizard";
 import { leadRecord } from "@/demo/screens/lead-record";
 import { salesPipeline } from "@/demo/screens/sales-pipeline";
+import { LEAD_QUOTE_SEED } from "@/features/contracts/lead-quote-seed";
 import { hash } from "@/lib/names";
 
 /**
  * The first leads at Meridian Works: Halcyon Bio as the lead record demo
  * tells it, the pipeline demo's deals as leads (with their own history),
  * and a few more for variety: people after a desk, an event, a broker's
- * big office. Contacts, quotes and tasks are generated from each one.
- * Only the mock uses this file; a real backend returns the leads.
+ * big office. Contacts and tasks are generated from each one; the quotes
+ * they were sent live in contracts, and their timelines name them. Only
+ * the mock uses this file; a real backend returns the leads.
  */
 
-/** A lead as the mock keeps it: the record's lead with its timeline, quotes and tasks. */
+/** A lead as the mock keeps it: the record's lead with its timeline and tasks. Its quotes live in contracts. */
 export interface StoredLead extends Lead {
   /** YYYY-MM-DD it entered its stage. */
   since: string;
   activity: LeadActivity[];
-  /** The lead's own summary of its quotes; the quotes themselves live in contracts. */
-  quotes: StoredQuote[];
   tasks: LeadTask[];
   /** The client a won lead became, in the clients area. */
   clientId?: string;
@@ -26,11 +26,6 @@ export interface StoredLead extends Lead {
   referrer?: string;
   /** The pipeline column a proposal was last moved to, when one was picked there. */
   pipelineStage?: "proposal" | "negotiating";
-}
-
-export interface StoredQuote extends LeadQuote {
-  /** ISO time a sent quote counts as opened by the contact, the way the inbox tells it. */
-  viewAt?: string;
 }
 
 export const TODAY = leadRecord.today;
@@ -94,8 +89,6 @@ interface Spec {
   next?: { text: string; due: string };
   tour?: { date: string; at: string };
   tags?: string[];
-  /** Quotes as "status:monthly:sent", newest last. */
-  quotes?: string[];
   clientId?: string;
 }
 
@@ -108,16 +101,16 @@ const SPECS: Spec[] = [
   { contact: "Felix Brandt, CTO", created: "2026-12-04", id: "ld-1027", locations: ["Riverside"], moveIn: "2027-02-01", mustHaves: ["Bike storage"], name: "Saltmarsh Robotics", next: { due: "2026-12-19", text: "Reschedule the tour they missed" }, owner: "Noah Berger", seats: 9, since: "2026-12-10", source: "website", stage: "tour", tags: ["Hardware"], value: 2880 },
   { contact: "Jonas Weber, Producer", created: "2026-12-18", id: "ld-1036", locations: ["Atlas House"], moveIn: "2027-01-25", name: "Pebble Hill Games", next: { due: "2026-12-29", text: "Show the quiet floor" }, owner: "Salma Idrissi", seats: 8, since: "2026-12-22", source: "referral", referrer: "Northwind Analytics", stage: "tour", tags: ["Games"], tour: { at: "14:00", date: "2026-12-29" }, value: 2400 },
   { contact: "Lucía Ferrer, Director", created: "2026-12-20", id: "ld-1038", locations: ["Canal Studio"], moveIn: "2027-01-11", name: "Arcadia Translation", next: { due: "2026-12-30", text: "Bring the meeting room rates" }, owner: "Yuki Tanaka", seats: 3, since: "2026-12-23", source: "website", stage: "tour", tour: { at: "11:30", date: "2026-12-30" }, value: 900 },
-  { budget: { max: 4500, min: 4000 }, contact: "Daniel Achterberg, Partner", created: "2026-11-24", id: "ld-1019", kinds: ["office"], locations: ["Canal Studio"], moveIn: "2027-02-01", mustHaves: ["Phone booths", "Lockers"], name: "Orchard Legal", next: { due: "2026-12-23", text: "Answer their questions on the lease" }, owner: "Inès Laurent", quotes: ["viewed:4400:2026-12-01"], seats: 11, since: "2026-12-01", source: "broker", referrer: "Hendrix Real Estate", stage: "proposal", tags: ["Legal"], value: 4400 },
-  { contact: "Marta Nowak, Office manager", created: "2026-12-12", id: "ld-1034", locations: ["Atlas House"], moveIn: "2027-03-01", mustHaves: ["Parking"], name: "Ferrous Logistics", next: { due: "2027-01-05", text: "Review the proposal on a call" }, owner: "Lena Fischer", quotes: ["sent:2100:2026-12-21"], seats: 7, since: "2026-12-21", source: "partner", referrer: "Atlas Legal", stage: "proposal", tags: ["Logistics"], value: 2100 },
-  { contact: "Sam Whitlock, Founder", created: "2026-12-14", id: "ld-1035", kinds: ["hot-desk"], locations: ["Riverside"], moveIn: "2027-01-11", name: "Bramble Coffee Co.", next: { due: "2027-01-06", text: "Follow up after the holidays" }, owner: "Noah Berger", quotes: ["sent:480:2026-12-19"], seats: 2, since: "2026-12-19", source: "walk-in", stage: "proposal", tags: ["Food"], value: 480 },
-  { budget: { max: 5800, min: 5000 }, contact: "Olivia Grant, COO", created: "2026-12-03", id: "ld-1025", kinds: ["office", "meeting"], locations: ["Atlas House"], moveIn: "2027-01-04", mustHaves: ["24/7 access", "Natural light"], name: "Westbrook Capital Advisors", next: { due: "2026-12-28", text: "Send revised terms for 24 months" }, owner: "Salma Idrissi", quotes: ["viewed:5900:2026-12-10", "draft:5600:"], seats: 14, since: "2026-12-16", source: "referral", referrer: "Bosphorus Systems", stage: "proposal", tags: ["Finance", "Key account"], value: 5600 },
-  { contact: "Ben Adeyemi, Publisher", created: "2026-12-15", id: "ld-1037", locations: ["Canal Studio"], moveIn: "2027-01-18", name: "Quillstone Publishing", next: { due: "2026-12-30", text: "Agree the start date" }, owner: "Yuki Tanaka", quotes: ["accepted:1380:2026-12-23"], seats: 4, since: "2026-12-23", source: "website", stage: "proposal", tags: ["Media"], value: 1380 },
-  { clientId: "c17", contact: "Chloé Martin, Lab manager", created: "2026-11-20", id: "ld-1017", locations: ["Riverside"], moveIn: "2027-02-01", name: "Riviera Labs", owner: "Karim Haddad", quotes: ["accepted:1920:2026-12-08"], seats: 6, since: "2026-12-22", source: "partner", referrer: "Lisbon Science Park", stage: "won", tags: ["Research"], value: 1920 },
-  { clientId: "c14", contact: "Grace Marlow, Partner", created: "2026-11-28", id: "ld-1021", kinds: ["office"], locations: ["Riverside"], moveIn: "2027-01-04", name: "Marlow & Finch", owner: "Noah Berger", quotes: ["accepted:2700:2026-12-12"], seats: 8, since: "2026-12-20", source: "referral", referrer: "Atlas Legal", stage: "won", tags: ["Legal"], value: 2700 },
-  { contact: "Viktor Lund, CEO", created: "2026-12-05", id: "ld-1028", locations: ["Canal Studio"], moveIn: "2027-02-01", mustHaves: ["24/7 access"], name: "Ninefold Security", next: { due: "2026-12-29", text: "Follow up on the quote" }, owner: "Inès Laurent", quotes: ["viewed:1860:2026-12-14"], seats: 6, since: "2026-12-14", source: "event", stage: "proposal", tags: ["Security"], value: 1860 },
+  { budget: { max: 4500, min: 4000 }, contact: "Daniel Achterberg, Partner", created: "2026-11-24", id: "ld-1019", kinds: ["office"], locations: ["Canal Studio"], moveIn: "2027-02-01", mustHaves: ["Phone booths", "Lockers"], name: "Orchard Legal", next: { due: "2026-12-23", text: "Answer their questions on the lease" }, owner: "Inès Laurent", seats: 11, since: "2026-12-01", source: "broker", referrer: "Hendrix Real Estate", stage: "proposal", tags: ["Legal"], value: 4400 },
+  { contact: "Marta Nowak, Office manager", created: "2026-12-12", id: "ld-1034", locations: ["Atlas House"], moveIn: "2027-03-01", mustHaves: ["Parking"], name: "Ferrous Logistics", next: { due: "2027-01-05", text: "Review the proposal on a call" }, owner: "Lena Fischer", seats: 7, since: "2026-12-21", source: "partner", referrer: "Atlas Legal", stage: "proposal", tags: ["Logistics"], value: 2100 },
+  { contact: "Sam Whitlock, Founder", created: "2026-12-14", id: "ld-1035", kinds: ["hot-desk"], locations: ["Riverside"], moveIn: "2027-01-11", name: "Bramble Coffee Co.", next: { due: "2027-01-06", text: "Follow up after the holidays" }, owner: "Noah Berger", seats: 2, since: "2026-12-19", source: "walk-in", stage: "proposal", tags: ["Food"], value: 480 },
+  { budget: { max: 5800, min: 5000 }, contact: "Olivia Grant, COO", created: "2026-12-03", id: "ld-1025", kinds: ["office", "meeting"], locations: ["Atlas House"], moveIn: "2027-01-04", mustHaves: ["24/7 access", "Natural light"], name: "Westbrook Capital Advisors", next: { due: "2026-12-28", text: "Send revised terms for 24 months" }, owner: "Salma Idrissi", seats: 14, since: "2026-12-16", source: "referral", referrer: "Bosphorus Systems", stage: "proposal", tags: ["Finance", "Key account"], value: 5600 },
+  { contact: "Ben Adeyemi, Publisher", created: "2026-12-15", id: "ld-1037", locations: ["Canal Studio"], moveIn: "2027-01-18", name: "Quillstone Publishing", next: { due: "2026-12-30", text: "Agree the start date" }, owner: "Yuki Tanaka", seats: 4, since: "2026-12-23", source: "website", stage: "proposal", tags: ["Media"], value: 1380 },
+  { clientId: "c17", contact: "Chloé Martin, Lab manager", created: "2026-11-20", id: "ld-1017", locations: ["Riverside"], moveIn: "2027-02-01", name: "Riviera Labs", owner: "Karim Haddad", seats: 6, since: "2026-12-22", source: "partner", referrer: "Lisbon Science Park", stage: "won", tags: ["Research"], value: 1920 },
+  { clientId: "c14", contact: "Grace Marlow, Partner", created: "2026-11-28", id: "ld-1021", kinds: ["office"], locations: ["Riverside"], moveIn: "2027-01-04", name: "Marlow & Finch", owner: "Noah Berger", seats: 8, since: "2026-12-20", source: "referral", referrer: "Atlas Legal", stage: "won", tags: ["Legal"], value: 2700 },
+  { contact: "Viktor Lund, CEO", created: "2026-12-05", id: "ld-1028", locations: ["Canal Studio"], moveIn: "2027-02-01", mustHaves: ["24/7 access"], name: "Ninefold Security", next: { due: "2026-12-29", text: "Follow up on the quote" }, owner: "Inès Laurent", seats: 6, since: "2026-12-14", source: "event", stage: "proposal", tags: ["Security"], value: 1860 },
   { contact: "Aisha Rahman, Practice manager", created: "2026-12-11", id: "ld-1033", kinds: ["office", "meeting"], locations: ["Atlas House"], moveIn: "2027-03-01", mustHaves: ["Parking", "Showers"], name: "Lumen Health Partners", next: { due: "2026-12-31", text: "Walk the ground floor" }, owner: "Lena Fischer", seats: 10, since: "2026-12-23", source: "website", stage: "tour", tour: { at: "10:00", date: "2026-12-31" }, tags: ["Health"], value: 3300 },
-  { contact: "Noor Haddou, Producer", created: "2026-12-01", id: "ld-1022", kinds: ["event", "meeting"], locations: ["Atlas House"], lostFrom: "proposal", lostReason: "Price", moveIn: "2027-01-11", name: "Silverline Events", owner: "Salma Idrissi", quotes: ["declined:1500:2026-12-09"], seats: 5, since: "2026-12-16", source: "event", stage: "lost", tags: ["Events"], value: 1500 },
+  { contact: "Noor Haddou, Producer", created: "2026-12-01", id: "ld-1022", kinds: ["event", "meeting"], locations: ["Atlas House"], lostFrom: "proposal", lostReason: "Price", moveIn: "2027-01-11", name: "Silverline Events", owner: "Salma Idrissi", seats: 5, since: "2026-12-16", source: "event", stage: "lost", tags: ["Events"], value: 1500 },
   { contact: "Paolo Ricci, Owner", created: "2026-11-30", id: "ld-1020", kinds: ["hot-desk"], locations: ["Riverside"], lostFrom: "tour", lostReason: "Too far", moveIn: "2027-01-04", name: "Harbor & Vine Wines", owner: "Yuki Tanaka", seats: 2, since: "2026-12-09", source: "walk-in", stage: "lost", value: 620 },
   // Our own, for variety: people, an event, a broker's big office.
   { contact: "Amal Benali, Designer", created: "2026-12-27", email: "amal.benali@gmail.com", id: "ld-1046", kind: "person", kinds: ["hot-desk"], locations: ["Atlas House"], moveIn: "2027-01-04", name: "Amal Benali", next: { due: "2026-12-28", text: "Call to qualify" }, owner: "Karim Haddad", seats: 1, since: "2026-12-27", source: "website", stage: "new", value: 180 },
@@ -157,8 +150,6 @@ function demoHistory(name: string): LeadActivity[] {
   return (deal?.activity ?? []).map((a) => ({ at: a.at, by: a.by, id: `${a.id}-${slug(name).slice(0, 6)}`, kind: a.kind, text: a.text, ...(a.kind === "call" && { minutes: 15, outcome: "connected" as const }) }));
 }
 
-let quoteNo = 420;
-
 function build(spec: Spec): StoredLead {
   const seed = hash(spec.name);
   const [person = spec.name, role = ""] = spec.contact.split(/,\s*/);
@@ -186,14 +177,9 @@ function build(spec: Spec): StoredLead {
     activity.push({ at: at(day > TODAY ? TODAY : day, 11, 5 + i), by: spec.owner, id: `${spec.id}-s${i}`, kind: "stage", text: `Moved to ${STAGE_WORD[stage]}` });
   }
 
-  const quotes: StoredQuote[] = [];
-  for (const q of spec.quotes ?? []) {
-    const [status = "draft", monthly = "0", sent = ""] = q.split(":");
-    quoteNo += 7 + (seed % 5);
-    const number = `Q-2026-0${quoteNo}`;
-    const quote: StoredQuote = { id: `qt-0${quoteNo}`, monthly: Number(monthly), number, plan: planFor(kinds), seats: spec.seats, status: status as LeadQuote["status"], ...(sent && { expires: addDays(sent, 30), sent }), ...(!sent && { expires: addDays(TODAY, 30) }) };
-    quotes.push(quote);
-    if (sent) activity.push({ at: at(sent, 15, 20), by: spec.owner, id: `${spec.id}-${quote.id}`, kind: "quote", text: `${number} sent, €${Number(monthly).toLocaleString("en")} a month` });
+  // The quotes contracts keeps for the lead, as the timeline tells their sending.
+  for (const q of LEAD_QUOTE_SEED.filter((x) => x.leadId === spec.id && x.sent)) {
+    activity.push({ at: at(q.sent ?? spec.since, 15, 20), by: spec.owner, id: `${spec.id}-${q.id}`, kind: "quote", text: `${q.number} sent, €${q.monthly.toLocaleString("en")} a month` });
   }
   if (spec.stage === "won") activity.push({ at: at(spec.since, 16, 40), by: spec.owner, id: `${spec.id}-won`, kind: "stage", text: "Converted to a client" });
   if (spec.stage === "lost") activity.push({ at: at(spec.since, 17, 10), by: spec.owner, id: `${spec.id}-lost`, kind: "stage", text: `Lost: ${spec.lostReason ?? "No reason"}` });
@@ -217,7 +203,6 @@ function build(spec: Spec): StoredLead {
     needs: { budget, kinds, locations: spec.locations, moveIn: spec.moveIn, mustHaves: spec.mustHaves ?? [], teamSize: spec.seats },
     next: spec.next ?? null,
     owner: spec.owner,
-    quotes,
     since: spec.since,
     source: spec.source,
     stage: spec.stage,
@@ -231,13 +216,12 @@ function build(spec: Spec): StoredLead {
   };
 }
 
-/** Halcyon Bio as the lead record demo has it, its quotes under the numbers contracts keeps. */
+/** Halcyon Bio as the lead record demo has it; contracts keeps its quotes. */
 function halcyon(): StoredLead {
-  const { lead, activity, quotes = [], tasks = [] } = leadRecord;
+  const { lead, activity, tasks = [] } = leadRecord;
   return {
     ...lead,
     activity,
-    quotes: quotes.map((q) => ({ ...q, id: `qt-${q.number.slice(-4)}` })),
     since: "2026-12-27",
     tasks,
     tour: lead.tour ?? null,
@@ -246,6 +230,5 @@ function halcyon(): StoredLead {
 
 /** Every lead the mock starts with, Halcyon Bio first. */
 export function seedLeads(): StoredLead[] {
-  quoteNo = 420;
   return [halcyon(), ...SPECS.map(build)];
 }

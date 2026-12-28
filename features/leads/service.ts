@@ -5,9 +5,11 @@ import { type LeadBookedTour, leadScore } from "@/components/screens/lead-record
 import type { DealStage } from "@/components/screens/sales-pipeline";
 import { authService } from "@/features/auth/service";
 import { clientsService } from "@/features/clients/service";
+import { contractsService } from "@/features/contracts/service";
 import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
-import { addDays, LOCATIONS, LOST_REASONS, MUST_HAVES, OTHER_TOURS, RATES, STAFF, type StoredLead, type StoredQuote, seedLeads, TARGETS, TODAY, YOU } from "./mock-seed";
+import { addDays, LOCATIONS, LOST_REASONS, MUST_HAVES, OTHER_TOURS, RATES, STAFF, type StoredLead, TARGETS, TODAY, YOU } from "./mock-seed";
+import { leadStore as store } from "./store";
 import {
   type Deal,
   type DealActivity,
@@ -81,7 +83,7 @@ export interface LeadsService {
   cancelTour(id: string, tour: LeadTour): Promise<void>;
   /** Makes the client the lead became and marks it won. Refuses a lead that is lost or already a client. */
   convert(id: string, lead: Lead): Promise<LeadConversion>;
-  /** A quote changed on the lead's summary, like a draft sent; sending says so in the inbox. */
+  /** One of the lead's quotes changed from its record, like a draft sent: it goes through contracts, which keeps the quote; sending says so in the inbox. */
   updateQuote(id: string, quoteId: string, fields: Partial<Pick<LeadQuote, "status" | "sent">>): Promise<void>;
   addTask(id: string, task: LeadTask): Promise<void>;
   updateTask(id: string, taskId: string, fields: Partial<Pick<LeadTask, "text" | "due" | "done">>): Promise<void>;
@@ -92,7 +94,6 @@ export interface LeadsService {
   setPanel(open: boolean): Promise<void>;
 }
 
-const store = createMockStore<StoredLead[]>("leads", seedLeads);
 const views = createMockStore<DataViewSavedView[]>("lead-views", seedViews);
 const memory = createMockStore<LeadViewMemory | null>("lead-view", () => null);
 const prefs = createMockStore<{ panel: boolean }>("lead-prefs", () => ({ panel: true }));
@@ -112,8 +113,6 @@ const MAX_TAGS = 12;
 const MAX_VIEWS = 20;
 const MAX_TEAM = 1000;
 const MAX_VALUE = 1_000_000;
-/** How long after a quote goes out the mock's contact opens it. */
-const VIEWED_AFTER_MS = 120_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const WEB = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -165,20 +164,19 @@ function save(id: string, change: (l: StoredLead) => StoredLead): StoredLead {
 
 /** The lead as the record knows it, without what only the mock keeps. */
 function leadOf(l: StoredLead): Lead {
-  const { activity: _a, quotes: _q, tasks: _t, since: _s, clientId: _c, referrer: _r, pipelineStage: _p, ...lead } = l;
+  const { activity: _a, tasks: _t, since: _s, clientId: _c, referrer: _r, pipelineStage: _p, ...lead } = l;
   return lead;
 }
 
-/** A sent quote counts as opened a little after it went out, the way the inbox tells it. */
-const settledQuote = (q: StoredQuote): StoredQuote => (q.status === "sent" && q.viewAt && Date.parse(q.viewAt) <= Date.now() ? { ...shownQuote(q), status: "viewed" } : q);
-const shownQuote = ({ viewAt: _v, ...q }: StoredQuote): LeadQuote => q;
+/** A lead's quotes, kept by contracts. */
+const quotesOf = (id: string): Promise<LeadQuote[]> => contractsService.quotesForLead(id);
 /** Quotes furthest along first, the way the list names one. */
 const QUOTE_RANK: Record<LeadQuote["status"], number> = { accepted: 0, declined: 5, draft: 3, expired: 4, sent: 2, viewed: 1 };
 
-function rowOf(l: StoredLead): LeadRow {
+function rowOf(l: StoredLead, quotes: readonly LeadQuote[] = []): LeadRow {
   const { total } = leadScore(leadOf(l), l.activity, TODAY);
   const touches = l.activity.filter((a) => a.kind === "email" || a.kind === "tour" || (a.kind === "call" && a.outcome === "connected")).map((a) => a.at.slice(0, 10));
-  const best = l.quotes.map(settledQuote).toSorted((a, b) => QUOTE_RANK[a.status] - QUOTE_RANK[b.status])[0];
+  const best = quotes.toSorted((a, b) => QUOTE_RANK[a.status] - QUOTE_RANK[b.status])[0];
   return {
     contact: { email: l.contact.email, name: l.contact.name },
     created: l.created,
@@ -310,15 +308,15 @@ function patched(l: StoredLead, patch: LeadPatch): StoredLead {
   return next;
 }
 
-function dealStage(l: StoredLead): DealStage {
+function dealStage(l: StoredLead, quotes: readonly LeadQuote[]): DealStage {
   if (l.stage === "new" || l.stage === "contacted") return "lead";
-  if (l.stage === "proposal") return l.pipelineStage ?? (l.quotes.length > 1 || l.quotes.some((q) => q.status === "accepted") ? "negotiating" : "proposal");
+  if (l.stage === "proposal") return l.pipelineStage ?? (quotes.length > 1 || quotes.some((q) => q.status === "accepted") ? "negotiating" : "proposal");
   return l.stage;
 }
 const DEAL_KIND: Record<LeadActivity["kind"], DealActivity["kind"]> = { call: "call", email: "email", note: "note", quote: "email", stage: "stage", task: "note", tour: "tour" };
 
-function dealOf(l: StoredLead): Deal {
-  const lostFrom = l.lostFrom && l.lostFrom !== "lost" ? dealStage({ ...l, stage: l.lostFrom }) : undefined;
+function dealOf(l: StoredLead, quotes: readonly LeadQuote[]): Deal {
+  const lostFrom = l.lostFrom && l.lostFrom !== "lost" ? dealStage({ ...l, stage: l.lostFrom }, quotes) : undefined;
   return {
     activity: l.activity
       .toSorted((a, b) => b.at.localeCompare(a.at))
@@ -332,7 +330,7 @@ function dealOf(l: StoredLead): Deal {
     owner: l.owner,
     seats: l.needs.teamSize,
     since: l.since,
-    stage: dealStage(l),
+    stage: dealStage(l, quotes),
     start: l.needs.moveIn ?? addDays(TODAY, 30),
     ...(l.next && { next: l.next }),
     ...(l.lostReason && { lostReason: l.lostReason }),
@@ -456,7 +454,7 @@ async function makeClient(id: string, moveIn: string | null): Promise<LeadConver
   if (l.clientId) throw new Error(`${l.name} is already a client.`);
   if (l.stage === "lost") throw new Error(`Reopen ${l.name} before converting it.`);
   checkDate(moveIn, "move-in");
-  const accepted = l.quotes.find((q) => q.status === "accepted");
+  const accepted = (await quotesOf(id)).find((q) => q.status === "accepted");
   // The clients area makes the client and says so in the inbox; the lead only keeps where it went.
   const client = await clientsService.create(await clientFrom({ ...leadOf(l), needs: { ...l.needs, moveIn } }, accepted));
   save(id, (x) => {
@@ -475,13 +473,13 @@ function checkFilters(f: PipelineMemory["filters"]): PipelineMemory["filters"] {
 
 export const leadsService: LeadsService = {
   list: async () => {
-    await latency();
+    const [quotes] = await Promise.all([contractsService.quotesByLead(), latency()]);
     return {
       currency: "EUR",
       locations: LOCATION_NAMES,
       lostReasons: LOST_REASONS,
       memory: memory.read(),
-      rows: store.read().toSorted(byNewest).map(rowOf),
+      rows: store.read().toSorted(byNewest).map((l) => rowOf(l, quotes[l.id])),
       staff: STAFF,
       today: TODAY,
       views: views.read(),
@@ -489,12 +487,10 @@ export const leadsService: LeadsService = {
     };
   },
   get: async (id) => {
-    await latency();
+    const [quotes] = await Promise.all([quotesOf(id), latency()]);
     const all = store.read();
-    const found = all.find((l) => l.id === id);
-    if (!found) return null;
-    // Quotes opened since are shown as viewed, and kept that way.
-    const l = found.quotes.some((q) => settledQuote(q) !== q) ? save(id, (x) => ({ ...x, quotes: x.quotes.map(settledQuote) })) : found;
+    const l = all.find((x) => x.id === id);
+    if (!l) return null;
     // Neighbours among the leads the list shows with it: open, won or lost.
     const peers = all.filter((x) => bucketOf(x.stage) === bucketOf(l.stage)).toSorted(byNewest);
     const i = peers.findIndex((x) => x.id === id);
@@ -513,12 +509,12 @@ export const leadsService: LeadsService = {
         me: author(),
         mustHaveOptions: MUST_HAVES,
         owners: STAFF,
-        quotes: l.quotes.map(shownQuote),
+        quotes,
         tasks: l.tasks,
         today: TODAY,
         tours: bookedTours(all, id),
       },
-      row: rowOf(l),
+      row: rowOf(l, quotes),
     };
   },
   wizardOptions: async () => {
@@ -562,7 +558,6 @@ export const leadsService: LeadsService = {
       needs,
       next: input.next ? { due: input.next.due, text: checkText(input.next.text, "next step") } : null,
       owner: input.owner,
-      quotes: [],
       since: TODAY,
       source: input.source,
       stage: "new",
@@ -628,7 +623,7 @@ export const leadsService: LeadsService = {
       }
       next.contact = c;
     }
-    return rowOf(save(id, () => next));
+    return rowOf(save(id, () => next), await quotesOf(id));
   },
   change: async (changes, options = {}) => {
     await latency();
@@ -650,15 +645,16 @@ export const leadsService: LeadsService = {
       return { ...moved, activity: [{ at: nowLocal(), by: me, id: entryId, kind: "stage" as const, text: stageText(l, moved.stage, moved.lostReason) }, ...moved.activity] };
     });
     store.write(next);
-    return next.filter((l) => byId.has(l.id)).map(rowOf);
+    const quotes = await contractsService.quotesByLead();
+    return next.filter((l) => byId.has(l.id)).map((l) => rowOf(l, quotes[l.id]));
   },
   pipeline: async () => {
-    await latency();
+    const [quotes] = await Promise.all([contractsService.quotesByLead(), latency()]);
     const all = store.read();
     const left = pipelinePrefs.read();
     return {
       currency: "EUR",
-      deals: all.toSorted(byNewest).map(dealOf),
+      deals: all.toSorted(byNewest).map((l) => dealOf(l, quotes[l.id] ?? [])),
       initialFilters: left.filters,
       initialView: left.view,
       locations: LOCATION_NAMES,
@@ -725,7 +721,6 @@ export const leadsService: LeadsService = {
       needs: { budget: { max: null, min: null }, kinds: kindsFor(deal.seats), locations: [], moveIn: null, mustHaves: [], teamSize: 1 },
       next: null,
       owner: deal.owner,
-      quotes: [],
       since: TODAY,
       source: "phone",
       stage: leadStageOf(deal.stage, { lostFrom: null, stage: "new" }),
@@ -809,31 +804,23 @@ export const leadsService: LeadsService = {
   updateQuote: async (id, quoteId, fields) => {
     await latency();
     const l = find(id);
-    const q = l.quotes.find((x) => x.id === quoteId);
+    const q = (await quotesOf(id)).find((x) => x.id === quoteId);
     if (!q) throw new Error(`That quote isn't one of ${l.name}'s.`);
     if (fields.status !== undefined && !QUOTE_STATUSES.has(fields.status)) throw new Error("That quote status can't be read.");
-    checkDate(fields.sent, "sent day");
+    if (fields.status === undefined || fields.status === q.status) return;
     const sending = fields.status === "sent" && q.status === "draft";
-    const unsending = fields.status === "draft" && q.status !== "draft";
-    if (sending && !EMAIL.test(l.contact.email)) throw new Error(`${l.name} has no email to send the quote to.`);
-    const viewAt = sending ? new Date(Date.now() + VIEWED_AFTER_MS).toISOString() : undefined;
-    save(id, (x) => ({
-      ...x,
-      quotes: x.quotes.map((y) => {
-        if (y.id !== quoteId) return y;
-        const { viewAt: _old, ...rest } = y;
-        return { ...rest, ...(fields.status && { status: fields.status }), ...("sent" in fields && { sent: fields.sent }), ...(viewAt && { viewAt }) };
-      }),
-    }));
+    const unsending = fields.status === "draft" && (q.status === "sent" || q.status === "viewed");
     if (sending) {
+      if (!EMAIL.test(l.contact.email)) throw new Error(`${l.name} has no email to send the quote to.`);
+      // Contracts sends it, and its contact's open arrives in the inbox from there.
+      await contractsService.sendQuotes([quoteId]);
       await inboxService.post({ href: `/leads/${id}?tab=quotes`, icon: "sent", key: `leads:sent:${id}:${quoteId}`, module: "leads", read: true, text: `You sent ${q.number} to ${l.name}, ${euro(q.monthly)} a month`, workspace: workspaceAt(l.needs.locations[0] ?? "") });
-      // The contact opens it a little later, unread.
-      await inboxService.post({ at: viewAt, href: `/leads/${id}?tab=quotes`, icon: "opened", key: `leads:viewed:${id}:${quoteId}`, module: "leads", text: `opened ${q.number}`, who: l.contact.name || l.name, workspace: workspaceAt(l.needs.locations[0] ?? "") });
-    }
-    if (unsending) {
+    } else if (unsending) {
+      await contractsService.unsendQuote(quoteId);
       await inboxService.withdraw(`leads:sent:${id}:${quoteId}`);
-      await inboxService.withdraw(`leads:viewed:${id}:${quoteId}`);
-    }
+    } else if (fields.status === "accepted" || fields.status === "declined") {
+      await contractsService.decideQuotes([quoteId], fields.status);
+    } else throw new Error(`${q.number} can't move to ${fields.status} from here.`);
   },
   addTask: async (id, task) => {
     await latency();

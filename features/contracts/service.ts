@@ -9,7 +9,8 @@ import { financeService } from "@/features/finance/service";
 import { pdfOf, type PdfLine } from "@/features/settings/invoice-pdf";
 import { inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency, type MockStore } from "@/lib/mock/store";
-import { leadForQuote, leadQuotes, type QuoteLead } from "./lead-seam";
+import { LEAD_QUOTE_SEED } from "./lead-quote-seed";
+import { leadForQuote, type QuoteLead, quoteLeads } from "./lead-seam";
 import {
   APPROVER,
   COMPANY,
@@ -97,6 +98,8 @@ export interface ContractsService {
   rememberQuotes(memory: ListMemory): Promise<void>;
   /** A lead's quotes, as its record lists them. */
   quotesForLead(leadId: string): Promise<LeadQuoteSummary[]>;
+  /** Every lead's quotes at once, by lead id, for the leads list and the pipeline. */
+  quotesByLead(): Promise<Record<string, LeadQuoteSummary[]>>;
 
   // Contracts
   /** Every contract, newest first, with saved views and where the list was left. Contracts ending soon are told to the inbox once. */
@@ -238,7 +241,7 @@ async function ready(): Promise<{ contracts: StoredContract[]; quotes: StoredQuo
   const q = quoteStore.read();
   if (c && q) return { contracts: c, quotes: q };
   seeding ??= (async () => {
-    const [list, prices, fromLeads] = await Promise.all([clientsService.list(), financeService.priceList(), leadQuotes()]);
+    const [list, prices, leads] = await Promise.all([clientsService.list(), financeService.priceList(), quoteLeads()]);
     const rows = list.rows.filter((r) => !r.archived);
     const details = await Promise.all(rows.map((r) => clientsService.get(r.id)));
     const clients: SeedClient[] = rows.map((r, i) => {
@@ -264,8 +267,12 @@ async function ready(): Promise<{ contracts: StoredContract[]; quotes: StoredQuo
     const now = nowIso();
     const contracts = seedContracts(clients, prices.products, now);
     const seeded = seedQuotes(clients, prices.products, contracts, now);
-    // The quotes leads already lists are kept here too, under their own ids, so a lead's links open them.
-    const quotes = [...seeded, ...fromLeads.filter((imported) => !seeded.some((x) => x.id === imported.id)).map(quoteFromLead)];
+    // The quotes the first leads were sent, under their own ids and numbers, for each lead Leads knows.
+    const forLeads = LEAD_QUOTE_SEED.flatMap((sent) => {
+      const lead = leads.find((l) => l.id === sent.leadId);
+      return lead && !seeded.some((x) => x.id === sent.id) ? [quoteFromLead({ ...sent, lead })] : [];
+    });
+    const quotes = [...seeded, ...forLeads];
     contractStore.write(contracts);
     quoteStore.write(quotes);
     // What the seed has happen in the next few minutes arrives in the inbox then.
@@ -1137,13 +1144,17 @@ export const contractsService: ContractsService = {
     await latency();
     quoteMemory.write(checkMemory(memory));
   },
-  quotesForLead: async (leadId) => {
+  quotesForLead: async (leadId) => (await contractsService.quotesByLead())[leadId] ?? [],
+  quotesByLead: async () => {
     await latency();
     const [all, prices] = await Promise.all([readQuotes(), financeService.priceList()]);
-    return all
-      .filter((q) => q.leadId === leadId)
-      .map((q) => quoteRow(q, prices.products))
-      .map((r) => ({ expires: r.expires, id: r.id, monthly: r.monthly, number: r.number, plan: r.plan, seats: r.seats, status: r.status, ...(r.sent && { sent: r.sent }) }));
+    const out: Record<string, LeadQuoteSummary[]> = {};
+    // Newest first; the record orders them by where they stand.
+    for (const q of all.filter((x) => x.leadId).toSorted(byNewest)) {
+      const r = quoteRow(q, prices.products);
+      (out[q.leadId as string] ??= []).push({ expires: r.expires, id: r.id, monthly: r.monthly, number: r.number, plan: r.plan, seats: r.seats, status: r.status, ...(r.sent && { sent: r.sent }) });
+    }
+    return out;
   },
 
   /* ----- contracts ----- */

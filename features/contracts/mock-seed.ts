@@ -5,7 +5,8 @@ import type { QuoteComposerDraft, QuoteLine } from "@/components/screens/quote-c
 import { dataViewToday } from "@/demo/data-view";
 import { team } from "@/demo/team";
 import { hash } from "@/lib/names";
-import type { LeadQuoteImport } from "./lead-seam";
+import type { LeadQuoteSeed } from "./lead-quote-seed";
+import type { QuoteLead } from "./lead-seam";
 import type { ClientOption } from "./types";
 
 /**
@@ -423,7 +424,7 @@ function rank(c: SeedClient) {
  * the lead's links open it. Its one line is the plan at the price that
  * makes the lead's monthly figure.
  */
-export function quoteFromLead(q: LeadQuoteImport): StoredQuote {
+export function quoteFromLead(q: LeadQuoteSeed & { lead: QuoteLead }): StoredQuote {
   const seats = Math.max(1, q.seats ?? q.lead.seats ?? 1);
   const plan = q.plan ?? "Desks";
   const sent = q.status === "draft" ? undefined : (q.sent ?? addDays(TODAY, -20));
