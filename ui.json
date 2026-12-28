@@ -339,7 +339,7 @@
     },
     "client-record-screen": {
       "files": {
-        "components/screens/client-record.tsx": "2ff93abfb2391763"
+        "components/screens/client-record.tsx": "7227c461fd95b596"
       }
     },
     "client-wizard-block": {
@@ -379,7 +379,7 @@
     },
     "contract-builder-screen": {
       "files": {
-        "components/screens/contract-builder.tsx": "5887c4095993771b"
+        "components/screens/contract-builder.tsx": "1a3b6f917f8c95c6"
       }
     },
     "contract-record-demo": {
@@ -389,7 +389,7 @@
     },
     "contract-record-screen": {
       "files": {
-        "components/screens/contract-record.tsx": "a176929711764ebc"
+        "components/screens/contract-record.tsx": "83ec98bc96a89f75"
       }
     },
     "data-view-block": {
@@ -422,6 +422,16 @@
         "components/base/dialog.tsx": "79f27ba5acaa7c0e"
       }
     },
+    "doc-editor-demo": {
+      "files": {
+        "demo/screens/doc-editor.ts": "a47567b0a55fe20f"
+      }
+    },
+    "doc-editor-screen": {
+      "files": {
+        "components/screens/doc-editor.tsx": "1943a420fe558aa1"
+      }
+    },
     "empty": {
       "files": {
         "components/base/empty.tsx": "c0011196db10ef5b"
@@ -435,6 +445,11 @@
     "field": {
       "files": {
         "components/base/field.tsx": "8ae40679972b7059"
+      }
+    },
+    "file-icon": {
+      "files": {
+        "components/base/file-icon.tsx": "3a11e9c98117a349"
       }
     },
     "file-trigger": {
@@ -532,6 +547,26 @@
         "demo/lead-wizard.ts": "34acfb2c5604004c"
       }
     },
+    "media-library-demo": {
+      "files": {
+        "demo/screens/media-library.ts": "1b09ca01e1578881"
+      }
+    },
+    "media-library-screen": {
+      "files": {
+        "components/screens/media-library.tsx": "256f441ecc011972"
+      }
+    },
+    "meeting-wizard-block": {
+      "files": {
+        "components/blocks/meeting-wizard.tsx": "4fdf88306ea1af10"
+      }
+    },
+    "meeting-wizard-demo": {
+      "files": {
+        "demo/meeting-wizard.ts": "f0ed6b79ceef54c9"
+      }
+    },
     "member-directory-demo": {
       "files": {
         "demo/screens/member-directory.ts": "bd9b925f5f77a953"
@@ -564,7 +599,12 @@
     },
     "money-input": {
       "files": {
-        "components/base/money-input.tsx": "be21741124be587a"
+        "components/base/money-input.tsx": "22023a96349891bd"
+      }
+    },
+    "month-bars": {
+      "files": {
+        "components/charts/month-bars.tsx": "82889a18f632cf1a"
       }
     },
     "motion": {
@@ -580,6 +620,16 @@
     "not-found-block": {
       "files": {
         "components/blocks/not-found.tsx": "0a6d59ce7ea94173"
+      }
+    },
+    "notes-hub-demo": {
+      "files": {
+        "demo/screens/notes-hub.ts": "221b8f5c5729a8a3"
+      }
+    },
+    "notes-hub-screen": {
+      "files": {
+        "components/screens/notes-hub.tsx": "3e2bc01d0198d2ee"
       }
     },
     "notification-center-block": {
@@ -624,7 +674,7 @@
     },
     "phone-field": {
       "files": {
-        "components/base/phone-field.tsx": "769a5a0ad7469f36"
+        "components/base/phone-field.tsx": "c9696105f1adaa38"
       }
     },
     "popover": {
@@ -654,7 +704,7 @@
     },
     "quote-composer-screen": {
       "files": {
-        "components/screens/quote-composer.tsx": "0baa463d9d8ccac1"
+        "components/screens/quote-composer.tsx": "76cb346caf50a7d0"
       }
     },
     "radio-card": {
@@ -699,7 +749,7 @@
     },
     "sales-pipeline-screen": {
       "files": {
-        "components/screens/sales-pipeline.tsx": "96db5a883a26cf09"
+        "components/screens/sales-pipeline.tsx": "a13bf17a50a88683"
       }
     },
     "save-bar-block": {
@@ -787,9 +837,29 @@
         "components/base/tag-input.tsx": "b8329b2587c89cb3"
       }
     },
+    "task-board-demo": {
+      "files": {
+        "demo/screens/task-board.ts": "c6049653f9d21e55"
+      }
+    },
+    "task-board-screen": {
+      "files": {
+        "components/screens/task-board.tsx": "4b5f5d7df2cff4ae"
+      }
+    },
     "team-demo": {
       "files": {
         "demo/team.ts": "3a707aa3c0831115"
+      }
+    },
+    "team-week-demo": {
+      "files": {
+        "demo/screens/team-week.ts": "26f3a10c3ed59426"
+      }
+    },
+    "team-week-screen": {
+      "files": {
+        "components/screens/team-week.tsx": "00490844c88cac8a"
       }
     },
     "textarea": {
