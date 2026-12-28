@@ -11,8 +11,15 @@ export const supportModule: AppModule = {
   label: "Support",
   shortcuts: [
     { keys: ["1"], label: "Requests" },
+    { keys: ["2"], label: "Issues" },
     { keys: ["J", "K"], label: "Next or previous" },
     { keys: ["R"], label: "Reply to a request" },
+    { keys: ["E"], label: "Close a request" },
+    { keys: ["S"], label: "Snooze a request, or move an issue on" },
+    { keys: ["1–4"], label: "Issue priority, in the tracker" },
+    { keys: ["A"], label: "Take an issue" },
+    { keys: ["X"], label: "Pick an issue" },
+    { keys: ["⌘", "Z"], label: "Undo" },
     { keys: ["/"], label: "Search" },
   ],
 };

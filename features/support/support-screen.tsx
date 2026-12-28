@@ -2,21 +2,26 @@
 
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
+import { Button } from "@/components/base/button";
 import { ContentSwap } from "@/components/base/content-swap";
+import { PlusIcon } from "@/components/base/icons";
+import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
+import { IssuesView } from "./issues-view";
 import { RequestsView } from "./requests-view";
 
 const VIEWS = [
-  { id: "requests", key: "1", label: "Requests" },
+  { id: "requests", key: "1", label: "Requests", noun: null },
+  { id: "issues", key: "2", label: "Issues", noun: "issue" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "requests";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { requests: "request" } as const;
+const OPEN = { issues: "issue", requests: "request" } as const;
 /** Kept beside a view's record, dropped with it. */
 const ALSO: string[] = [];
 /** A link that names a record but no view opens the view it lives in. */
@@ -59,6 +64,18 @@ export function SupportScreen() {
     setParam(name, value);
   }, []);
 
+  const [newAsked, setNewAsked] = React.useState(false);
+  const takeNew = React.useCallback(() => setNewAsked(false), []);
+  const wantsNew = params.get("new") === "1";
+  const [followed, setFollowed] = React.useState(false);
+  if (wantsNew !== followed) {
+    setFollowed(wantsNew);
+    if (wantsNew && view === "issues") setNewAsked(true);
+  }
+  React.useEffect(() => {
+    if (wantsNew) setParam("new", null);
+  }, [wantsNew]);
+
   // The native history API keeps useSearchParams in sync without a round trip.
   // A record open in one view means nothing in another, so switching drops it.
   const show = React.useCallback((next: View) => {
@@ -69,10 +86,16 @@ export function SupportScreen() {
     setReported(null);
     window.history.replaceState(null, "", url);
   }, []);
+  const current = VIEWS.find((v) => v.id === view);
+  const create = () => current?.noun && setNewAsked(true);
 
-  useKeys(Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])));
+  useKeys({
+    ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
+    n: unlessPicking(create),
+  });
 
   const onRequest = React.useCallback((id: string) => report("request", id), [report]);
+  const onIssue = React.useCallback((id: string | null) => report("issue", id), [report]);
 
   return (
     <div className="flex h-full flex-col">
@@ -86,9 +109,20 @@ export function SupportScreen() {
             ))}
           </SegmentedControl>
         </div>
+        {current?.noun && (
+          <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant="outline">
+            <PlusIcon className="size-3.5" />
+            <span className="max-md:hidden">{`New ${current.noun}`}</span>
+            <Kbd className="max-md:hidden">N</Kbd>
+          </Button>
+        )}
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
-        <RequestsView key={round} onOpen={onRequest} openId={asked} />
+        {view === "issues" ? (
+          <IssuesView key={round} newAsked={newAsked} onNewTaken={takeNew} onOpen={onIssue} openId={asked} />
+        ) : (
+          <RequestsView key={round} onOpen={onRequest} openId={asked} />
+        )}
       </ContentSwap>
     </div>
   );
