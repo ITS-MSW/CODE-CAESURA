@@ -117,10 +117,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className={cn("flex h-dvh overflow-hidden bg-background transition-opacity duration-(--duration-base) ease-(--ease-out)", leaving && "pointer-events-none opacity-0")}>
+    <div className={cn("flex h-dvh overflow-hidden bg-background transition-opacity md:bg-sidebar duration-(--duration-base) ease-(--ease-out)", leaving && "pointer-events-none opacity-0")}>
       <aside
         className={cn(
-          "hidden shrink-0 flex-col gap-4 border-r bg-sidebar p-2 transition-[width] duration-(--duration-base) ease-(--ease-out) md:flex",
+          "hidden shrink-0 flex-col gap-4 bg-sidebar p-2 transition-[width] duration-(--duration-base) ease-(--ease-out) md:flex",
           rail ? "w-14" : "w-56",
         )}
         data-sidebar
@@ -145,7 +145,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-background md:my-1.5 md:mr-1.5 md:overflow-hidden md:rounded-xl md:border md:shadow-xs">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Button aria-label="Open menu" className="md:hidden" onClick={() => setDrawer(true)} size="icon" variant="ghost">
             <MenuIcon />
