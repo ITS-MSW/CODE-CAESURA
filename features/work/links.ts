@@ -12,6 +12,9 @@ export const noteHref = (id: string) => `/work?view=notes&note=${encodeURICompon
 export const meetingsHref = (monday?: string) => `/work?view=meetings${monday ? `&week=${monday}` : ""}`;
 export const docsHref = (show?: "files") => `/work?view=docs${show ? `&show=${show}` : ""}`;
 export const docHref = (id: string) => `/work/docs/${encodeURIComponent(id)}`;
+/** A written document shows in the media library as a file with this id prefix. */
+export const DOC_FILE = "doc:";
+export const isDocFile = (id: string) => id.startsWith(DOC_FILE);
 
 /** The page a linked record opens: its record in clients, leads or contracts, or its month in bookings. */
 export function recordHref(record: WorkRecord, bookingMonth?: string) {

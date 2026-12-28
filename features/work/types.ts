@@ -1,12 +1,12 @@
 import type { DataViewState } from "@/components/blocks/data-view";
 import type { MeetingKind, MeetingRecord, MeetingWizardProps, NewMeeting } from "@/components/blocks/meeting-wizard";
 import type { DocComment, DocStatus, DocVersion } from "@/components/screens/doc-editor";
-import type { MediaFile } from "@/components/screens/media-library";
+import type { MediaFile, MediaPlace, MediaSort, MediaView } from "@/components/screens/media-library";
 import type { HubNote, NotesHubFilters, NotesHubTab, NotesHubView } from "@/components/screens/notes-hub";
 import type { BoardTask, TaskBoardGroup, TaskBoardLayout, TaskBoardScope, TaskRecord } from "@/components/screens/task-board";
-import type { TeamWeekProps } from "@/components/screens/team-week";
+import type { TeamWeekProps, WeekEventKind } from "@/components/screens/team-week";
 
-export type { DocStatus, MediaFile, MeetingKind, MeetingRecord, NewMeeting };
+export type { DocStatus, MediaFile, MeetingKind, MeetingRecord, NewMeeting, WeekEventKind };
 
 /**
  * A client, lead, contract or booking that work can be about. Tasks,
@@ -60,7 +60,27 @@ export interface Meeting extends NewMeeting {
   by: string;
   /** ISO time it was booked. */
   created: string;
+  /** How the week draws it, once someone picked a kind there; otherwise it follows `kind`. */
+  shown?: WeekEventKind;
+  /** Deleted from the week, kept so an undo can bring it back. */
+  deleted?: boolean;
 }
+
+/** A meeting drawn on the week itself: a time, a title and the staff in it, no room or guests yet. */
+export interface WeekMeeting {
+  id: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  /** "HH:mm". */
+  start: string;
+  end: string;
+  title: string;
+  shown: WeekEventKind;
+  staff: string[];
+}
+
+/** What the week can change on a stored meeting. */
+export type MeetingPatch = Partial<Pick<Meeting, "date" | "start" | "end" | "title" | "shown" | "staff">>;
 
 /** A whole day someone on the team is away. */
 export interface AwayDay {
@@ -84,6 +104,21 @@ export interface WeekData {
 /** Everything the meeting wizard needs, for one record or none. */
 export type MeetingSetup = Omit<MeetingWizardProps, "open" | "onOpenChange" | "onCreate" | "onDiscard" | "className" | "initialValues">;
 
+/** A reply as stored: `posted` (ISO) gives it its "2h" when read. */
+export type DocReply = DocComment["replies"][number] & { posted?: string };
+
+/** A comment thread as stored. Seeded ones carry their "3d" as written; new ones carry `posted`. */
+export interface DocThread extends Omit<DocComment, "replies"> {
+  replies: DocReply[];
+  posted?: string;
+}
+
+/** A saved version as stored: `saved` (ISO) says when it was last written, `restored` that it came from another. */
+export interface DocSnapshot extends DocVersion {
+  saved?: string;
+  restored?: boolean;
+}
+
 /** A written document, the kind the doc editor opens. */
 export interface WorkDoc {
   id: string;
@@ -97,9 +132,14 @@ export interface WorkDoc {
   editedBy: string;
   /** HTML; comments are `<span data-comment="id">` ranges. */
   content: string;
-  comments: DocComment[];
-  versions: DocVersion[];
+  comments: DocThread[];
+  /** Newest first; the first is the current one. */
+  versions: DocSnapshot[];
   access: { name: string; role: string }[];
+  /** Whether anyone at the company can open it by link. Left out is on. */
+  linkShared?: boolean;
+  /** Starred in the media library. */
+  starred?: boolean;
   /** Words a search should find besides the title, like the record it's about. */
   tags: string[];
   deleted?: boolean;
@@ -141,8 +181,31 @@ export interface DocDetail {
   next?: { id: string; title: string };
 }
 
+/** What can change on a written document from its editor. */
+export interface DocChange {
+  content?: string;
+  title?: string;
+  status?: DocStatus;
+  access?: WorkDoc["access"];
+  linkShared?: boolean;
+  /** The content comes from a restored version, so it starts a version of its own. */
+  restored?: boolean;
+}
+
+/** A file as stored; `trashed` ones sit in the media library's Trash. */
+export type StoredFile = MediaFile & { trashed?: boolean };
+
+/** How the media library was left. */
+export interface FilePrefs {
+  folder: MediaPlace;
+  sort: MediaSort;
+  view: MediaView;
+}
+
 export interface FilesData {
-  files: MediaFile[];
+  /** Uploaded and seeded files, and every written document as a `doc:<id>` file. */
+  files: StoredFile[];
   locations: string[];
   me: string;
+  prefs: FilePrefs;
 }
