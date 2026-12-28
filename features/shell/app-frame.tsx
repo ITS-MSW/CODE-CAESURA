@@ -16,6 +16,7 @@ import { resetAllMocks } from "@/lib/mock/store";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
+import { useCurrentPlace } from "./use-current-place";
 
 
 /**
@@ -33,6 +34,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
   const current = modules.find((m) => pathname === m.href || pathname.startsWith(`${m.href}/`));
+  // Opening a record puts it at the top of Recent in ⌘K.
+  useCurrentPlace();
 
 
   const onKey = React.useEffectEvent((e: KeyboardEvent) => {

@@ -1,10 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@/components/base/command";
-import { LogOutIcon, MoonIcon, PanelsTopLeftIcon } from "@/components/base/icons";
+import { CalendarDaysIcon, HistoryIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import { modules } from "@/features/modules";
+import { usePlaces } from "./places";
+import { type RecordKind, type SearchRecord, searchService } from "./search-service";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -14,24 +17,71 @@ interface CommandPaletteProps {
   onSignOut: () => void;
 }
 
-const ACTIONS = ["action:theme", "action:rail", "action:sign-out"] as const;
+const ACTIONS = { rail: "action:rail", signOut: "action:sign-out", theme: "action:theme" } as const;
+const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
+  { icon: UsersIcon, kind: "member", label: "Members" },
+  { icon: CalendarDaysIcon, kind: "booking", label: "Bookings" },
+  { icon: ReceiptIcon, kind: "invoice", label: "Invoices" },
+];
+// One letter matches half the list; records join in from the second.
+const MIN_QUERY = 2;
 
-/** ⌘K: jump to any module or run an app action. Opens instantly, no animation. */
+/**
+ * ⌘K: jump to a module, a recent page or any member, booking or invoice,
+ * or run an app action. Opens instantly, no animation.
+ */
 export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail, onSignOut }: CommandPaletteProps) {
   const router = useRouter();
-  const run = (value: string) => {
-    onOpenChange(false);
-    if (value === "action:theme") onToggleTheme();
-    else if (value === "action:rail") onToggleRail();
-    else if (value === "action:sign-out") onSignOut();
-    else router.push(value);
+  const { recent } = usePlaces();
+  const [query, setQuery] = React.useState("");
+  const [records, setRecords] = React.useState<SearchRecord[] | null>(null);
+  const searching = query.trim().length >= MIN_QUERY;
+
+  // Read the index as the palette opens, so it's there by the second letter.
+  React.useEffect(() => {
+    if (!open) return;
+    let live = true;
+    searchService.records().then(
+      (all) => live && setRecords(all),
+      () => live && setRecords([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [open]);
+
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) setQuery("");
   };
+  const run = (value: string) => {
+    close(false);
+    if (value === ACTIONS.theme) onToggleTheme();
+    else if (value === ACTIONS.rail) onToggleRail();
+    else if (value === ACTIONS.signOut) onSignOut();
+    else if (value.startsWith("record:")) {
+      const found = records?.find((r) => r.key === value.slice("record:".length));
+      if (found) router.push(found.href);
+    } else router.push(value.replace(/^recent:/, ""));
+  };
+
   return (
-    <CommandDialog onOpenChange={onOpenChange} open={open} title="Jump to">
-      <Command onAction={run}>
-        <CommandInput aria-label="Jump to" placeholder="Go to a page or run an action…" />
-        <CommandEmpty>Nothing matches that.</CommandEmpty>
+    <CommandDialog onOpenChange={close} open={open} title="Jump to">
+      <Command onAction={run} onQueryChange={setQuery} query={query} status={searching && !records ? "loading" : "idle"}>
+        <CommandInput aria-label="Jump to" placeholder="Search or jump to…" />
+        <CommandEmpty>{records || !searching ? "Nothing matches that." : "Searching…"}</CommandEmpty>
         <CommandList>
+          {!searching && recent.length > 0 && (
+            <CommandGroup>
+              <CommandGroupLabel>Recent</CommandGroupLabel>
+              {recent.slice(0, 3).map((p) => (
+                <CommandItem key={p.href} label={p.title} value={`recent:${p.href}`}>
+                  <HistoryIcon className="size-4 text-muted-foreground" />
+                  <span className="flex-1 truncate">{p.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           <CommandGroup>
             <CommandGroupLabel>Go to</CommandGroupLabel>
             {modules.map((m) => (
@@ -45,14 +95,32 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
               </CommandItem>
             ))}
           </CommandGroup>
+          {searching &&
+            records &&
+            KINDS.map(({ kind, label, icon: Icon }) => {
+              const list = records.filter((r) => r.kind === kind);
+              if (list.length === 0) return null;
+              return (
+                <CommandGroup key={kind}>
+                  <CommandGroupLabel>{label}</CommandGroupLabel>
+                  {list.map((r) => (
+                    <CommandItem key={r.key} keywords={[r.detail, ...r.keywords]} label={r.title} value={`record:${r.key}`}>
+                      <Icon className="size-4 text-muted-foreground" />
+                      <span className="max-w-[60%] shrink-0 truncate">{r.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{r.detail}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              );
+            })}
           <CommandGroup>
             <CommandGroupLabel>Actions</CommandGroupLabel>
-            <CommandItem label="Switch theme" value={ACTIONS[0]}>
+            <CommandItem label="Switch theme" value={ACTIONS.theme}>
               <MoonIcon className="size-4 text-muted-foreground" />
               <span className="flex-1">Switch theme</span>
               <Kbd>D</Kbd>
             </CommandItem>
-            <CommandItem label="Fold the sidebar" value={ACTIONS[1]}>
+            <CommandItem label="Fold the sidebar" value={ACTIONS.rail}>
               <PanelsTopLeftIcon className="size-4 text-muted-foreground" />
               <span className="flex-1">Fold the sidebar</span>
               <KbdGroup>
@@ -60,7 +128,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
                 <Kbd>B</Kbd>
               </KbdGroup>
             </CommandItem>
-            <CommandItem keywords={["log out"]} label="Sign out" value={ACTIONS[2]}>
+            <CommandItem keywords={["log out"]} label="Sign out" value={ACTIONS.signOut}>
               <LogOutIcon className="size-4 text-muted-foreground" />
               <span className="flex-1">Sign out</span>
             </CommandItem>
