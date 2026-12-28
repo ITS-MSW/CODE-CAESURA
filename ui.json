@@ -374,12 +374,12 @@
     },
     "data-view-block": {
       "files": {
-        "components/blocks/data-view.tsx": "d5ed2b64364def7b"
+        "components/blocks/data-view.tsx": "a6afb1c69fff302e"
       }
     },
     "data-view-board-block": {
       "files": {
-        "components/blocks/data-view-board.tsx": "26c924523282c864"
+        "components/blocks/data-view-board.tsx": "f35b1db5a26460f9"
       }
     },
     "data-view-demo": {
