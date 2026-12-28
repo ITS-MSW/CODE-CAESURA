@@ -1,7 +1,8 @@
-import type { MemberRole, SettingsMember, SettingsPasskey, SettingsProps, SettingsSession, SettingsValues } from "@/components/screens/settings";
+import type { MemberRole, SettingsDeletion, SettingsMember, SettingsPasskey, SettingsProps, SettingsSession, SettingsValues } from "@/components/screens/settings";
 import { settings as demo } from "@/demo/screens/settings";
 import { authService } from "@/features/auth/service";
 import { createMockStore, latency } from "@/lib/mock/store";
+import { pdfOf } from "./invoice-pdf";
 
 /** What the settings screen is drawn from: its props without callbacks, initial view state and styling. */
 export type SettingsData = { [K in keyof SettingsProps as K extends `on${string}` | `initial${string}` | "className" ? never : K]: SettingsProps[K] };
@@ -9,6 +10,36 @@ export type SettingsInvite = SettingsData["invites"][number];
 export interface SettingsTeam {
   members: SettingsMember[];
   invites: SettingsInvite[];
+}
+export type SettingsBilling = SettingsData["billing"];
+export type SettingsInvoice = SettingsData["invoices"][number];
+
+/** A plan the workspace can be on. */
+export interface PlanOption {
+  id: string;
+  name: string;
+  /** Per seat a month, in euros. */
+  price: number;
+  /** Most seats it takes; none for no limit. */
+  maxSeats?: number;
+}
+
+/** What the plan picker opens on. */
+export interface PlanChoice {
+  plans: PlanOption[];
+  plan: string;
+  seats: number;
+  /** Members and pending invites, the fewest seats a plan can have. */
+  seatsUsed: number;
+  /** Days until the plan renews, for what a change costs now. */
+  daysLeft: number;
+}
+
+/** A plan change, as stored: the billing it leaves and the invoice it charged, if any. */
+export interface PlanChange {
+  billing: SettingsBilling;
+  invoices: SettingsInvoice[];
+  charged?: SettingsInvoice;
 }
 
 /** What settings need from a backend. Swap `settingsService` for a real one. */
@@ -37,14 +68,73 @@ export interface SettingsService {
   removeMember(email: string): Promise<void>;
   /** Puts a removed member back where they were, with their role, as undo does. */
   restoreMember(member: SettingsMember): Promise<void>;
-  /** Whether the workspace is set to be deleted. */
-  deletion(): Promise<boolean>;
-  scheduleDeletion(): Promise<void>;
+  /** When the workspace is set to be deleted, or null. */
+  deletion(): Promise<SettingsDeletion | null>;
+  /** Sets the workspace to be deleted on that day; members keep access until then in this mock. */
+  scheduleDeletion(deletion: SettingsDeletion): Promise<SettingsDeletion>;
   cancelDeletion(): Promise<void>;
+  /** The plans on offer and where the workspace stands. */
+  plans(): Promise<PlanChoice>;
+  /** Moves to a plan and seat count; a bigger bill is charged now for the days left, a smaller one starts at renewal. */
+  changePlan(plan: string, seats: number): Promise<PlanChange>;
+  /** Puts a new card on file; only its brand and last four digits are kept. */
+  updateCard(number: string, expiry: string): Promise<SettingsBilling>;
+  /** The invoice as a PDF file. */
+  invoiceFile(invoiceId: string): Promise<Blob>;
 }
 
-/** The demo, plus what the screen keeps beside it: where removed rows stood, and a scheduled deletion. */
-type SettingsState = SettingsData & { deletionScheduled?: boolean; was?: Record<string, number> };
+/**
+ * The demo, plus what the screen keeps beside it: where removed rows stood,
+ * a scheduled deletion, the plan's renewal day and the card's expiry.
+ * `deletionScheduled` is how a deletion was kept before it had a day.
+ */
+type SettingsState = SettingsData & {
+  deletionScheduled?: boolean;
+  deletion?: SettingsDeletion | null;
+  renewsOn?: string;
+  cardExpiry?: string;
+  /** What each invoice charged for, by id, as its file says. */
+  charges?: Record<string, string>;
+  was?: Record<string, number>;
+};
+
+const PLANS: PlanOption[] = [
+  { id: "starter", maxSeats: 5, name: "Starter", price: 12 },
+  { id: "team", maxSeats: 50, name: "Team", price: 29 },
+  { id: "scale", name: "Scale", price: 49 },
+];
+const DAY = 86_400_000;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
+const euros = (n: number) => `€${n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
+const invoiceEuros = (n: number) => `€${n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+const priceOf = (price: string) => Number(price.replace(/[^0-9.]/g, ""));
+/** The next time a day like "Jan 14" comes round, as YYYY-MM-DD. */
+function nextOccurrence(shown: string) {
+  const now = new Date();
+  for (const year of [now.getUTCFullYear(), now.getUTCFullYear() + 1]) {
+    const at = Date.parse(`${shown} ${year} 12:00 UTC`);
+    if (Number.isFinite(at) && at > now.getTime()) return isoDay(at);
+  }
+  return isoDay(now.getTime() + 30 * DAY);
+}
+/** The card's network, from its first digits. */
+function brandOf(digits: string) {
+  if (digits.startsWith("4")) return "Visa";
+  if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
+  if (/^3[47]/.test(digits)) return "Amex";
+  return "Card";
+}
+/** The Luhn check every card number passes. */
+function luhn(digits: string) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2) d = d * 2 > 9 ? d * 2 - 9 : d * 2;
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -67,6 +157,14 @@ function seed(): SettingsState {
 }
 
 const store = createMockStore<SettingsState>("settings", seed);
+
+/** When the workspace goes, read the way it was kept then or now. */
+function deletionOf(data: SettingsState): SettingsDeletion | null {
+  if (data.deletion) return data.deletion;
+  return data.deletionScheduled ? { scheduledFor: isoDay(Date.now() + 30 * DAY) } : null;
+}
+const renewsOnOf = (data: SettingsState) => data.renewsOn ?? nextOccurrence(data.billing.renews);
+const planNamed = (name: string) => PLANS.find((p) => p.name === name || p.id === name);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const today = () => new Date().toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
@@ -128,8 +226,8 @@ export const settingsService: SettingsService = {
   },
   cancelDeletion: async () => {
     await latency();
-    if (!store.read().deletionScheduled) throw new Error("The workspace is not set to be deleted");
-    store.update((data) => ({ ...data, deletionScheduled: false }));
+    if (!deletionOf(store.read())) throw new Error("The workspace is not set to be deleted");
+    store.update((data) => ({ ...data, deletion: null, deletionScheduled: undefined }));
   },
   cancelInvite: async (email) => {
     await latency();
@@ -149,9 +247,37 @@ export const settingsService: SettingsService = {
     store.update((data) => ({ ...data, members: data.members.map((m) => (m.email === member.email ? next : m)) }));
     return next;
   },
+  changePlan: async (planId, seats) => {
+    await latency();
+    const data = store.read();
+    const plan = planNamed(planId);
+    if (!plan) throw new Error("That plan is not on offer");
+    const used = data.members.length + data.invites.length;
+    if (!Number.isInteger(seats) || seats < 1) throw new Error("Pick how many seats");
+    if (seats < used) throw new Error(`${used} seats are in use; remove people or invites first`);
+    if (plan.maxSeats && seats > plan.maxSeats) throw new Error(`${plan.name} takes up to ${plan.maxSeats} seats`);
+    const was = data.billing;
+    if (plan.name === was.plan && seats === was.seats) throw new Error("That is the plan you are on");
+    const renewsOn = renewsOnOf(data);
+    const daysLeft = Math.max(0, Math.ceil((Date.parse(`${renewsOn}T12:00:00Z`) - Date.now()) / DAY));
+    // The difference for the days left in this period, charged now when it costs more.
+    const due = Math.round(((plan.price * seats - priceOf(was.price) * was.seats) * daysLeft) / 30 * 100) / 100;
+    const billing: SettingsBilling = { ...was, plan: plan.name, price: euros(plan.price), seats };
+    const number = Math.max(0, ...data.invoices.map((i) => Number(i.id.replace(/\D/g, "")) || 0)) + 1;
+    const charged: SettingsInvoice | undefined = due > 0 ? { amount: invoiceEuros(due), date: shortDay(isoDay(Date.now())), id: `INV-${number}`, status: "Paid" } : undefined;
+    const what = `${plan.name} plan, ${seats} seats, ${shortDay(isoDay(Date.now()))} – ${shortDay(renewsOn)}`;
+    const next = store.update((all) => ({
+      ...all,
+      billing,
+      charges: charged ? { ...all.charges, [charged.id]: what } : all.charges,
+      invoices: charged ? [charged, ...all.invoices] : all.invoices,
+      renewsOn,
+    }));
+    return { billing: next.billing, charged, invoices: next.invoices };
+  },
   deletion: async () => {
     await latency();
-    return Boolean(store.read().deletionScheduled);
+    return deletionOf(store.read());
   },
   invite: async (people) => {
     await latency();
@@ -168,10 +294,42 @@ export const settingsService: SettingsService = {
     store.update((data) => ({ ...data, invites: [...sent, ...data.invites] }));
     return sent;
   },
+  invoiceFile: async (invoiceId) => {
+    await latency();
+    const { billing, charges, invoices, values } = store.read();
+    const invoice = invoices.find((i) => i.id === invoiceId);
+    if (!invoice) throw new Error(`No invoice ${invoiceId}`);
+    const owner = store.read().members.find((m) => m.role === "Owner");
+    return pdfOf(
+      [
+        { bold: true, size: 18, text: "Invoice", y: 72 },
+        { right: true, size: 10, text: invoice.id, x: 539, y: 70 },
+        { size: 9, text: "Billed to", y: 120 },
+        { bold: true, text: values.workspace, y: 136 },
+        ...(owner ? [{ text: `${owner.name} · ${owner.email}`, y: 150 }] : []),
+        { size: 9, text: "Date", x: 380, y: 120 },
+        { text: invoice.date, x: 380, y: 136 },
+        { size: 9, text: "Status", x: 470, y: 120 },
+        { text: invoice.status, x: 470, y: 136 },
+        { text: charges?.[invoice.id] ?? "Monthly subscription", y: 210 },
+        { size: 9, text: `Paid by ${billing.card}`, y: 224 },
+        { bold: true, text: "Total", y: 250 },
+        { bold: true, right: true, text: invoice.amount, x: 539, y: 250 },
+      ],
+      `${invoice.id} · ${values.workspace}`,
+    );
+  },
   load: async () => {
     await latency();
-    const { deletionScheduled: _, was: __, ...shown } = store.read();
-    return shown;
+    const data = store.read();
+    const { deletionScheduled: _, deletion: __, renewsOn: ___, cardExpiry: ____, charges: _c, was: _____, ...shown } = data;
+    return { ...shown, billing: { ...shown.billing, renews: shortDay(renewsOnOf(data)) }, deletion: deletionOf(data) };
+  },
+  plans: async () => {
+    await latency();
+    const data = store.read();
+    const daysLeft = Math.max(0, Math.ceil((Date.parse(`${renewsOnOf(data)}T12:00:00Z`) - Date.now()) / DAY));
+    return { daysLeft, plan: planNamed(data.billing.plan)?.id ?? "team", plans: PLANS, seats: data.billing.seats, seatsUsed: data.members.length + data.invites.length };
   },
   removeMember: async (email) => {
     await latency();
@@ -243,10 +401,12 @@ export const settingsService: SettingsService = {
     }));
     return clean;
   },
-  scheduleDeletion: async () => {
+  scheduleDeletion: async (deletion) => {
     await latency();
-    if (store.read().deletionScheduled) throw new Error("The workspace is already set to be deleted");
-    store.update((data) => ({ ...data, deletionScheduled: true }));
+    if (deletionOf(store.read())) throw new Error("The workspace is already set to be deleted");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deletion.scheduledFor) || deletion.scheduledFor <= isoDay(Date.now())) throw new Error("Pick a day after today");
+    store.update((data) => ({ ...data, deletion: { scheduledFor: deletion.scheduledFor }, deletionScheduled: undefined }));
+    return { scheduledFor: deletion.scheduledFor };
   },
   sessions: async () => {
     await latency();
@@ -264,6 +424,18 @@ export const settingsService: SettingsService = {
       (s) => s.id,
     );
     return store.read().sessions;
+  },
+  updateCard: async (raw, expiry) => {
+    await latency();
+    const digits = raw.replace(/[\s-]/g, "");
+    if (!/^\d{13,19}$/.test(digits) || !luhn(digits)) throw new Error("That card number doesn't look right");
+    const [, mm, yy] = /^(\d{2})\s*\/\s*(\d{2})$/.exec(expiry.trim()) ?? [];
+    const month = Number(mm);
+    if (!mm || !yy || month < 1 || month > 12) throw new Error("Write the expiry as MM/YY");
+    const now = new Date();
+    if (2000 + Number(yy) < now.getUTCFullYear() || (2000 + Number(yy) === now.getUTCFullYear() && month < now.getUTCMonth() + 1)) throw new Error("That card has expired");
+    const card = `${brandOf(digits)} ending ${digits.slice(-4)}`;
+    return store.update((data) => ({ ...data, billing: { ...data.billing, card }, cardExpiry: `${mm}/${yy}` })).billing;
   },
   team: async () => {
     await latency();
