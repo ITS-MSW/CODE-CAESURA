@@ -25,6 +25,7 @@ const KINDS: { value: BookingKind; label: string }[] = [
 ];
 const NONE = "none";
 const CLASH_FIELDS = new Set<keyof NewBooking>(["kind", "location", "start", "days", "from", "to", "repeats"]);
+const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", weekday: "short" });
 const toClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const fromClock = (t: string) => {
   if (!t) return null;
@@ -32,50 +33,81 @@ const fromClock = (t: string) => {
   return h === undefined || Number.isNaN(h) ? null : h * 60 + (m ?? 0);
 };
 
+/** What the form starts with, like the member a profile booked for. */
+export type BookingDraft = Partial<Pick<NewBooking, "kind" | "location" | "member" | "start">>;
+
 interface NewBookingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   options: BookingOptions;
+  /** Filled in when the form opens. */
+  initial?: BookingDraft;
   onCreated: (booking: Booking) => void;
 }
 
 /**
- * Books a room, an event, a tour or works. Every change asks the service
- * whether it would clash, so the booking in the way shows before saving;
- * saving checks again, in case someone else booked in the meantime.
+ * Books a room, an event, a tour or works. The form asks the service
+ * whether it would clash as soon as it opens and on every change, so the
+ * booking in the way shows before saving, with the next day it would fit
+ * one press away; saving checks again, in case someone else booked in
+ * the meantime.
  */
-export function NewBookingDialog({ open, onOpenChange, options, onCreated }: NewBookingDialogProps) {
+export function NewBookingDialog({ open, onOpenChange, options, initial, onCreated }: NewBookingDialogProps) {
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="w-[min(34rem,calc(100%-2rem))]">{open && <BookingForm onCreated={onCreated} onDone={() => onOpenChange(false)} options={options} />}</DialogContent>
+      <DialogContent className="w-[min(34rem,calc(100%-2rem))]">{open && <BookingForm initial={initial} onCreated={onCreated} onDone={() => onOpenChange(false)} options={options} />}</DialogContent>
     </Dialog>
   );
 }
 
-function BookingForm({ options, onCreated, onDone }: { options: BookingOptions; onCreated: (b: Booking) => void; onDone: () => void }) {
+function BookingForm({ options, initial, onCreated, onDone }: { options: BookingOptions; initial?: BookingDraft; onCreated: (b: Booking) => void; onDone: () => void }) {
   const reduce = useReducedMotion();
-  const [draft, setDraft] = React.useState<NewBooking>({ days: 1, from: 9 * 60, kind: "room", location: options.locations[0] ?? "", repeats: 0, start: options.today, title: "", to: 10 * 60 });
+  const [draft, setDraft] = React.useState<NewBooking>(() => ({
+    days: 1,
+    from: 9 * 60,
+    kind: initial?.kind ?? "room",
+    location: initial?.location && options.locations.includes(initial.location) ? initial.location : (options.locations[0] ?? ""),
+    member: initial?.member,
+    repeats: 0,
+    start: initial?.start ?? options.today,
+    title: "",
+    to: 10 * 60,
+  }));
+  // A member the list doesn't hold yet, like one invited today, can still be booked for.
+  const members = draft.member && !options.members.includes(draft.member) ? [draft.member, ...options.members] : options.members;
   const [clash, setClash] = React.useState<Clash | null>(null);
-  const [checking, setChecking] = React.useState(false);
+  // The first check runs as the form opens.
+  const [checking, setChecking] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const seq = React.useRef(0);
   const works = draft.kind === "maintenance";
   const allDay = works || draft.from === null;
 
-  // Each edit to when or where asks for clashes; only the latest answer counts.
+  /** Asks whether `next` would clash; only the latest answer counts. */
+  const ask = (next: NewBooking) => {
+    const ticket = ++seq.current;
+    bookingsService.check(next).then(
+      (found) => {
+        if (ticket !== seq.current) return;
+        setClash(found);
+        setChecking(false);
+      },
+      () => ticket === seq.current && setChecking(false),
+    );
+  };
+  // The form opens on a day and place that may already be taken.
+  const askFirst = React.useEffectEvent(() => ask(draft));
+  React.useEffect(() => askFirst(), []);
+
+  // Each edit to when or where asks again.
   const change = (patch: Partial<NewBooking>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
     setError(null);
     if (!(Object.keys(patch) as (keyof NewBooking)[]).some((k) => CLASH_FIELDS.has(k))) return;
-    const ticket = ++seq.current;
     setChecking(true);
-    void bookingsService.check(next).then((found) => {
-      if (ticket !== seq.current) return;
-      setClash(found);
-      setChecking(false);
-    });
+    ask(next);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -130,7 +162,7 @@ function BookingForm({ options, onCreated, onDone }: { options: BookingOptions; 
           </Field>
           <Field disabled={works}>
             <FieldLabel>Member</FieldLabel>
-            <Select items={[NONE, ...options.members]} onValueChange={(v) => change({ member: !v || v === NONE ? undefined : v })} value={draft.member ?? NONE}>
+            <Select items={[NONE, ...members]} onValueChange={(v) => change({ member: !v || v === NONE ? undefined : v })} value={draft.member ?? NONE}>
               <SelectTrigger>
                 <SelectValue>{(state) => (state.value === NONE || works ? <span className="text-muted-foreground">None</span> : String(state.value))}</SelectValue>
               </SelectTrigger>
@@ -138,7 +170,7 @@ function BookingForm({ options, onCreated, onDone }: { options: BookingOptions; 
                 <SelectInput aria-label="Find a member" placeholder="Find a member" />
                 <SelectList>
                   <SelectItem value={NONE}>None</SelectItem>
-                  {options.members.map((m) => (
+                  {members.map((m) => (
                     <SelectItem key={m} value={m}>
                       {m}
                     </SelectItem>
@@ -205,7 +237,12 @@ function BookingForm({ options, onCreated, onDone }: { options: BookingOptions; 
               transition={{ duration: duration.fast, ease: ease.out }}
             >
               {error ? <CircleAlertIcon className="mt-0.5 size-4 shrink-0" /> : <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />}
-              <span className="text-pretty">{notice}</span>
+              <span className="min-w-0 flex-1 text-pretty">{notice}</span>
+              {!error && clash?.next && (
+                <Button className="-my-0.5 shrink-0" onClick={() => clash.next && change({ start: clash.next })} size="xs" variant="outline">
+                  {day(clash.next)}
+                </Button>
+              )}
             </motion.p>
           )}
         </AnimatePresence>

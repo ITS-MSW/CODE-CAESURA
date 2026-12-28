@@ -37,6 +37,8 @@ export interface Clash {
   /** "Wed 16 Dec, 18:00–22:00" */
   when: string;
   message: string;
+  /** The first later day it would fit, YYYY-MM-DD, looking up to eight weeks ahead. */
+  next?: string;
 }
 
 /** What the new-booking form offers. */

@@ -1,23 +1,23 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { ContentSwap } from "@/components/base/content-swap";
-import { CircleCheckIcon, PlusIcon } from "@/components/base/icons";
+import { PlusIcon } from "@/components/base/icons";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
+import { toast } from "@/components/base/toast";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { BookingsCalendar } from "@/components/screens/bookings-calendar";
 import { RoomBoard } from "@/components/screens/room-board";
+import { useSession } from "@/features/auth/session";
 import { ScreenState } from "@/features/shell/screen-state";
-import { duration, ease } from "@/lib/motion";
+import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
-import { NewBookingDialog } from "./new-booking-dialog";
+import { setParam, useSave } from "@/lib/use-saver";
+import { type BookingDraft, NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
 import type { Booking, BookingOptions, RoomBooking } from "./types";
-import { useKeys } from "@/lib/use-keys";
-import { setParam, useSave } from "@/lib/use-saver";
 
 type View = "calendar" | "rooms";
 
@@ -39,12 +39,15 @@ export function BookingsScreen() {
  * board, switched with V. Each saves its changes as they happen and loads
  * what is stored when it opens. The address keeps the view (?view=rooms),
  * the month (?month=) and the location (?location=), so a reload lands
- * where the person was. The bar books anything the calendar's own panel
- * can't (works, a member, set hours, longer repeats) with a clash check (B).
+ * where the person was; without one, the rooms open at the signed-in
+ * workspace. The bar books anything the calendar's own panel can't
+ * (works, a member, set hours, longer repeats) with a clash check (B),
+ * and `?new=1&member=` opens it for a member, as a profile's Book does.
  */
 function Bookings({ options }: { options: BookingOptions }) {
-  const reduce = useReducedMotion();
   const params = useSearchParams();
+  const { state } = useSession();
+  const workspace = state.status === "in" ? state.session.workspace : undefined;
   const view: View = params.get("view") === "rooms" ? "rooms" : "calendar";
   const show = (next: View) => setParam("view", next === "rooms" ? "rooms" : null);
   // Seeded from the address and mirrored back to it, so a remount reads the month it should.
@@ -56,29 +59,46 @@ function Bookings({ options }: { options: BookingOptions }) {
     setMonthState(next);
     setParam("month", next === options.today.slice(0, 7) ? null : next);
   };
-  const [location, setLocationState] = React.useState(() => params.get("location") ?? undefined);
+  const [location, setLocationState] = React.useState(() => params.get("location") ?? workspace?.id);
   const setLocation = (next: string) => {
     setLocationState(next);
     setParam("location", next);
   };
   const [version, setVersion] = React.useState(0);
-  const [adding, setAdding] = React.useState(false);
-  const [added, setAdded] = React.useState<Booking | null>(null);
-  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  useKeys({ b: () => setAdding(true), v: () => show(view === "rooms" ? "calendar" : "rooms") }, adding);
+  // A link that asks for a new booking opens the form once, filled in; the address then forgets it.
+  const [draft, setDraft] = React.useState<BookingDraft | null>(() => (params.get("new") ? { member: params.get("member")?.trim().slice(0, 80) || undefined } : null));
+  React.useEffect(() => {
+    setParam("new", null);
+    setParam("member", null);
+  }, []);
+  const adding = draft !== null;
+  const add = () => setDraft({});
+  useKeys({ b: add, v: () => show(view === "rooms" ? "calendar" : "rooms") }, adding);
 
-  // The calendar opens again on the new booking's month, loading it with everything else stored.
+  // The calendar opens on the new booking's month and loads it with everything else stored; undo takes it out again.
   const onCreated = (booking: Booking) => {
+    show("calendar");
     setMonth(booking.start.slice(0, 7));
     setVersion((v) => v + 1);
-    setAdded(booking);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAdded(null), 5000);
+    toast(`Booked ${booking.title}`, {
+      action: {
+        label: "Undo",
+        onAction: () =>
+          bookingsService.remove(booking.id).then(
+            () => setVersion((v) => v + 1),
+            (err: unknown) => {
+              toast.error(err instanceof Error ? err.message : "Couldn't take it back.");
+              throw err;
+            },
+          ),
+      },
+      description: [day(booking.start), booking.time, booking.location].filter(Boolean).join(" · "),
+    });
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
         <Tooltip>
           <TooltipTrigger render={<span className="flex" />}>
             <SegmentedControl aria-keyshortcuts="V" aria-label="View" onValueChange={(v) => v && show(v as View)} value={view}>
@@ -94,27 +114,8 @@ function Bookings({ options }: { options: BookingOptions }) {
             Switch view <TooltipShortcut>V</TooltipShortcut>
           </TooltipContent>
         </Tooltip>
-        <div aria-live="polite" className="min-w-0 flex-1">
-          <AnimatePresence initial={false}>
-            {added && (
-              <motion.p
-                animate={{ opacity: 1, y: 0 }}
-                className="flex min-w-0 items-center gap-1.5 text-sm"
-                exit={{ opacity: 0, transition: { duration: duration.fast } }}
-                initial={reduce ? false : { opacity: 0, y: 4 }}
-                key={added.id}
-                transition={{ duration: duration.fast, ease: ease.out }}
-              >
-                <CircleCheckIcon className="size-4 shrink-0 text-success" />
-                <span className="truncate">
-                  {added.title} <span className="text-muted-foreground">· {day(added.start)}</span>
-                </span>
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </div>
         <Tooltip>
-          <TooltipTrigger render={<Button aria-keyshortcuts="B" onClick={() => setAdding(true)} size="sm" />}>
+          <TooltipTrigger render={<Button aria-keyshortcuts="B" onClick={add} size="sm" />}>
             <PlusIcon className="size-3.5" variant="stroke" /> <span className="max-sm:sr-only">New booking</span>
           </TooltipTrigger>
           <TooltipContent>
@@ -125,7 +126,13 @@ function Bookings({ options }: { options: BookingOptions }) {
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "rooms" ? <RoomsView location={location} onLocationChange={setLocation} /> : <CalendarView key={version} month={month} onMonthChange={setMonth} />}
       </ContentSwap>
-      <NewBookingDialog onCreated={onCreated} onOpenChange={setAdding} open={adding} options={options} />
+      <NewBookingDialog
+        initial={draft ? { location: workspace?.name, ...draft } : undefined}
+        onCreated={onCreated}
+        onOpenChange={(open) => !open && setDraft(null)}
+        open={adding}
+        options={options}
+      />
     </div>
   );
 }

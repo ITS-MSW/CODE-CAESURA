@@ -10,7 +10,7 @@ export interface BookingsService {
   list(): Promise<BookingsData>;
   /** Bookings with a day in one month, YYYY-MM, repeats and moved days included. */
   month(month: string): Promise<Booking[]>;
-  /** The booking this one would run into, or null. Never saves. */
+  /** The booking this one would run into, with the next day it would fit, or null. Never saves. */
   check(input: NewBooking): Promise<Clash | null>;
   /** Saves a booking from the form. Throws when it clashes or a field is wrong. */
   create(input: NewBooking): Promise<Booking>;
@@ -65,6 +65,8 @@ const DAY = 86_400_000;
 const KINDS = new Set<BookingKind>(["room", "event", "tour", "maintenance"]);
 const MAX_DAYS = 14;
 const MAX_WEEKS = 12;
+/** How many days ahead a clash looks for the next day that fits. */
+const LOOK_AHEAD = 56;
 const bookings = createMockStore<StoredBooking[]>("bookings", () => demo.bookings);
 const rooms = createMockStore<RoomsData>("rooms", () => roomBoard);
 
@@ -273,12 +275,21 @@ export const bookingsService: BookingsService = {
   },
   check: async (input) => {
     await latency();
+    const all = bookings.read();
+    // An untitled draft can still clash.
+    const draft = (start: string) => toBooking({ ...input, start, title: input.title.trim() || "Draft" }, "draft");
+    let clash: Clash | null;
     try {
-      // An untitled draft can still clash.
-      return findClash(toBooking({ ...input, title: input.title.trim() || "Draft" }, "draft"), bookings.read());
+      clash = findClash(draft(input.start), all);
     } catch {
       return null;
     }
+    if (!clash) return null;
+    for (let i = 1; i <= LOOK_AHEAD; i++) {
+      const start = addDays(input.start, i);
+      if (!findClash(draft(start), all)) return { ...clash, next: start };
+    }
+    return clash;
   },
   create: async (input) => {
     await latency();
