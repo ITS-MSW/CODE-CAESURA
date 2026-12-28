@@ -30,6 +30,26 @@ _Avoid_: customer, account
 How a **Client** is doing, one of Healthy, Watch or At risk, set by the team.
 _Avoid_: score, status
 
+**Lead**:
+A company or a person interested in space at Meridian Works, from the first enquiry until it is won (and becomes a **Client**) or lost.
+_Avoid_: prospect, deal, opportunity
+
+**Stage**:
+Where a **Lead** stands: New, Contacted, Tour booked, Proposal, Won or Lost. A lost lead keeps the stage it was lost from, so reopening goes back there.
+_Avoid_: status, phase
+
+**Heat**:
+How likely a **Lead** is to sign, Hot, Warm or Cold, from the Lead Record's score out of 100 (budget, move-in, recent contact, tour, source, team size).
+_Avoid_: rating, priority
+
+**Convert**:
+Winning a **Lead**: the client it becomes is made in Clients, and the lead keeps a link to it.
+_Avoid_: close, sign
+
+**Tour**:
+A visit a **Lead** books at one location, in a slot that steers around the tours already booked there.
+_Avoid_: viewing, visit
+
 **View**:
 Filters, sort, columns, grouping and layout of a list kept under a name, like the clients' Needs attention.
 _Avoid_: filter, preset
@@ -74,9 +94,27 @@ _Avoid_: item, SKU, catalog entry
 **Demo clock**:
 Finance's clock, moved so a fresh demo starts on the demo data's day and then runs in real time; scheduled invoices and prices go out by it.
 
+**Quote**:
+What a client is offered before a **Contract**: lines from the price list at a monthly price, numbered like Q-1042, from draft to sent, viewed, then accepted, declined or expired. A new version reopens a declined or expired one as a draft.
+_Avoid_: proposal, offer, estimate
+
+**Contract**:
+The agreement a client works under, numbered like CT-2041: its lines, term, renewal and signers. Draft, awaiting signature, active, expiring (ending, or renewing soon without auto-renew), then ended.
+_Avoid_: agreement, membership, deal
+
+**Signer**:
+Someone who signs a **Contract**, for the client or for Meridian Works, in signing order.
+_Avoid_: signatory
+
+**Amendment**:
+A change to a **Contract**'s lines from a later day; it waits until then, or applies at once from today.
+_Avoid_: change order, addendum
+
 ## Relationships
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.
 - A real backend replaces a **Service**'s **Mock**, never the screens that call it.
 - A **Module**'s **Service** sends **Posts** to the **Inbox**; screens never post.
+- A **Lead** that is converted becomes one **Client**; a lost lead can be reopened, a converted one can't move again.
 - A sent **Invoice** opens one **Receivable**; paying it in full shows the invoice as paid, writing it off or voiding the invoice closes it.
+- An accepted **Quote** becomes one **Contract**; a **Contract** is active once every **Signer** has signed.
