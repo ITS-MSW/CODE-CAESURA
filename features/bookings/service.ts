@@ -2,7 +2,7 @@ import { bookingsCalendar as demo } from "@/demo/screens/bookings-calendar";
 import { memberDirectory } from "@/demo/screens/member-directory";
 import { roomBoard } from "@/demo/screens/room-board";
 import { createMockStore, latency } from "@/lib/mock/store";
-import type { Booking, BookingDates, BookingKind, BookingOptions, BookingsData, Clash, NewBooking, RoomsData } from "./types";
+import type { Booking, BookingDates, BookingKind, BookingOptions, BookingsData, Clash, NewBooking, RoomBooking, RoomsData } from "./types";
 
 /** What the bookings area needs from a backend. Swap `bookingsService` for a real one. */
 export interface BookingsService {
@@ -36,6 +36,22 @@ export interface BookingsService {
   options(): Promise<BookingOptions>;
   /** Today's meeting rooms, per location. */
   rooms(): Promise<RoomsData>;
+
+  // Today's meeting rooms
+  /** Saves a booking the room board drafted, under the board's id. */
+  bookRoom(locationId: string, booking: RoomBooking): Promise<RoomBooking>;
+  /** Moves a booking in time or to another room of its location. */
+  moveRoomBooking(id: string, place: Pick<RoomBooking, "room" | "start" | "end">): Promise<void>;
+  /** Changes when a booking starts or ends. */
+  resizeRoomBooking(id: string, times: Pick<RoomBooking, "start" | "end">): Promise<void>;
+  checkIn(id: string): Promise<void>;
+  undoCheckIn(id: string): Promise<void>;
+  /** Cancels a booking; the board drops it. */
+  cancelRoomBooking(id: string): Promise<void>;
+  /** Takes back a booking that was just made. */
+  unbookRoom(id: string): Promise<void>;
+  /** Brings a cancelled booking back, as undo does. Throws when its room was booked since. */
+  restoreRoomBooking(booking: RoomBooking, locationId: string): Promise<void>;
 }
 
 /**
@@ -195,6 +211,45 @@ function replace(next: StoredBooking, check = false) {
   return clean;
 }
 
+/** One room booking and the location that holds it. */
+function findRoomBooking(id: string) {
+  for (const location of rooms.read().locations) {
+    const booking = location.bookings.find((b) => b.id === id);
+    if (booking) return { booking, location };
+  }
+  throw new Error("That room booking no longer exists.");
+}
+
+/** Checks a room booking's place and times against the day and the other bookings in that room. */
+function checkRoomBooking(next: RoomBooking, locationId: string): RoomBooking {
+  const data = rooms.read();
+  const location = data.locations.find((l) => l.id === locationId);
+  if (!location) throw new Error("Pick a location.");
+  const room = location.rooms.find((r) => r.id === next.room);
+  if (!room) throw new Error(`That room isn't at ${location.name}.`);
+  if (![next.start, next.end].every(Number.isInteger) || next.end <= next.start) throw new Error("End after it starts.");
+  if (next.start < data.opens || next.end > data.closes) throw new Error(`Rooms are open from ${clock(data.opens)} to ${clock(data.closes)}.`);
+  if (!Number.isInteger(next.people) || next.people < 1) throw new Error("Book for at least one person.");
+  if (next.people > room.seats) throw new Error(`${room.name} seats ${room.seats}.`);
+  const title = next.title.trim().replace(/\s+/g, " ");
+  if (!title) throw new Error("Give the booking a title.");
+  if (title.length > 60) throw new Error("Keep the title under 60 characters.");
+  const hit = location.bookings.find((b) => b.id !== next.id && b.room === next.room && b.start < next.end && b.end > next.start);
+  if (hit) throw new Error(`${room.name} is booked for ${hit.title}, ${clock(hit.start)} to ${clock(hit.end)}.`);
+  return { ...next, title };
+}
+
+/** Saves one location's bookings after a change. */
+function writeRoomBookings(locationId: string, change: (list: RoomBooking[]) => RoomBooking[]) {
+  rooms.update((data) => ({ ...data, locations: data.locations.map((l) => (l.id === locationId ? { ...l, bookings: change(l.bookings) } : l)) }));
+}
+
+function patchRoomBooking(id: string, patch: Partial<RoomBooking>, check: boolean) {
+  const { booking, location } = findRoomBooking(id);
+  const next = check ? checkRoomBooking({ ...booking, ...patch }, location.id) : { ...booking, ...patch };
+  writeRoomBookings(location.id, (list) => list.map((b) => (b.id === id ? next : b)));
+}
+
 function find(id: string): StoredBooking {
   const found = bookings.read().find((b) => b.id === id);
   if (!found) throw new Error("That booking no longer exists.");
@@ -332,5 +387,57 @@ export const bookingsService: BookingsService = {
     const current = find(id);
     if (current.kind === "maintenance") throw new Error("Works can't be tentative.");
     replace({ ...current, tentative: true });
+  },
+
+  // Today's meeting rooms
+  bookRoom: async (locationId, booking) => {
+    await latency();
+    if (!/^[\w-]{1,40}$/.test(booking.id)) throw new Error("That booking has no usable id.");
+    if (rooms.read().locations.some((l) => l.bookings.some((b) => b.id === booking.id))) throw new Error("That booking is already saved.");
+    const saved = checkRoomBooking(booking, locationId);
+    writeRoomBookings(locationId, (list) => [...list, saved]);
+    return saved;
+  },
+  cancelRoomBooking: async (id) => {
+    await latency();
+    const { location } = findRoomBooking(id);
+    writeRoomBookings(location.id, (list) => list.filter((b) => b.id !== id));
+  },
+  checkIn: async (id) => {
+    await latency();
+    const { booking, location } = findRoomBooking(id);
+    if (booking.checkedIn) throw new Error(`${booking.title} is already checked in.`);
+    const now = rooms.read().now;
+    if (booking.end <= now) throw new Error(`${booking.title} has ended.`);
+    writeRoomBookings(location.id, (list) => list.map((b) => (b.id === id ? { ...b, checkedIn: true } : b)));
+  },
+  moveRoomBooking: async (id, place) => {
+    await latency();
+    const { booking } = findRoomBooking(id);
+    if (place.end - place.start !== booking.end - booking.start) throw new Error("A move keeps the booking's length.");
+    patchRoomBooking(id, { end: place.end, room: place.room, start: place.start }, true);
+  },
+  resizeRoomBooking: async (id, times) => {
+    await latency();
+    patchRoomBooking(id, { end: times.end, start: times.start }, true);
+  },
+  restoreRoomBooking: async (booking, locationId) => {
+    await latency();
+    if (rooms.read().locations.some((l) => l.bookings.some((b) => b.id === booking.id))) throw new Error("That booking is already back.");
+    const saved = checkRoomBooking(booking, locationId);
+    writeRoomBookings(locationId, (list) => [...list, saved]);
+  },
+  unbookRoom: async (id) => {
+    await latency();
+    const { location } = findRoomBooking(id);
+    writeRoomBookings(location.id, (list) => list.filter((b) => b.id !== id));
+  },
+  undoCheckIn: async (id) => {
+    await latency();
+    const { booking, location } = findRoomBooking(id);
+    if (!booking.checkedIn) throw new Error(`${booking.title} isn't checked in.`);
+    const { checkedIn, ...rest } = booking;
+    void checkedIn;
+    writeRoomBookings(location.id, (list) => list.map((b) => (b.id === id ? rest : b)));
   },
 };

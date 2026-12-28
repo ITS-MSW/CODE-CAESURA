@@ -15,7 +15,7 @@ import { duration, ease } from "@/lib/motion";
 import { useResource } from "@/lib/use-resource";
 import { NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
-import type { Booking, BookingOptions } from "./types";
+import type { Booking, BookingOptions, RoomBooking } from "./types";
 import { useKeys } from "@/lib/use-keys";
 import { useSave } from "./use-save";
 
@@ -46,7 +46,7 @@ export function BookingsScreen() {
  * Two views of the same bookings: the month calendar and today's room
  * board, switched with V. Each saves its changes as they happen and loads
  * what is stored when it opens. The address keeps the view (?view=rooms),
- * and the month (?month=), so a reload lands
+ * the month (?month=) and the location (?location=), so a reload lands
  * where the person was. The bar books anything the calendar's own panel
  * can't (works, a member, set hours, longer repeats) with a clash check (B).
  */
@@ -63,6 +63,11 @@ function Bookings({ options }: { options: BookingOptions }) {
   const setMonth = (next: string) => {
     setMonthState(next);
     setParam("month", next === options.today.slice(0, 7) ? null : next);
+  };
+  const [location, setLocationState] = React.useState(() => params.get("location") ?? undefined);
+  const setLocation = (next: string) => {
+    setLocationState(next);
+    setParam("location", next);
   };
   const [version, setVersion] = React.useState(0);
   const [adding, setAdding] = React.useState(false);
@@ -126,7 +131,7 @@ function Bookings({ options }: { options: BookingOptions }) {
         </Tooltip>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
-        {view === "rooms" ? <RoomsView /> : <CalendarView key={version} month={month} onMonthChange={setMonth} />}
+        {view === "rooms" ? <RoomsView location={location} onLocationChange={setLocation} /> : <CalendarView key={version} month={month} onMonthChange={setMonth} />}
       </ContentSwap>
       <NewBookingDialog onCreated={onCreated} onOpenChange={setAdding} open={adding} options={options} />
     </div>
@@ -162,7 +167,28 @@ function CalendarView({ month, onMonthChange }: { month: string; onMonthChange: 
   );
 }
 
-function RoomsView() {
+function RoomsView({ location, onLocationChange }: { location?: string; onLocationChange: (id: string) => void }) {
   const resource = useResource(loadRooms);
-  return <ScreenState resource={resource}>{(data) => <RoomBoard {...data} className={`${FILL} overflow-y-auto`} />}</ScreenState>;
+  const save = useSave(resource.reload);
+  const s = bookingsService;
+  return (
+    <ScreenState resource={resource}>
+      {(data) => (
+        <RoomBoard
+          {...data}
+          className={`${FILL} overflow-y-auto`}
+          initialLocationId={location}
+          onCancel={save(s.cancelRoomBooking)}
+          onCancelUndo={save(s.restoreRoomBooking)}
+          onCheckIn={save(s.checkIn)}
+          onCheckInUndo={save(s.undoCheckIn)}
+          onCreate={save((booking: RoomBooking, locationId: string) => s.bookRoom(locationId, booking))}
+          onCreateUndo={save(s.unbookRoom)}
+          onLocationChange={onLocationChange}
+          onMove={save(s.moveRoomBooking)}
+          onResize={save(s.resizeRoomBooking)}
+        />
+      )}
+    </ScreenState>
+  );
 }

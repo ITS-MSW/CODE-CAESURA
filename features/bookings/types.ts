@@ -1,7 +1,7 @@
 import type { BookingKind, BookingsCalendarProps, CalendarBooking } from "@/components/screens/bookings-calendar";
-import type { RoomBoardProps } from "@/components/screens/room-board";
+import type { RoomBoardProps, RoomBooking } from "@/components/screens/room-board";
 
-export type { BookingKind };
+export type { BookingKind, RoomBooking };
 export type Booking = CalendarBooking;
 
 /** When a booking, or a whole series, runs. */
