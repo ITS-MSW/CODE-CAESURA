@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { NewInvoiceScreen } from "@/features/billing/new-invoice-screen";
+import { InvoiceScreen } from "@/features/billing/invoice-screen";
 
 export const metadata: Metadata = { title: "New invoice" };
 
 export default function NewInvoicePage() {
-  return <NewInvoiceScreen />;
+  return <InvoiceScreen />;
 }

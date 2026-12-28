@@ -1,5 +1,5 @@
 import type { FinanceDashboardProps } from "@/components/screens/finance-dashboard";
-import type { InvoiceEditorProps } from "@/components/screens/invoice-editor";
+import type { InvoiceDocument, InvoiceEditorProps, InvoiceMember, InvoiceStatus } from "@/components/screens/invoice-editor";
 import type { Payment, PaymentDispute, PaymentRefund, PaymentRetry, PaymentsProps } from "@/components/screens/payments";
 import type { PlanInstallment, Receivable, ReceivablesProps, ReminderTone } from "@/components/screens/receivables";
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
@@ -15,6 +15,31 @@ export type PaymentsData = ScreenData<PaymentsProps>;
 export type ReceivablesData = ScreenData<ReceivablesProps>;
 export type RevenueData = ScreenData<FinanceDashboardProps>;
 export type InvoiceDraftData = ScreenData<InvoiceEditorProps>;
+/** A kept invoice reopened in the editor: the editor's data plus the invoice itself. */
+export type InvoiceEditorData = InvoiceDraftData & { id: string; initialInvoice: InvoiceDocument };
+
+/** An invoice or credit note kept by billing, from its first draft on. */
+export interface StoredInvoice {
+  id: string;
+  invoice: InvoiceDocument;
+  /** ISO time of the last change. */
+  updated: string;
+  /** How the receivables each recent send touched stood before it, last send last, so sends undo in turn. */
+  sends?: { id: string; was: Receivable | null }[][];
+}
+
+/** One line in a list of kept invoices. */
+export interface InvoiceSummary {
+  id: string;
+  kind: InvoiceDocument["kind"];
+  number: string;
+  member: string;
+  total: number;
+  currency: string;
+  status: InvoiceStatus;
+  version: number;
+  updated: string;
+}
 
 /** What billing needs from a backend. Swap `billingService` for a real one. */
 export interface BillingService {
@@ -52,6 +77,28 @@ export interface BillingService {
   revenue(): Promise<RevenueData>;
   /** What a new invoice starts from: members, catalog, and numbers that run on from every invoice issued. */
   invoiceDraft(): Promise<InvoiceDraftData>;
+  /** Every kept invoice and credit note, last changed first. */
+  invoices(): Promise<InvoiceSummary[]>;
+  /** A kept invoice with what the editor needs to open it again. */
+  openInvoice(id: string): Promise<InvoiceEditorData>;
+  /** Keeps a draft; without an id it starts a new one. */
+  saveInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
+  /** Sends it: an invoice starts being owed in receivables, a credit note comes off the invoice it credits. */
+  sendInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
+  /** Takes the last send back, receivables included. */
+  undoSend(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
+  /** Keeps it to go out at the day and time in its status. */
+  scheduleInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
+  /** Makes a scheduled invoice a draft again. */
+  cancelSchedule(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
+  /** Reopens a sent invoice as a draft of its next version; what is owed stays until the correction is sent. */
+  correctInvoice(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
+  /** Throws away a draft that was never sent. */
+  deleteDraft(id: string): Promise<void>;
+  /** Saves a checked VAT number to a member. */
+  saveVatNumber(memberId: string, vatNumber: string): Promise<void>;
+  /** Keeps a note to reuse on later invoices. */
+  saveSnippet(text: string): Promise<string[]>;
 }
 
 /** Receipts sent, by payment, as when they went. */
@@ -64,6 +111,7 @@ type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallme
 const receivablesStore = createMockStore<ReceivablesState>("billing:receivables", () => receivablesDemo);
 const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
 const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => invoiceEditor);
+const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () => []);
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const refundedOf = (p: Payment) => (p.refunds ?? []).reduce((n, r) => n + r.amount, 0);
@@ -114,7 +162,149 @@ function changeReceivable(id: string, change: (r: Receivable, data: ReceivablesS
   return next;
 }
 
+/* ----- invoices ----- */
+
+/** Sends an invoice remembers for undo. */
+const SENDS_KEPT = 5;
+/** An EU VAT number starts with the country's code (Greece uses EL), then 8 to 12 letters or digits. */
+const vatFits = (country: string, vat: string) => vat.startsWith(country === "GR" ? "EL" : country) && /^[A-Z]{2}[0-9A-Z]{8,12}$/.test(vat);
+const dayGap = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+const stamp = () => new Date().toISOString();
+const newId = () => `inv_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const receivableIdOf = (kept: StoredInvoice) => `r-${kept.id}`;
+const isSent = (kept: StoredInvoice) => kept.invoice.status.kind === "sent";
+
+function findKept(id: string) {
+  const kept = keptStore.read().find((k) => k.id === id);
+  if (!kept) throw new Error("That invoice is no longer here");
+  return kept;
+}
+
+/** Writes one kept invoice back, newest change first. */
+function keep(next: StoredInvoice) {
+  keptStore.update((all) => [next, ...all.filter((k) => k.id !== next.id)]);
+  return next;
+}
+
+/** Every number taken by an issued, open or kept invoice, but the one being edited. */
+function usedNumbers(except?: string) {
+  const own = except ? findKept(except).invoice.number : undefined;
+  const kept = keptStore.read().filter((k) => k.id !== except).map((k) => k.invoice.number);
+  const used = [...invoiceStore.read().used, ...receivablesStore.read().invoices.map((r) => r.number), ...kept];
+  return [...new Set(used.filter((n) => n && n !== own))];
+}
+
+/** Members as the editor sees them: usage already billed drops off, and sent invoices can be credited. */
+function membersNow(): InvoiceMember[] {
+  const sent = keptStore.read().filter((k) => isSent(k) && k.invoice.kind === "invoice");
+  const billed = new Set(sent.flatMap((k) => k.invoice.lines.map((l) => l.usageId).filter(Boolean)));
+  return invoiceStore.read().members.map((m) => {
+    const theirs = sent.filter((k) => k.invoice.memberId === m.id);
+    return {
+      ...m,
+      invoices: [
+        ...theirs.map((k) => ({
+          issued: k.invoice.issued,
+          lines: k.invoice.lines.filter((l) => l.quantity > 0).map((l, i) => ({ description: l.description, id: `${k.id}-${i}`, price: l.price, quantity: l.quantity, unit: l.unit, vat: l.vat })),
+          number: k.invoice.number,
+        })),
+        ...(m.invoices ?? []),
+      ],
+      unbilled: m.unbilled?.filter((u) => !billed.has(u.id)),
+    };
+  });
+}
+
+function editorData(except?: string): InvoiceDraftData {
+  const draft = invoiceStore.read();
+  const used = usedNumbers(except);
+  return {
+    ...draft,
+    creditSequence: { ...draft.creditSequence, next: nextInRun(draft.creditSequence, used) },
+    members: membersNow(),
+    sequence: { ...draft.sequence, next: nextInRun(draft.sequence, used) },
+    used,
+  };
+}
+
+/** What a backend checks before an invoice goes out, in words. */
+function problemToSend(invoice: InvoiceDocument, id?: string): string | null {
+  const member = invoiceStore.read().members.find((m) => m.id === invoice.memberId);
+  if (!member) return "Pick who it is for";
+  if (!invoice.number) return "It needs a number";
+  if (usedNumbers(id).includes(invoice.number)) return `${invoice.number} is already used`;
+  if (!invoice.lines.length) return invoice.kind === "credit" ? "Pick lines to credit" : "Add a line first";
+  if (invoice.kind === "invoice" && invoice.totals.total <= 0) return "The total has to be above zero";
+  if (invoice.kind === "credit" && invoice.totals.total >= 0) return "A credit note takes money off";
+  if (invoice.regime === "reverse" && !invoice.vatNumber) return `Add ${member.name}'s VAT number first`;
+  if (invoice.instalments?.some((x) => x.amount <= 0)) return "Every instalment has to be above zero";
+  return null;
+}
+
+/** Starts or updates a kept invoice as given, after checking the change is allowed. */
+function put(invoice: InvoiceDocument, id: string | undefined, allowed: (current: StoredInvoice | undefined) => string | null) {
+  const current = id ? findKept(id) : undefined;
+  const problem = allowed(current);
+  if (problem) throw new Error(problem);
+  return keep({ ...current, id: current?.id ?? newId(), invoice, updated: stamp() });
+}
+
+/** The receivables a send changes, with what each was before, and the change itself. */
+function receivablesForSend(kept: StoredInvoice, invoice: InvoiceDocument, again: boolean) {
+  const data = receivablesStore.read();
+  const when = shortDate(data.today);
+  const member = invoiceStore.read().members.find((m) => m.id === invoice.memberId);
+  const late = dayGap(invoice.due, data.today);
+  const total = cents(invoice.totals.total);
+  if (invoice.kind === "invoice") {
+    const id = receivableIdOf(kept);
+    const was = data.invoices.find((r) => r.id === id) ?? null;
+    const text = again ? "Sent again" : invoice.version > 1 ? `Version ${invoice.version} sent` : "Sent";
+    const next: Receivable = was
+      ? { ...was, amount: again ? was.amount : total, history: [...(was.history ?? []), { text, when }], late: again ? was.late : late }
+      : { amount: total, contact: member?.email ?? "", customer: member?.name ?? "", history: [{ text, when }], id, late, location: member?.location ?? "", number: invoice.number };
+    return [{ next, was }];
+  }
+  // A credit note comes off the invoice it credits while that one is still owed.
+  const credited = data.invoices.find((r) => r.number === invoice.credit?.of && !isClosed(r));
+  if (!credited || again) return [];
+  const off = Math.min(-total, owedOn(credited));
+  const amount = cents(credited.amount - off);
+  const next: Receivable = {
+    ...credited,
+    amount,
+    history: [...(credited.history ?? []), { text: `Credit ${invoice.number}: −${whole(data.currency, off)}`, when }],
+    status: amount - (credited.paid ?? 0) <= 0 ? "paid" : credited.status,
+  };
+  return [{ next, was: credited }];
+}
+
+function applyReceivables(changes: { id: string; next: Receivable | null }[]) {
+  receivablesStore.update((data) => {
+    let invoices = data.invoices;
+    for (const { id, next } of changes) {
+      const there = invoices.some((r) => r.id === id);
+      if (!next) invoices = invoices.filter((r) => r.id !== id);
+      else invoices = there ? invoices.map((r) => (r.id === id ? next : r)) : [next, ...invoices];
+    }
+    return { ...data, invoices };
+  });
+}
+
 export const billingService: BillingService = {
+  cancelSchedule: async (id, invoice) => {
+    await latency();
+    return put({ ...invoice, status: { kind: "draft" } }, id, (current) => (current?.invoice.status.kind === "scheduled" ? null : "That invoice is not scheduled"));
+  },
+  correctInvoice: async (id, invoice) => {
+    await latency();
+    return put({ ...invoice, status: { kind: "draft" } }, id, (current) => (current && isSent(current) ? null : "Only a sent invoice can be corrected"));
+  },
+  deleteDraft: async (id) => {
+    await latency();
+    if (findKept(id).invoice.status.kind !== "draft") throw new Error("Only a draft can be discarded");
+    keptStore.update((all) => all.filter((k) => k.id !== id));
+  },
   dispute: async (id, reason) => {
     await latency();
     if (!reason.trim()) throw new Error("Pick why it is disputed");
@@ -122,15 +312,27 @@ export const billingService: BillingService = {
   },
   invoiceDraft: async () => {
     await latency();
-    const draft = invoiceStore.read();
-    // Numbers on open invoices count as used too, so a new one never repeats them.
-    const used = [...new Set([...draft.used, ...receivablesStore.read().invoices.map((r) => r.number)])];
-    return {
-      ...draft,
-      creditSequence: { ...draft.creditSequence, next: nextInRun(draft.creditSequence, used) },
-      sequence: { ...draft.sequence, next: nextInRun(draft.sequence, used) },
-      used,
-    };
+    return editorData();
+  },
+  invoices: async () => {
+    await latency();
+    const members = invoiceStore.read().members;
+    return keptStore.read().map(({ id, invoice, updated }) => ({
+      currency: invoice.currency,
+      id,
+      kind: invoice.kind,
+      member: members.find((m) => m.id === invoice.memberId)?.name ?? "",
+      number: invoice.number,
+      status: invoice.status,
+      total: invoice.totals.total,
+      updated,
+      version: invoice.version,
+    }));
+  },
+  openInvoice: async (id) => {
+    await latency();
+    const kept = findKept(id);
+    return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId };
   },
   payment: async (id) => {
     await latency();
@@ -227,12 +429,49 @@ export const billingService: BillingService = {
     await latency();
     return revenueStore.read();
   },
+  saveInvoice: async (invoice, id) => {
+    await latency();
+    return put(invoice, id, (current) => (invoice.status.kind !== "draft" ? "Only a draft saves this way" : current && current.invoice.status.kind !== "draft" ? `${current.invoice.number} has gone out; correct it to change it` : null));
+  },
+  saveSnippet: async (text) => {
+    await latency();
+    const note = text.trim();
+    if (!note) throw new Error("Write the note first");
+    return invoiceStore.update((data) => ({ ...data, snippets: data.snippets.includes(note) ? data.snippets : [...data.snippets, note] })).snippets;
+  },
+  saveVatNumber: async (memberId, raw) => {
+    await latency();
+    const vatNumber = raw.replace(/[\s.-]/g, "").toUpperCase();
+    const member = invoiceStore.read().members.find((m) => m.id === memberId);
+    if (!member) throw new Error("That member is no longer here");
+    if (!vatFits(member.country, vatNumber)) throw new Error(`${raw} doesn't look like a VAT number from ${member.country}`);
+    invoiceStore.update((data) => ({ ...data, members: data.members.map((m) => (m.id === memberId ? { ...m, vatNumber } : m)) }));
+  },
+  scheduleInvoice: async (invoice, id) => {
+    await latency();
+    if (invoice.status.kind !== "scheduled") throw new Error("Pick when it goes out");
+    const problem = problemToSend(invoice, id);
+    if (problem) throw new Error(problem);
+    return put(invoice, id, (current) => (current && current.invoice.status.kind !== "draft" ? `${current.invoice.number} is not a draft` : null));
+  },
   sendCardLink: async (id) => {
     await latency();
     return changePayment(id, (p) => {
       if (p.status !== "failed") throw new Error("A card link goes only with a failed charge");
       return { ...p, cardLinkSent: true };
     });
+  },
+  sendInvoice: async (invoice, id) => {
+    await latency();
+    const problem = problemToSend(invoice, id);
+    if (problem) throw new Error(problem);
+    const current = id ? findKept(id) : undefined;
+    const again = Boolean(current && isSent(current));
+    const kept = put({ ...invoice, status: again ? (current?.invoice.status ?? invoice.status) : { kind: "sent", viewed: false } }, id, () => null);
+    const changes = receivablesForSend(kept, invoice, again);
+    applyReceivables(changes.map(({ next }) => ({ id: next.id, next })));
+    const sends = [...(kept.sends ?? []), changes.map(({ next, was }) => ({ id: next.id, was }))].slice(-SENDS_KEPT);
+    return keep({ ...kept, sends });
   },
   sendReceipts: async (ids) => {
     await latency();
@@ -254,6 +493,15 @@ export const billingService: BillingService = {
       const left = refunds.filter((_, i) => i !== at);
       return { ...p, refunds: left.length ? left : undefined };
     });
+  },
+  undoSend: async (id, invoice) => {
+    await latency();
+    const current = findKept(id);
+    if (!isSent(current)) throw new Error(`${current.invoice.number} was not sent`);
+    const last = current.sends?.at(-1);
+    if (!last) throw new Error(`${current.invoice.number} can no longer be taken back`);
+    applyReceivables(last.map(({ id: rid, was }) => ({ id: rid, next: was })));
+    return keep({ ...current, sends: current.sends?.slice(0, -1), invoice: { ...invoice, status: invoice.status.kind === "draft" ? invoice.status : current.invoice.status }, updated: stamp() });
   },
   updateDispute: async (id, dispute) => {
     await latency();

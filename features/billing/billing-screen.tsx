@@ -14,6 +14,7 @@ import { Receivables } from "@/components/screens/receivables";
 import { isTypingTarget } from "@/hooks/use-theme-hotkey";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
+import { InvoicesMenu } from "./invoices-menu";
 import { billingService } from "./service";
 import { setParam, useSaver } from "./use-saver";
 
@@ -144,11 +145,14 @@ export function BillingScreen() {
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        <Button aria-keyshortcuts="N" aria-label="New invoice" className="ml-auto" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
-          <PlusIcon className="size-3.5" />
-          <span className="max-sm:hidden">New invoice</span>
-          <Kbd className="max-sm:hidden">N</Kbd>
-        </Button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <InvoicesMenu />
+          <Button aria-keyshortcuts="N" aria-label="New invoice" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
+            <PlusIcon className="size-3.5" />
+            <span className="max-sm:hidden">New invoice</span>
+            <Kbd className="max-sm:hidden">N</Kbd>
+          </Button>
+        </div>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
         {view === "payments" ? <PaymentsView openId={params.get(OPEN.payments) ?? undefined} /> : view === "receivables" ? <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} /> : <RevenueView />}
