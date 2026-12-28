@@ -55,14 +55,14 @@ export interface BillingService {
   refund(id: string, refund: PaymentRefund): Promise<Payment>;
   /** Takes back a refund just made, as undo does. */
   undoRefund(id: string, refund: PaymentRefund): Promise<Payment>;
-  /** Records how a retried failed charge ended; a failed retry changes nothing. */
+  /** Records how a retried failed charge ended; a failed retry changes nothing on the payment. Either end is noted in the inbox. */
   retry(id: string, result: PaymentRetry): Promise<Payment>;
   /** Records that a card update link went to the member of a failed payment. */
   sendCardLink(id: string): Promise<Payment>;
-  /** Stores a dispute as it now stands: evidence sent or taken back, accepted, or the accept undone. */
+  /** Stores a dispute as it now stands: evidence sent or taken back, accepted, or the accept undone. Accepting, which loses it, is noted in the inbox. */
   updateDispute(id: string, dispute: PaymentDispute): Promise<Payment>;
-  /** Records receipts sent for these payments. */
-  sendReceipts(ids: string[]): Promise<void>;
+  /** Records receipts sent for these paid payments at `at`, as the screen shows it; each payment's `receipts` gives them back. */
+  sendReceipts(ids: string[], at: string): Promise<Payment[]>;
   receivables(): Promise<ReceivablesData>;
   /** Records reminders sent today; tone is the one picked for a single invoice, none for a bulk send. */
   remind(ids: string[], tone?: ReminderTone): Promise<Receivable[]>;
@@ -112,10 +112,18 @@ export interface BillingService {
   saveSnippet(text: string): Promise<string[]>;
 }
 
-/** Receipts sent, by payment, as when they went. */
+/** Receipts now live on each payment; an older copy kept them here, by payment, until its next read. */
 type PaymentsState = PaymentsData & { receipts?: Record<string, string[]> };
 
 const paymentsStore = createMockStore<PaymentsState>("billing:payments", () => paymentsDemo);
+/** Payments as stored, with receipts kept by an older copy moved onto their payments once. */
+function readPayments(): PaymentsData & Pick<PaymentsState, "incoming"> {
+  const { receipts, ...data } = paymentsStore.read();
+  if (!receipts) return data;
+  const next = { ...data, payments: data.payments.map((p) => (receipts[p.id]?.length ? { ...p, receipts: [...(p.receipts ?? []), ...receipts[p.id]] } : p)) };
+  paymentsStore.write(next);
+  return next;
+}
 /** Payment plans, by invoice, beside what the screen shows. */
 type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallment[]> };
 
@@ -157,6 +165,8 @@ const localDay = (ms: number) => {
 const cents = (n: number) => Math.round(n * 100) / 100;
 const refundedOf = (p: Payment) => (p.refunds ?? []).reduce((n, r) => n + r.amount, 0);
 const euros = (currency: string, n: number) => new Intl.NumberFormat("en-IE", { currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, style: "currency" }).format(n);
+/** "Fjord Robotics'" and "Synergy Tech's". */
+const possessive = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** The next number in a run, past every number already used with that prefix. */
@@ -174,7 +184,7 @@ function workspaceOf(member: string) {
 }
 
 function findPayment(id: string) {
-  const payment = paymentsStore.read().payments.find((p) => p.id === id);
+  const payment = readPayments().payments.find((p) => p.id === id);
   if (!payment) throw new Error(`No payment ${id}`);
   return payment;
 }
@@ -463,8 +473,8 @@ export const billingService: BillingService = {
   },
   payments: async () => {
     await latency();
-    const data = paymentsStore.read();
-    const { incoming, receipts: _, ...shown } = data;
+    const data = readPayments();
+    const { incoming, ...shown } = data;
     if (!incoming) return shown;
     // The live payment arrives once, on screen. It is stored settled at once, so
     // what happens to it next saves, and from the next visit on it is a plain row.
@@ -558,11 +568,24 @@ export const billingService: BillingService = {
   },
   retry: async (id, result) => {
     await latency();
-    return changePayment(id, (p) => {
+    if (result.ok && (!Number.isFinite(result.fee) || result.fee < 0)) throw new Error("That retry's fee can't be read");
+    const next = changePayment(id, (p) => {
       if (p.status !== "failed") throw new Error("Only a failed charge can be retried");
       if (!result.ok) return p;
-      return { ...p, failure: undefined, fee: result.fee, payout: result.payout, status: "succeeded" };
+      return { ...p, failure: undefined, fee: cents(result.fee), payout: result.payout, status: "succeeded" };
     });
+    // One note per charge: a later retry replaces the last one's.
+    const amount = euros(readPayments().currency, next.amount);
+    await inboxService.post({
+      href: `/billing?payment=${encodeURIComponent(id)}`,
+      icon: result.ok ? undefined : "failed",
+      key: `billing:retry:${id}`,
+      module: "billing",
+      read: true,
+      text: result.ok ? `You retried ${possessive(next.member)} ${amount}; it went through` : `You retried ${possessive(next.member)} ${amount}; it failed again`,
+      workspace: workspaceOf(next.member),
+    });
+    return next;
   },
   revenue: async () => {
     await latency();
@@ -609,16 +632,19 @@ export const billingService: BillingService = {
     const kept = put({ ...invoice, status: again ? (current?.invoice.status ?? invoice.status) : { kind: "sent", viewed: false } }, id, () => null);
     return deliver(kept, invoice, again);
   },
-  sendReceipts: async (ids) => {
+  sendReceipts: async (ids, at) => {
     await latency();
-    const { now, payments } = paymentsStore.read();
+    const when = at.trim();
+    if (!when) throw new Error("Say when the receipts went");
+    if (!ids.length) throw new Error("Pick a payment first");
+    const wanted = new Set(ids);
+    const { payments } = readPayments();
     const missing = ids.find((id) => !payments.some((p) => p.id === id));
     if (missing) throw new Error(`No payment ${missing}`);
-    paymentsStore.update((data) => {
-      const receipts = { ...data.receipts };
-      for (const id of ids) receipts[id] = [...(receipts[id] ?? []), `Today, ${now}`];
-      return { ...data, receipts };
-    });
+    const unpaid = payments.find((p) => wanted.has(p.id) && p.status !== "succeeded");
+    if (unpaid) throw new Error(`${possessive(unpaid.member)} payment isn't paid, so it has no receipt`);
+    const next = paymentsStore.update((data) => ({ ...data, payments: data.payments.map((p) => (wanted.has(p.id) ? { ...p, receipts: [...(p.receipts ?? []), when] } : p)) }));
+    return next.payments.filter((p) => wanted.has(p.id));
   },
   undoRefund: async (id, refund) => {
     await latency();
@@ -645,11 +671,26 @@ export const billingService: BillingService = {
   },
   updateDispute: async (id, dispute) => {
     await latency();
-    return changePayment(id, (p) => {
+    const wasLost = Boolean(findPayment(id).dispute?.lost);
+    const next = changePayment(id, (p) => {
       if (p.status !== "disputed" || !p.dispute) throw new Error("This payment has no dispute");
       if (dispute.sent && !dispute.evidence?.length) throw new Error("Pick at least one piece of evidence");
       return { ...p, dispute };
     });
+    // Accepting loses the dispute and the money goes back; undoing the accept takes the note back too.
+    const key = `billing:dispute-lost:${id}`;
+    if (dispute.lost && !wasLost) {
+      await inboxService.post({
+        href: `/billing?payment=${encodeURIComponent(id)}`,
+        icon: "failed",
+        key,
+        module: "billing",
+        read: true,
+        text: `You accepted ${possessive(next.member)} dispute; ${euros(readPayments().currency, next.amount)} went back`,
+        workspace: workspaceOf(next.member),
+      });
+    } else if (!dispute.lost && wasLost) await inboxService.withdraw(key);
+    return next;
   },
   writeOff: async (id, amount) => {
     await latency();

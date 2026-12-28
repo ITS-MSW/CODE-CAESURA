@@ -27,7 +27,7 @@ A module tells the inbox about an event from its own service: `inboxService.post
 - An `at` later than now holds the item until then, kept across reloads, the way a member accepting an invite a little later would arrive.
 - `icon` picks one of `INBOX_ICONS` when the module's own icon says too little.
 
-What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), billing (a scheduled invoice sent or turned back to a draft, an invoice opened, a refund), settings (people invited or removed, workspace deletion scheduled or cancelled).
+What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), billing (a scheduled invoice sent or turned back to a draft, an invoice opened, a refund, a retried charge, a dispute accepted), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
 
 A real backend posts from the server instead, and `subscribe` becomes its push (a socket or server-sent events).
 
@@ -41,5 +41,4 @@ Billing keeps a demo clock that starts on the editor demo's day the first time i
 
 ## Known gaps
 
-- The dashboard's taken or resolved issues and its picked location, range and metric reset on reload: the ops screen has no callbacks for them yet.
-- Sent receipts on a payment are stored but the Payments screen can't show them again.
+- A dispute arrives already open in the payments demo, so opening one is never posted; only accepting it (losing it) is.

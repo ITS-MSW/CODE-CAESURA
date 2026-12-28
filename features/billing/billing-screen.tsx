@@ -58,7 +58,7 @@ function PaymentsView({ openId }: { openId?: string }) {
           onRetry={(id, result) => save(() => billingService.retry(id, result))}
           onSelect={(id) => setParam(OPEN.payments, id)}
           onSendCardLink={(id) => save(() => billingService.sendCardLink(id))}
-          onSendReceipts={(ids) => save(() => billingService.sendReceipts(ids))}
+          onSendReceipts={(ids, at) => save(() => billingService.sendReceipts(ids, at))}
         />
       )}
     </ScreenState>
