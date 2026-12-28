@@ -19,7 +19,15 @@ export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; 
   const reduce = useReducedMotion();
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5">
-      {modules.map((m) => {
+      {grouped().map(([group, list]) => (
+        <div className="flex flex-col gap-0.5" key={group || "top"} role="group" aria-label={group || undefined}>
+          {group &&
+            (compact ? (
+              <span aria-hidden className="mx-2 my-1.5 h-px bg-border" />
+            ) : (
+              <span className="px-2 pt-3 pb-1 text-muted-foreground text-xs">{group}</span>
+            ))}
+      {list.map((m) => {
         const active = m.id === current?.id;
         return (
           <Link
@@ -42,8 +50,17 @@ export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; 
           </Link>
         );
       })}
+        </div>
+      ))}
     </nav>
   );
+}
+
+/** Modules under their sidebar headings, in the order the headings first appear. */
+function grouped() {
+  const groups = new Map<string, AppModule[]>();
+  for (const m of modules) groups.set(m.group ?? "", [...(groups.get(m.group ?? "") ?? []), m]);
+  return [...groups.entries()];
 }
 
 function PlaceRow({ place, active, action, onNavigate }: { place: Place; active: boolean; action: React.ReactNode; onNavigate: () => void }) {

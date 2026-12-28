@@ -11,6 +11,8 @@ export interface AppModule {
   label: string;
   href: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** The sidebar heading it sits under, like "Company" or "Finance". Modules without one come first. */
+  group?: string;
   /** Letter for the G-then-letter jump. */
   key: string;
   /** Extra words ⌘K should match. */

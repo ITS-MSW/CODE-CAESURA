@@ -4,6 +4,7 @@ import type { AppModule } from "@/features/types";
 export const membersModule: AppModule = {
   href: "/members",
   icon: UsersIcon,
+  group: "Company",
   id: "members",
   key: "m",
   keywords: ["companies", "customers", "directory", "accounts", "invite"],
