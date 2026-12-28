@@ -22,6 +22,18 @@ _Avoid_: UI kit, package
 A file copied from the library by `bun run ui`, tracked in `ui.json`, never edited here.
 _Avoid_: vendored, generated
 
+**Client**:
+A member company seen from the account side: health, MRR, what it owes, renewal, its people and notes. Same company and name as in Members, kept by the clients module.
+_Avoid_: customer, account
+
+**Health**:
+How a **Client** is doing, one of Healthy, Watch or At risk, set by the team.
+_Avoid_: score, status
+
+**View**:
+Filters, sort, columns, grouping and layout of a list kept under a name, like the clients' Needs attention.
+_Avoid_: filter, preset
+
 **Session**:
 Who is signed in and to which workspace, held by the mock auth service.
 
