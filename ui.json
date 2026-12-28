@@ -17,7 +17,7 @@
     },
     "auth-screen": {
       "files": {
-        "components/screens/auth.tsx": "85385f4de4c05211"
+        "components/screens/auth.tsx": "5871f2f86775f663"
       }
     },
     "avatar": {

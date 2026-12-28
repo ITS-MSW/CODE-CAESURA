@@ -23,6 +23,8 @@ export interface AuthService {
 }
 
 const sessions = createMockStore<Session | null>("session", () => null);
+/** The workspace last open, so signing in again lands there. */
+const lastWorkspace = createMockStore<string | null>("last-workspace", () => null);
 const UNLOCK_TRIES = 5;
 const workspaces = (): Workspace[] => demo.workspaces.map(({ id, name }) => ({ id, name }));
 
@@ -47,7 +49,7 @@ export const authService: AuthService = {
   prefill: () => demo.account.password,
   screen: async () => {
     await latency();
-    return { ...demo, prefill: authService.prefill() !== null };
+    return { ...demo, prefill: authService.prefill() !== null, workspaceId: lastWorkspace.read() ?? undefined };
   },
   signOut: async () => {
     await latency();
@@ -61,6 +63,7 @@ export const authService: AuthService = {
     if (!workspace) throw new Error("That workspace isn't one of yours.");
     const next = { ...current, workspace };
     sessions.write(next);
+    lastWorkspace.write(workspace.id);
     return next;
   },
   unlock: async (password) => {
@@ -92,6 +95,7 @@ export const authService: AuthService = {
     await latency();
     const session: Session = { startedAt: new Date().toISOString(), user: { email: demo.account.email, name: demo.account.name }, workspace, workspaces: workspaces() };
     sessions.write(session);
+    lastWorkspace.write(workspace.id);
     return session;
   },
 };
