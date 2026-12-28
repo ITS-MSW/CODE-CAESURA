@@ -314,7 +314,7 @@
     },
     "calendar": {
       "files": {
-        "components/base/calendar.tsx": "843a77744ac88724"
+        "components/base/calendar.tsx": "79797f328d613869"
       }
     },
     "charts-demo": {
@@ -339,7 +339,7 @@
     },
     "client-record-screen": {
       "files": {
-        "components/screens/client-record.tsx": "13c72094f83db7d0"
+        "components/screens/client-record.tsx": "2ff93abfb2391763"
       }
     },
     "client-wizard-block": {
@@ -372,6 +372,26 @@
         "components/base/content-swap.tsx": "9f9735b05897c5c5"
       }
     },
+    "contract-builder-demo": {
+      "files": {
+        "demo/screens/contract-builder.ts": "6cade9866e09b587"
+      }
+    },
+    "contract-builder-screen": {
+      "files": {
+        "components/screens/contract-builder.tsx": "5887c4095993771b"
+      }
+    },
+    "contract-record-demo": {
+      "files": {
+        "demo/screens/contract-record.ts": "e981305cdec6f247"
+      }
+    },
+    "contract-record-screen": {
+      "files": {
+        "components/screens/contract-record.tsx": "a176929711764ebc"
+      }
+    },
     "data-view-block": {
       "files": {
         "components/blocks/data-view.tsx": "a6afb1c69fff302e"
@@ -389,12 +409,12 @@
     },
     "date-picker": {
       "files": {
-        "components/base/date-picker.tsx": "118db624f037a077"
+        "components/base/date-picker.tsx": "e9ed38e40c624c35"
       }
     },
     "date-range-picker": {
       "files": {
-        "components/base/date-range-picker.tsx": "ebc5afb4d68a6abc"
+        "components/base/date-range-picker.tsx": "5dbf61d7ea199fe6"
       }
     },
     "dialog": {
@@ -489,7 +509,27 @@
     },
     "kpi-strip-block": {
       "files": {
-        "components/blocks/kpi-strip.tsx": "0813fb0419123398"
+        "components/blocks/kpi-strip.tsx": "580a166551093c5a"
+      }
+    },
+    "lead-record-demo": {
+      "files": {
+        "demo/screens/lead-record.ts": "de6079246e49e265"
+      }
+    },
+    "lead-record-screen": {
+      "files": {
+        "components/screens/lead-record.tsx": "4729a6b13176702c"
+      }
+    },
+    "lead-wizard-block": {
+      "files": {
+        "components/blocks/lead-wizard.tsx": "d00c0ab955d79d48"
+      }
+    },
+    "lead-wizard-demo": {
+      "files": {
+        "demo/lead-wizard.ts": "34acfb2c5604004c"
       }
     },
     "member-directory-demo": {
@@ -564,7 +604,7 @@
     },
     "ops-dashboard-screen": {
       "files": {
-        "components/screens/ops-dashboard.tsx": "57c2aaf15268725c"
+        "components/screens/ops-dashboard.tsx": "b4aa63a3fb8be96b"
       }
     },
     "password-field": {
@@ -580,6 +620,11 @@
     "payments-screen": {
       "files": {
         "components/screens/payments.tsx": "63af12cad3126766"
+      }
+    },
+    "phone-field": {
+      "files": {
+        "components/base/phone-field.tsx": "769a5a0ad7469f36"
       }
     },
     "popover": {
@@ -600,6 +645,16 @@
     "property-list": {
       "files": {
         "components/base/property-list.tsx": "a1080f76aa2ff66d"
+      }
+    },
+    "quote-composer-demo": {
+      "files": {
+        "demo/screens/quote-composer.ts": "db36cae7f213f744"
+      }
+    },
+    "quote-composer-screen": {
+      "files": {
+        "components/screens/quote-composer.tsx": "0baa463d9d8ccac1"
       }
     },
     "radio-card": {
@@ -635,6 +690,16 @@
     "room-board-screen": {
       "files": {
         "components/screens/room-board.tsx": "c0a6fd3d22f90cf9"
+      }
+    },
+    "sales-pipeline-demo": {
+      "files": {
+        "demo/screens/sales-pipeline.ts": "13c8e7f08a2c1b5d"
+      }
+    },
+    "sales-pipeline-screen": {
+      "files": {
+        "components/screens/sales-pipeline.tsx": "96db5a883a26cf09"
       }
     },
     "save-bar-block": {
@@ -677,9 +742,19 @@
         "components/base/slider.tsx": "75840920f8643fac"
       }
     },
+    "slot-picker": {
+      "files": {
+        "components/base/slot-picker.tsx": "f1dc43339440bfc7"
+      }
+    },
     "spinner": {
       "files": {
         "components/base/spinner.tsx": "0565af30385fa333"
+      }
+    },
+    "stage-stepper": {
+      "files": {
+        "components/base/stage-stepper.tsx": "06b37d475cd195e5"
       }
     },
     "stat": {
