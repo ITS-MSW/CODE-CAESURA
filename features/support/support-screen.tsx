@@ -7,9 +7,11 @@ import { ContentSwap } from "@/components/base/content-swap";
 import { PlusIcon } from "@/components/base/icons";
 import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
+import type { HelpMode } from "@/components/screens/help-center";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
 import { ChatView } from "./chat-view";
+import { HELP_MODES, HelpView } from "./help-view";
 import { IssuesView } from "./issues-view";
 import { RequestsView } from "./requests-view";
 
@@ -17,21 +19,23 @@ const VIEWS = [
   { id: "requests", key: "1", label: "Requests", noun: null },
   { id: "issues", key: "2", label: "Issues", noun: "issue" },
   { id: "chat", key: "3", label: "Chat", noun: null },
+  { id: "help", key: "4", label: "Help center", noun: "article" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "requests";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { chat: "channel", issues: "issue", requests: "request" } as const;
+const OPEN = { chat: "channel", help: "article", issues: "issue", requests: "request" } as const;
 /** Kept beside a view's record, dropped with it. */
-const ALSO: string[] = ["thread"];
+const ALSO = ["thread", "mode"];
 /** A link that names a record but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
   if (isView(asked)) return asked;
   return (Object.entries(OPEN) as [View, string][]).find(([, name]) => params.has(name))?.[0] ?? DEFAULT_VIEW;
 };
+const isMode = (value: string | null): value is HelpMode => HELP_MODES.includes(value as HelpMode);
 
 /** A letter typed inside an open menu or list picks from it, not from support. */
 const unlessPicking = (run: () => void) => () => {
@@ -72,7 +76,7 @@ export function SupportScreen() {
   const [followed, setFollowed] = React.useState(false);
   if (wantsNew !== followed) {
     setFollowed(wantsNew);
-    if (wantsNew && view === "issues") setNewAsked(true);
+    if (wantsNew && (view === "issues" || view === "help")) setNewAsked(true);
   }
   React.useEffect(() => {
     if (wantsNew) setParam("new", null);
@@ -106,6 +110,9 @@ export function SupportScreen() {
     [report],
   );
   const onThread = React.useCallback((id: string | null) => setParam("thread", id), []);
+  const onArticle = React.useCallback((id: string) => report("article", id), [report]);
+  const onMode = React.useCallback((mode: HelpMode) => setParam("mode", mode === "read" ? null : mode), []);
+  const mode = params.get("mode");
 
   return (
     <div className="flex h-full flex-col">
@@ -132,6 +139,8 @@ export function SupportScreen() {
           <IssuesView key={round} newAsked={newAsked} onNewTaken={takeNew} onOpen={onIssue} openId={asked} />
         ) : view === "chat" ? (
           <ChatView channelId={asked} key={round} onChannel={onChannel} onThread={onThread} threadId={params.get("thread")} />
+        ) : view === "help" ? (
+          <HelpView articleId={asked} key={round} mode={isMode(mode) ? mode : "read"} newAsked={newAsked} onArticle={onArticle} onMode={onMode} onNewTaken={takeNew} />
         ) : (
           <RequestsView key={round} onOpen={onRequest} openId={asked} />
         )}
