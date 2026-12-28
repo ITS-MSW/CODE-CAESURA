@@ -12,6 +12,7 @@ Next.js 16 (App Router), React 19, Tailwind CSS 4, UI SDK, Motion, Keyline Icons
 - **Pulled library files are never edited here.** `components/`, `hooks/`, `demo/`, `app/global.css` and the library files in `lib/` (listed in `ui.json`) come from CODE-STILL. Wrap or compose them under `features/`; fix the original in CODE-STILL, then `bun run ui sync`. `bun run ui check` must pass. See [docs/library.md](docs/library.md).
 - **One folder per module** under `features/`, plus its routes under `app/(app)/` and one line in `features/modules.ts`. See [docs/modules.md](docs/modules.md).
 - **Screens never import a mock store or demo data.** They call their feature's service.
+- **No native form controls.** No `<input>`, `<select>` or `<textarea>` in `features/` or `app/`: use the library's Input, Select, Textarea, Date Picker, Time Picker, Date Range Picker, Number Input, File Trigger, Checkbox and Radio Group. When the library lacks one, build it in CODE-STILL, then `bun run ui add` it. `bun run lint` refuses them.
 - **bun only, oxlint only.** Tokens only from `app/global.css`. Icons only through `components/base/icons.tsx`. Never Base UI.
 - **Commits:** one per coherent change, authored as the repo owner, no co-author lines. Push in batches.
 
