@@ -143,7 +143,7 @@ export function FinanceScreen() {
             ))}
           </SegmentedControl>
         </div>
-        <Button aria-keyshortcuts="N" aria-label="New invoice" className="ml-auto shrink-0" render={<Link href={NEW_INVOICE} />} size="sm" variant="outline">
+        <Button aria-keyshortcuts="N" aria-label="New invoice" className="ml-auto shrink-0" render={<Link href={NEW_INVOICE} />} size="sm" variant={view === "prices" ? "outline" : "default"}>
           <PlusIcon className="size-3.5" />
           <span className="max-md:hidden">New invoice</span>
           <Kbd className="max-md:hidden">N</Kbd>
