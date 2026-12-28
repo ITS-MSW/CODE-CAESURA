@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BuildingIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BuildingIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -29,7 +29,10 @@ const ACTIONS = { lock: "action:lock", pin: "action:pin", rail: "action:rail", s
 const SWITCH = "workspace:";
 const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: BuildingIcon, kind: "client", label: "Clients" },
+  { icon: FlameIcon, kind: "lead", label: "Leads" },
   { icon: UsersIcon, kind: "member", label: "Members" },
+  { icon: FileTextIcon, kind: "quote", label: "Quotes" },
+  { icon: ScrollTextIcon, kind: "contract", label: "Contracts" },
   { icon: CalendarDaysIcon, kind: "booking", label: "Bookings" },
   { icon: ReceiptIcon, kind: "invoice", label: "Invoices" },
 ];
@@ -145,6 +148,18 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add client", "company", "account"]} label="New client" value="/clients?new=1">
               <BuildingIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New client</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add lead", "prospect", "enquiry", "sales"]} label="New lead" value="/leads?new=1">
+              <FlameIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New lead</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add quote", "proposal", "offer", "price"]} label="New quote" value="/contracts/quotes/new">
+              <FileTextIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New quote</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add contract", "agreement", "signature"]} label="New contract" value="/contracts/new">
+              <ScrollTextIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New contract</CommandItemText>
             </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>

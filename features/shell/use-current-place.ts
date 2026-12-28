@@ -7,7 +7,7 @@ import { type Place, places } from "./places";
 import { recordKeyOf, searchService } from "./search-service";
 
 // Params that pick a view worth pinning; anything else (an open panel, a month) stays out.
-const VIEW_PARAMS = ["view", "section", "tab", "layout", "archived"];
+const VIEW_PARAMS = ["view", "section", "tab", "layout", "archived", "show"];
 const word = (v: string) => v.charAt(0).toUpperCase() + v.slice(1).replaceAll("-", " ");
 
 /**

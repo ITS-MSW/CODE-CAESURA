@@ -1,9 +1,11 @@
 import { financeService } from "@/features/finance/service";
 import { bookingsService } from "@/features/bookings/service";
 import { clientsService } from "@/features/clients/service";
+import { contractsService } from "@/features/contracts/service";
+import { leadsService } from "@/features/leads/service";
 import { membersService } from "@/features/members/service";
 
-export type RecordKind = "member" | "client" | "booking" | "invoice";
+export type RecordKind = "member" | "client" | "lead" | "booking" | "invoice" | "quote" | "contract";
 
 /** One thing ⌘K can open, with the address that opens it. */
 export interface SearchRecord {
@@ -41,6 +43,9 @@ export function recordKeyOf(href: string): string | null {
   const [, area, sub, id] = url.pathname.split("/");
   if (area === "members" && sub) return `member:${decodeURIComponent(sub)}`;
   if (area === "clients" && sub) return `client:${decodeURIComponent(sub)}`;
+  if (area === "leads" && sub) return `lead:${decodeURIComponent(sub)}`;
+  if (area === "contracts" && sub === "quotes" && id && id !== "new") return `quote:${decodeURIComponent(id)}`;
+  if (area === "contracts" && sub && sub !== "quotes" && sub !== "new") return `contract:${decodeURIComponent(sub)}`;
   if (area === "finance" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
   if (area === "finance" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
   return null;
@@ -48,7 +53,16 @@ export function recordKeyOf(href: string): string | null {
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, clients, bookings, receivables, kept] = await Promise.all([membersService.list(), clientsService.list(), bookingsService.list(), financeService.receivables(), financeService.invoices()]);
+  const [members, clients, leads, bookings, receivables, kept, quotes, contracts] = await Promise.all([
+    membersService.list(),
+    clientsService.list(),
+    leadsService.list(),
+    bookingsService.list(),
+    financeService.receivables(),
+    financeService.invoices(),
+    contractsService.quotes(),
+    contractsService.contracts(),
+  ]);
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
   return [
     ...members.members.map((m) => ({
@@ -66,6 +80,14 @@ async function build(): Promise<SearchRecord[]> {
       keywords: [c.location, c.owner, c.status, c.health, ...c.tags],
       kind: "client" as const,
       title: c.name,
+    })),
+    ...leads.rows.map((l) => ({
+      detail: [{ contacted: "Contacted", lost: "Lost", new: "New", proposal: "Proposal", tour: "Tour booked", won: "Won" }[l.stage], l.locations[0], l.owner].filter(Boolean).join(" · "),
+      href: `/leads/${encodeURIComponent(l.id)}`,
+      key: `lead:${l.id}`,
+      keywords: [l.contact.name, l.contact.email, l.owner, l.temperature, l.source, ...l.locations, ...l.tags],
+      kind: "lead" as const,
+      title: l.name,
     })),
     ...bookings.bookings
       .filter((b) => !b.cancelled)
@@ -96,6 +118,22 @@ async function build(): Promise<SearchRecord[]> {
         kind: "invoice" as const,
         title: k.number || "Untitled invoice",
       })),
+    ...quotes.rows.map((q) => ({
+      detail: [q.customer || "No client yet", q.plan].filter(Boolean).join(" · "),
+      href: `/contracts/quotes/${encodeURIComponent(q.id)}`,
+      key: `quote:${q.id}`,
+      keywords: [q.customer, q.owner, q.status, q.location, "quote"],
+      kind: "quote" as const,
+      title: q.customer ? `${q.number} · ${q.customer}` : q.number,
+    })),
+    ...contracts.rows.map((c) => ({
+      detail: [c.plan, c.location, c.status === "ended" && "Ended"].filter(Boolean).join(" · "),
+      href: `/contracts/${encodeURIComponent(c.id)}`,
+      key: `contract:${c.id}`,
+      keywords: [c.client, c.owner, c.status, c.name, "contract"],
+      kind: "contract" as const,
+      title: `${c.number} · ${c.client}`,
+    })),
   ];
 }
 
