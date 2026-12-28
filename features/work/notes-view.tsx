@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { type HubNote, type NotePatch, type NoteRecord, NotesHub } from "@/components/screens/notes-hub";
+import { type HubNote, type NotePatch, type NoteRecord, NotesHub, type NotesHubHandle } from "@/components/screens/notes-hub";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { setParam, useSave } from "@/lib/use-saver";
-import { focusScreen, pressIn } from "./library-keys";
+import { focusScreen } from "./focus-screen";
 import { workService } from "./service";
 import type { NotesData } from "./types";
 
@@ -27,15 +27,17 @@ function Hub({ data, openId, newAsked, onNewTaken, reload }: { data: NotesData; 
   const router = useRouter();
   const save = useSave(reload);
   const box = React.useRef<HTMLDivElement>(null);
+  const hub = React.useRef<NotesHubHandle>(null);
   const [initialNote] = React.useState(() => (data.notes.some((n) => n.id === openId) ? (openId as string) : undefined));
 
   React.useEffect(() => {
     if (document.activeElement === document.body) focusScreen(box.current);
   }, []);
+  // A "new note" from N or ⌘K opens in the editor.
   React.useEffect(() => {
     if (!newAsked) return;
     onNewTaken();
-    pressIn(box.current, "n");
+    hub.current?.newNote();
   }, [newAsked, onNewTaken]);
 
   const openRecord = (record: NoteRecord) => {
@@ -62,6 +64,7 @@ function Hub({ data, openId, newAsked, onNewTaken, reload }: { data: NotesData; 
         onUpdate={save((id: string, patch: NotePatch) => workService.updateNote(id, patch))}
         onViewChange={(view) => workService.setNotePrefs({ view })}
         records={data.records}
+        ref={hub}
         staff={data.staff}
         you={data.you}
       />

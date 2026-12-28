@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { type BoardTask, type TaskComment, TaskBoard, type TaskPatch, type TaskRecord } from "@/components/screens/task-board";
+import { type BoardTask, type TaskBoardHandle, type TaskComment, TaskBoard, type TaskPatch, type TaskRecord } from "@/components/screens/task-board";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { setParam, useSave } from "@/lib/use-saver";
-import { focusScreen, pressIn } from "./library-keys";
+import { focusScreen } from "./focus-screen";
 import { workService } from "./service";
 import type { TasksData } from "./types";
 
@@ -30,14 +30,16 @@ function Board({ data, openId, newAsked, onNewTaken, reload }: { data: TasksData
   // Read once: the board owns what is open from here on, and says so through onOpenTask.
   const [initialTask] = React.useState(() => (data.tasks.some((t) => t.id === openId) ? (openId as string) : undefined));
 
-  // The board's keys answer from the moment it shows; a "new task" from ⌘K lands in its quick add.
+  const board = React.useRef<TaskBoardHandle>(null);
+
+  // The board's keys answer from the moment it shows; a "new task" from N or ⌘K lands in its quick add.
   React.useEffect(() => {
     if (document.activeElement === document.body) focusScreen(box.current);
   }, []);
   React.useEffect(() => {
     if (!newAsked) return;
     onNewTaken();
-    pressIn(box.current, "n");
+    board.current?.newTask();
   }, [newAsked, onNewTaken]);
 
   const openRecord = (record: TaskRecord) => {
@@ -63,6 +65,7 @@ function Board({ data, openId, newAsked, onNewTaken, reload }: { data: TasksData
         onScopeChange={(scope) => workService.setTaskPrefs({ scope })}
         onUpdate={save((id: string, patch: TaskPatch) => workService.updateTask(id, patch))}
         records={data.records}
+        ref={board}
         staff={data.staff}
         tasks={data.tasks}
         today={data.today}
