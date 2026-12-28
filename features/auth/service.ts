@@ -9,6 +9,8 @@ export interface AuthService {
   screen(): Promise<Omit<AuthProps, "className" | "onEnter">>;
   current(): Session | null;
   start(workspace: { id: string; name: string }): Promise<Session>;
+  /** Changes the signed-in person's name or email, after Settings saved them. */
+  updateUser(user: Partial<Session["user"]>): Promise<Session | null>;
   signOut(): Promise<void>;
 }
 
@@ -23,6 +25,14 @@ export const authService: AuthService = {
   signOut: async () => {
     await latency();
     sessions.write(null);
+  },
+  updateUser: async (user) => {
+    await latency();
+    const current = sessions.read();
+    if (!current) return null;
+    const next = { ...current, user: { ...current.user, ...user } };
+    sessions.write(next);
+    return next;
   },
   start: async (workspace) => {
     await latency();

@@ -17,7 +17,14 @@ const notify = () => {
 // The server can't see the stored session, so it renders "checking".
 const serverSnapshot = () => undefined;
 
-const SessionContext = React.createContext<{ state: SessionState; start: (workspace: { id: string; name: string }) => Promise<void>; signOut: () => Promise<void> } | null>(null);
+interface SessionValue {
+  state: SessionState;
+  start: (workspace: { id: string; name: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+  updateUser: (user: Partial<Session["user"]>) => Promise<void>;
+}
+
+const SessionContext = React.createContext<SessionValue | null>(null);
 
 /** Holds who is signed in, read on the client from the auth service. */
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -34,6 +41,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         notify();
       },
       state,
+      updateUser: async (user: Partial<Session["user"]>) => {
+        await authService.updateUser(user);
+        notify();
+      },
     }),
     [state],
   );

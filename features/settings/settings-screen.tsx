@@ -2,10 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { Settings, type SettingsSection } from "@/components/screens/settings";
+import { useSession } from "@/features/auth/session";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
-import { settingsService } from "./service";
 import { useSaver } from "@/lib/use-saver";
+import { settingsService } from "./service";
 
 const load = () => settingsService.load();
 const SECTIONS = new Set<string>(["profile", "preferences", "notifications", "security", "general", "members", "billing"] satisfies SettingsSection[]);
@@ -30,6 +31,7 @@ export function SettingsScreen() {
   const asked = params.get("section");
   const settings = useResource(load);
   const save = useSaver(settings.reload);
+  const { updateUser } = useSession();
   return (
     <ScreenState resource={settings}>
       {(data) => (
@@ -48,7 +50,10 @@ export function SettingsScreen() {
           onRemovePasskeyUndo={(passkey) => save(() => settingsService.restorePasskey(passkey))}
           onResendInvite={(email) => save(() => settingsService.resendInvite(email))}
           onRoleChange={(email, role) => save(() => settingsService.changeRole(email, role))}
-          onSave={(_, values) => save(() => settingsService.save(values))}
+          onSave={(_, values) => save(async () => {
+            await settingsService.save(values);
+            await updateUser({ email: values.email, name: values.name });
+          })}
           onScheduleDeletion={() => save(() => settingsService.scheduleDeletion())}
           onSectionChange={showSection}
           onSignOut={(ids) => save(() => settingsService.signOut(ids))}
