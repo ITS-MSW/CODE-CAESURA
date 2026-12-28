@@ -170,8 +170,8 @@ export function WorkScreen() {
           )}
           {view === "meetings" && <div className="contents" ref={setSlot} />}
         </div>
-        {noun && (
-          <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm" variant="outline">
+        {noun && view !== "notes" && (
+          <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm">
             <PlusIcon className="size-3.5" />
             <span className="max-md:hidden">{`New ${noun}`}</span>
             <Kbd className="max-md:hidden">N</Kbd>
