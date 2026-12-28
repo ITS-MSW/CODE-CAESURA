@@ -3,6 +3,7 @@ import type { InvoiceListActivity, InvoiceListItem, InvoiceListStatus, InvoiceLi
 import type { FinanceDashboardProps } from "@/components/screens/finance-dashboard";
 import type { InvoiceDocument, InvoiceEditorProps, InvoiceMember, InvoiceStatus } from "@/components/screens/invoice-editor";
 import type { Payment, PaymentDispute, PaymentRefund, PaymentRetry, PaymentsProps } from "@/components/screens/payments";
+import type { PriceListChange, PriceListProduct } from "@/components/screens/price-list";
 import type { PlanInstallment, Receivable, ReceivablesProps, ReminderTone } from "@/components/screens/receivables";
 import { invoiceListTrends } from "@/demo/invoice-list";
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
@@ -14,7 +15,10 @@ import { pdfOf } from "@/features/settings/invoice-pdf";
 import { type InboxPost, inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { demoNow, demoWallNow, localDay, realAt, wallTime } from "./clock";
+import { type PriceListData, products } from "./products";
 import { MORE_MEMBERS, seedInvoices } from "./seed-invoices";
+
+export type { PriceListData } from "./products";
 
 /** What a screen is drawn from: its props without callbacks, initial view state and styling. */
 type ScreenData<P> = { [K in keyof P as K extends `on${string}` | `initial${string}` | "className" ? never : K]: P[K] };
@@ -128,6 +132,19 @@ export interface FinanceService {
   voidInvoice(id: string): Promise<StoredInvoice>;
   /** A sent invoice or credit note as a PDF file, with its file name. */
   invoiceFile(id: string): Promise<{ file: Blob; name: string }>;
+  /** Every product and its price, with the list as last left. Scheduled prices whose day has come take over first. */
+  priceList(): Promise<PriceListData>;
+  savePriceListState(state: DataViewState): Promise<void>;
+  createProduct(product: PriceListProduct): Promise<PriceListProduct>;
+  /** Stores a product as it now stands; contracts and use stay as the backend counts them. */
+  updateProduct(product: PriceListProduct): Promise<PriceListProduct>;
+  /** Schedules a new price, changes it, or cancels it with null. Noted in the inbox now and when it takes over. */
+  schedulePrice(id: string, change: PriceListChange | null): Promise<PriceListProduct>;
+  /** Takes products off sale; contracts that bill them carry on. */
+  archiveProducts(ids: string[]): Promise<PriceListProduct[]>;
+  /** Puts archived products back on sale, or undoes an archive. */
+  restoreProducts(ids: string[]): Promise<PriceListProduct[]>;
+  duplicateProduct(id: string, copy: PriceListProduct): Promise<PriceListProduct>;
   /** A kept invoice with what the editor needs to open it again. */
   openInvoice(id: string): Promise<InvoiceEditorData>;
   /** Keeps a draft; without an id it starts a new one. */
@@ -327,6 +344,7 @@ function editorData(except?: string): InvoiceDraftData {
   const used = usedNumbers(except);
   return {
     ...draft,
+    catalog: products.catalog(),
     today: localDay(demoNow()),
     creditSequence: { ...draft.creditSequence, next: nextInRun(draft.creditSequence, used) },
     members: membersNow(),
@@ -592,6 +610,10 @@ function invoicePdf(kept: StoredInvoice) {
 
 
 export const financeService: FinanceService = {
+  archiveProducts: async (ids) => {
+    await latency();
+    return products.archive(ids, true);
+  },
   cancelSchedule: async (id, invoice) => {
     await latency();
     return put({ ...invoice, status: { kind: "draft" } }, id, (current) => (current?.invoice.status.kind === "scheduled" ? null : "That invoice is not scheduled"));
@@ -599,6 +621,10 @@ export const financeService: FinanceService = {
   correctInvoice: async (id, invoice) => {
     await latency();
     return put({ ...invoice, status: { kind: "draft" } }, id, (current) => (current && isSent(current) ? null : "Only a sent invoice can be corrected"));
+  },
+  createProduct: async (product) => {
+    await latency();
+    return products.create(product);
   },
   deleteDraft: async (id) => {
     await latency();
@@ -616,6 +642,10 @@ export const financeService: FinanceService = {
     // Usage on the original stays billed there; the copy bills the same lines again, not the same usage.
     const lines = invoice.lines.map(({ usageId: ___, ...line }) => line);
     return keep({ activity: did("created"), id: newId(), invoice: { ...rest, issued: today, lines, number: `${sequence.prefix}${sequence.next}`, status: { kind: "draft" }, version: 1 }, updated: stamp() });
+  },
+  duplicateProduct: async (id, copy) => {
+    await latency();
+    return products.duplicate(id, copy);
   },
   dispute: async (id, reason) => {
     await latency();
@@ -741,6 +771,10 @@ export const financeService: FinanceService = {
     receivablesStore.update((data) => ({ ...data, plans: { ...data.plans, [id]: installments } }));
     return next;
   },
+  priceList: async () => {
+    await latency();
+    return products.read();
+  },
   receivables: async () => {
     await latency();
     await sendDue();
@@ -831,6 +865,10 @@ export const financeService: FinanceService = {
     });
     return kept;
   },
+  restoreProducts: async (ids) => {
+    await latency();
+    return products.archive(ids, false);
+  },
   retry: async (id, result) => {
     await latency();
     if (result.ok && (!Number.isFinite(result.fee) || result.fee < 0)) throw new Error("That retry's fee can't be read");
@@ -864,6 +902,10 @@ export const financeService: FinanceService = {
     await latency();
     return put(invoice, id, (current) => (invoice.status.kind !== "draft" ? "Only a draft saves this way" : current && current.invoice.status.kind !== "draft" ? `${current.invoice.number} has gone out; correct it to change it` : null));
   },
+  savePriceListState: async (state) => {
+    await latency();
+    products.saveState(state);
+  },
   saveSnippet: async (text) => {
     await latency();
     const note = text.trim();
@@ -884,6 +926,10 @@ export const financeService: FinanceService = {
     const problem = problemToSend(invoice, id);
     if (problem) throw new Error(problem);
     return put(invoice, id, (current) => (current && current.invoice.status.kind !== "draft" ? `${current.invoice.number} is not a draft` : null));
+  },
+  schedulePrice: async (id, change) => {
+    await latency();
+    return products.schedule(id, change);
   },
   sendCardLink: async (id) => {
     await latency();
@@ -914,6 +960,10 @@ export const financeService: FinanceService = {
     if (unpaid) throw new Error(`${possessive(unpaid.member)} payment isn't paid, so it has no receipt`);
     const next = paymentsStore.update((data) => ({ ...data, payments: data.payments.map((p) => (wanted.has(p.id) ? { ...p, receipts: [...(p.receipts ?? []), when] } : p)) }));
     return next.payments.filter((p) => wanted.has(p.id));
+  },
+  updateProduct: async (product) => {
+    await latency();
+    return products.update(product);
   },
   undoRefund: async (id, refund) => {
     await latency();

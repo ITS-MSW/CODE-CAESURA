@@ -27,7 +27,7 @@ A module tells the inbox about an event from its own service: `inboxService.post
 - An `at` later than now holds the item until then, kept across reloads, the way a member accepting an invite a little later would arrive.
 - `icon` picks one of `INBOX_ICONS` when the module's own icon says too little.
 
-What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), finance (a scheduled invoice sent or turned back to a draft, an invoice opened, paid in full or voided, a refund, a retried charge, a dispute accepted), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
+What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), finance (a scheduled invoice sent or turned back to a draft, an invoice opened, paid in full or voided, a refund, a retried charge, a dispute accepted, a price change scheduled and again when it takes over), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
 
 A real backend posts from the server instead, and `subscribe` becomes its push (a socket or server-sent events).
 
@@ -37,8 +37,9 @@ On fresh data the Invoices view already holds what Receivables is owed for: each
 
 ## The demo clock
 
-Finance keeps a demo clock (`features/finance/clock.ts`) that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come and posts it to the inbox at the time it was due; one that can no longer go out returns to a draft and says so there.
+Finance keeps a demo clock (`features/finance/clock.ts`) that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come and posts it to the inbox at the time it was due; one that can no longer go out returns to a draft and says so there. A scheduled price takes over on its day the same way, its location prices and volume steps moving by the same share.
 
 ## Known gaps
 
 - A dispute arrives already open in the payments demo, so opening one is never posted; only accepting it (losing it) is.
+- Undoing a product copy in the Price list only hides it on screen: the library's Price List has no callback for that undo, so the stored copy stays until it is archived.

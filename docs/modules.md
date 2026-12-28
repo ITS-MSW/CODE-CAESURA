@@ -49,3 +49,4 @@ Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](
 
 - Invoices and receivables are one story: sending an invoice opens its receivable, paying or writing it off closes it, and the Invoices view shows that as Paid or Void. A void invoice is owed nothing and takes no more changes.
 - The Invoices view is the library's Invoice List: tabs in `?show=` (`drafts,sent`), filters, sort, columns and saved views kept on the device through the service.
+- The Price list view is the library's Price List over a products mock (`products.ts`), the open product in `?product=` (`new` for a new one). The editor's catalog is its products on sale, at list price.

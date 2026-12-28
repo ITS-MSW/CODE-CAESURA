@@ -67,6 +67,13 @@ _Avoid_: debt, open item
 An **Invoice** cancelled after it went out: owed nothing, kept under its number, never changed again.
 _Avoid_: delete, cancel
 
+**Product**:
+One line of the price list (a plan, an add-on, a room or a one-off charge) with its price, VAT and where it is sold. The invoice editor's catalog offers the ones on sale.
+_Avoid_: item, SKU, catalog entry
+
+**Demo clock**:
+Finance's clock, moved so a fresh demo starts on the demo data's day and then runs in real time; scheduled invoices and prices go out by it.
+
 ## Relationships
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.

@@ -15,6 +15,7 @@ import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
 import { InvoicesView, NEW_INVOICE } from "./invoices-view";
+import { PriceListView } from "./price-list-view";
 import { financeService } from "./service";
 import { setParam, useSaver } from "@/lib/use-saver";
 
@@ -23,13 +24,14 @@ const VIEWS = [
   { id: "receivables", key: "2", label: "Receivables" },
   { id: "revenue", key: "3", label: "Revenue" },
   { id: "invoices", key: "4", label: "Invoices" },
+  { id: "prices", key: "5", label: "Price list" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "payments";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it: the open record, or the invoices filter. */
-const OPEN = { invoices: "show", payments: "payment", receivables: "invoice" } as const;
+const OPEN = { invoices: "show", payments: "payment", prices: "product", receivables: "invoice" } as const;
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
 
@@ -95,10 +97,10 @@ function RevenueView() {
 }
 
 /**
- * Money coming in: payments taken, invoices still owed and recurring
- * revenue, and every invoice kept from the editor, one view at a time.
- * The view lives in `?view=` so a link or a reload keeps it; 1 to 4
- * switch, N starts an invoice.
+ * Money coming in: payments taken, invoices still owed, recurring
+ * revenue, every invoice kept from the editor and the prices behind them,
+ * one view at a time. The view lives in `?view=` so a link or a reload
+ * keeps it; 1 to 5 switch, N starts an invoice.
  */
 export function FinanceScreen() {
   const router = useRouter();
@@ -118,7 +120,8 @@ export function FinanceScreen() {
 
   useKeys({
     ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
-    n: unlessPicking(() => router.push(NEW_INVOICE)),
+    // In the price list, N makes a product there instead.
+    n: unlessPicking(() => view !== "prices" && router.push(NEW_INVOICE)),
   });
 
   return (
@@ -146,6 +149,8 @@ export function FinanceScreen() {
           <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} />
         ) : view === "invoices" ? (
           <InvoicesView show={params.get(OPEN.invoices)} />
+        ) : view === "prices" ? (
+          <PriceListView openId={params.get(OPEN.prices)} />
         ) : (
           <RevenueView />
         )}
