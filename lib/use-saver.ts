@@ -30,3 +30,20 @@ export function useSaver(reload: () => void) {
     [reload],
   );
 }
+
+/** Sets or clears one query param in place, keeping the rest of the address. */
+export function setParam(name: string, value: string | null) {
+  const url = new URL(window.location.href);
+  if (value === null) url.searchParams.delete(name);
+  else url.searchParams.set(name, value);
+  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+}
+
+/**
+ * The same queue as `useSaver`, shaped for screen callbacks:
+ * `onTagsChange={save((tags) => service.retag(id, tags))}`.
+ */
+export function useSave(reload: () => void) {
+  const run = useSaver(reload);
+  return React.useCallback(<A extends unknown[]>(call: (...args: A) => Promise<unknown>) => (...args: A) => run(() => call(...args)), [run]);
+}

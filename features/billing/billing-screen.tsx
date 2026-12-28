@@ -16,7 +16,7 @@ import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { InvoicesMenu } from "./invoices-menu";
 import { billingService } from "./service";
-import { setParam, useSaver } from "./use-saver";
+import { setParam, useSaver } from "@/lib/use-saver";
 
 const VIEWS = [
   { id: "payments", key: "1", label: "Payments" },

@@ -5,7 +5,7 @@ import { Settings, type SettingsSection } from "@/components/screens/settings";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { settingsService } from "./service";
-import { useSaver } from "./use-saver";
+import { useSaver } from "@/lib/use-saver";
 
 const load = () => settingsService.load();
 const SECTIONS = new Set<string>(["profile", "preferences", "notifications", "security", "general", "members", "billing"] satisfies SettingsSection[]);

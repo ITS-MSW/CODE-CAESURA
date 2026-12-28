@@ -13,6 +13,10 @@ There is no backend. Each module's `service.ts` exports an interface and a mock 
 
 Write a new implementation of the module's service interface (fetch calls, a server action, an SDK) and export it as the module's service instead of the mock. Screens keep calling the same functions. Keep the mock beside it for demos and tests.
 
-## Known gap
+## Saving what a screen changes
 
-Library screens take initial data and manage their own state; most don't yet report changes back. Until CODE-STILL adds callbacks to them, a change made inside a screen stays in that screen, and modules route the changes that must persist through their own bars and dialogs.
+Library screens apply a change on screen first, then call their `on…` callback. Each module passes those callbacks through `useSave` (or `useSaver`) from `lib/use-saver.ts`, which sends them to the service one after another, so an undo never lands before the change it undoes. When the service refuses one, its message shows as a toast, the screen reloads what is stored, and changes queued behind it are dropped. Open records, tabs, months and views live in the address (`setParam` in the same file), so a reload lands where the person was.
+
+## Known gaps
+
+A few things are stored but can't be shown again after a reload, because the library screens take no prop for them yet: pinned and paused marks, reminded invoices, the card link and ticked signals on a member profile; the open saved view in the directory; moved or skipped days of a repeating booking; a scheduled workspace deletion in Settings. They belong in CODE-STILL first.

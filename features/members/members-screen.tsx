@@ -13,7 +13,7 @@ import { MemberFinder } from "./member-finder";
 import { membersService } from "./service";
 import type { InviteOptions, MemberList } from "./types";
 import { useKeys } from "@/lib/use-keys";
-import { useSave } from "./use-save";
+import { useSave } from "@/lib/use-saver";
 
 const load = () => Promise.all([membersService.list(), membersService.inviteOptions()]);
 

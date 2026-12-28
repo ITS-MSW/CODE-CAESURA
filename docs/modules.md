@@ -25,6 +25,10 @@ app/(app)/<module>/page.tsx     metadata + the screen (sub-routes as needed)
 
 Delete `features/<module>/`, `app/(app)/<module>/` and its line in `features/modules.ts`. Run `bun run typecheck` to catch anything that still imported it.
 
+## Saving
+
+Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](mocks.md).
+
 ## Keys
 
 `lib/use-keys.ts` gives a module single-letter shortcuts that skip while typing and right after G, so they never fight the shell's jumps. Letters in use by the shell: G, D (theme), ⌘K, ⌘B.

@@ -10,7 +10,7 @@ import { InvoiceEditor, type InvoiceDocument, type InvoiceStatus } from "@/compo
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { billingService, type InvoiceDraftData, type InvoiceEditorData, type StoredInvoice } from "./service";
-import { useSaver } from "./use-saver";
+import { useSaver } from "@/lib/use-saver";
 
 const BACK = "/billing?view=receivables";
 const pathOf = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;

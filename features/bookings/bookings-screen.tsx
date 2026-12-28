@@ -17,7 +17,7 @@ import { NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
 import type { Booking, BookingOptions, RoomBooking } from "./types";
 import { useKeys } from "@/lib/use-keys";
-import { useSave } from "./use-save";
+import { useSave } from "@/lib/use-saver";
 
 type View = "calendar" | "rooms";
 

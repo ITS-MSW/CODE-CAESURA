@@ -16,7 +16,7 @@ import { useResource } from "@/lib/use-resource";
 import { membersService } from "./service";
 import type { MemberDetail, Plan, ResizeOffer } from "./types";
 import { useKeys } from "@/lib/use-keys";
-import { useSave } from "./use-save";
+import { useSave } from "@/lib/use-saver";
 
 const TABS = new Set<string>(["overview", "people", "activity", "billing"] satisfies MemberProfileTab[]);
 const isTab = (value: string | null): value is MemberProfileTab => value !== null && TABS.has(value);
