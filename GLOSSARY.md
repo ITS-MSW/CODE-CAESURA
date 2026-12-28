@@ -95,8 +95,16 @@ _Avoid_: item, SKU, catalog entry
 Finance's clock, moved so a fresh demo starts on the demo data's day and then runs in real time; scheduled invoices and prices go out by it.
 
 **Quote**:
-What a client is offered before a **Contract**: lines from the price list at a monthly price, numbered like Q-1042, from draft to sent, viewed, then accepted, declined or expired. A new version reopens a declined or expired one as a draft.
+What a client or a **Lead** is offered before a **Contract**: up to three options of lines from the price list at a monthly price, one recommended, numbered like Q-1042, from draft to sent, viewed, then accepted, declined or expired. Contracts keeps every quote. A new version reopens one that went out (and wasn't accepted) as a draft, with the edits made since.
 _Avoid_: proposal, offer, estimate
+
+**Margin floor**:
+The lowest margin a **Quote** goes out at without the approver's yes.
+_Avoid_: minimum, threshold
+
+**Growth step**:
+Seats a **Contract** adds from a month of its term, kept as an **Amendment** from that month.
+_Avoid_: ramp, expansion
 
 **Contract**:
 The agreement a client works under, numbered like CT-2041: its lines, term, renewal and signers. Draft, awaiting signature, active, expiring (ending, or renewing soon without auto-renew), then ended.
@@ -110,6 +118,26 @@ _Avoid_: signatory
 A change to a **Contract**'s lines from a later day; it waits until then, or applies at once from today.
 _Avoid_: change order, addendum
 
+**Task**:
+Something a person on the team has to do, with an owner, a due day, a priority and often a **Linked record**; steps and comments go with it. Late, today, this week, later or done.
+_Avoid_: to-do, ticket, action item
+
+**Note**:
+What the team wrote down about a client, lead, contract or booking: meeting notes, a call, discovery or internal. Pinned notes stay on top; @Name mentions a teammate.
+_Avoid_: memo, comment, log
+
+**Meeting**:
+Time booked for staff, and maybe a record's contacts, in a room or on video, about a **Linked record** or the team only. Shown in the team's week.
+_Avoid_: event, appointment, call
+
+**Linked record**:
+The client, lead, contract or booking a **Task**, **Note** or **Meeting** is about. Its name is always the one its own module has now.
+_Avoid_: related item, reference
+
+**Document**:
+A page the team writes for a location, like house rules or the onboarding guide: draft, in review, then published. Files (plans, photos, PDFs) live beside documents, not in them.
+_Avoid_: doc page, article, wiki
+
 ## Relationships
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.
@@ -118,3 +146,4 @@ _Avoid_: change order, addendum
 - A **Lead** that is converted becomes one **Client**; a lost lead can be reopened, a converted one can't move again.
 - A sent **Invoice** opens one **Receivable**; paying it in full shows the invoice as paid, writing it off or voiding the invoice closes it.
 - An accepted **Quote** becomes one **Contract**; a **Contract** is active once every **Signer** has signed.
+- A **Task**, **Note** or **Meeting** has at most one **Linked record**; removing the record leaves it linked under its last name.
