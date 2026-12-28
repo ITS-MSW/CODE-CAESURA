@@ -61,7 +61,7 @@ export function ContractsScreen() {
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        <Button aria-keyshortcuts="N" aria-label={current.new} className="ml-auto shrink-0" render={<Link href={current.href} />} size="sm" variant="outline">
+        <Button aria-keyshortcuts="N" aria-label={current.new} className="ml-auto shrink-0" render={<Link href={current.href} />} size="sm">
           <PlusIcon className="size-3.5" />
           <span className="max-md:hidden">{current.new}</span>
           <Kbd className="max-md:hidden">N</Kbd>

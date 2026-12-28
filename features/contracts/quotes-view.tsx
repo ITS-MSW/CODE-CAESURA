@@ -201,8 +201,8 @@ function Loaded({ data, reload }: { data: QuoteList; reload: () => void }) {
               <EmptyTitle>No quotes yet</EmptyTitle>
             </EmptyHeader>
             <EmptyContent>
-              <Button onClick={() => router.push(newQuoteHref())} size="sm">
-                <PlusIcon className="size-3.5" /> New quote <Kbd className="bg-primary-foreground/15 text-primary-foreground">N</Kbd>
+              <Button onClick={() => router.push(newQuoteHref())} size="sm" variant="outline">
+                <PlusIcon className="size-3.5" /> New quote <Kbd>N</Kbd>
               </Button>
             </EmptyContent>
           </Empty>

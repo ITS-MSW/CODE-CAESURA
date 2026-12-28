@@ -158,7 +158,7 @@ export function QuotePeek({ row: q, today, money }: { row: QuoteRow; today: stri
               <ScrollTextIcon className="size-3.5" /> Contract
             </Button>
           ) : (
-            <Button render={<Link href={newContractHref({ quote: q.id })} />} size="xs">
+            <Button render={<Link href={newContractHref({ quote: q.id })} />} size="xs" variant="outline">
               <ScrollTextIcon className="size-3.5" /> Make contract
             </Button>
           ))}
