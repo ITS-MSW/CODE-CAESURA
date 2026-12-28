@@ -11,6 +11,7 @@ export const automationsModule: AppModule = {
   label: "Automations",
   shortcuts: [
     { keys: ["1"], label: "Workflows" },
+    { keys: ["2"], label: "Agent runs" },
     { keys: ["↵"], label: "Open a workflow" },
     { keys: ["[", "]"], label: "Previous or next workflow" },
     { keys: ["←", "→"], label: "Step through a run" },
