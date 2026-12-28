@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@/components/base/command";
+import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
 import { ArrowRightIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
@@ -90,7 +90,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
               {recent.slice(0, 3).map((p) => (
                 <CommandItem key={p.href} label={p.title} value={`recent:${p.href}`}>
                   <HistoryIcon className="size-4 text-muted-foreground" />
-                  <span className="flex-1 truncate">{p.title}</span>
+                  <CommandItemText className="flex-1">{p.title}</CommandItemText>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -100,7 +100,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             {modules.map((m) => (
               <CommandItem key={m.id} keywords={m.keywords} label={m.label} value={m.href}>
                 <m.icon className="size-4 text-muted-foreground" />
-                <span className="flex-1 truncate">{m.label}</span>
+                <CommandItemText className="flex-1">{m.label}</CommandItemText>
                 <KbdGroup>
                   <Kbd>G</Kbd>
                   <Kbd>{m.key.toUpperCase()}</Kbd>
@@ -119,7 +119,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
                   {list.map((r) => (
                     <CommandItem key={r.key} keywords={[r.detail, ...r.keywords]} label={r.title} value={`record:${r.key}`}>
                       <Icon className="size-4 text-muted-foreground" />
-                      <span className="max-w-[60%] shrink-0 truncate">{r.title}</span>
+                      <CommandItemText className="max-w-[60%] shrink-0">{r.title}</CommandItemText>
                       <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">{r.detail}</span>
                     </CommandItem>
                   ))}
@@ -134,7 +134,7 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
                 .map((w) => (
                   <CommandItem key={w.id} keywords={["workspace", "switch", "location"]} label={`Switch to ${w.name}`} value={`${SWITCH}${w.id}`}>
                     <ArrowRightIcon className="size-4 text-muted-foreground" />
-                    <span className="flex-1 truncate">Switch to {w.name}</span>
+                    <CommandItemText className="flex-1">{`Switch to ${w.name}`}</CommandItemText>
                   </CommandItem>
                 ))}
             </CommandGroup>
@@ -144,17 +144,17 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
                 <PinIcon className="size-4 text-muted-foreground" />
-                <span className="flex-1">{pinned ? "Unpin this page" : "Pin this page"}</span>
+                <CommandItemText className="flex-1">{pinned ? "Unpin this page" : "Pin this page"}</CommandItemText>
               </CommandItem>
             )}
             <CommandItem label="Switch theme" value={ACTIONS.theme}>
               <MoonIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1">Switch theme</span>
+              <CommandItemText className="flex-1">Switch theme</CommandItemText>
               <Kbd>D</Kbd>
             </CommandItem>
             <CommandItem label="Fold the sidebar" value={ACTIONS.rail}>
               <PanelsTopLeftIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1">Fold the sidebar</span>
+              <CommandItemText className="flex-1">Fold the sidebar</CommandItemText>
               <KbdGroup>
                 <Kbd>⌘</Kbd>
                 <Kbd>B</Kbd>
@@ -162,16 +162,16 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             </CommandItem>
             <CommandItem keywords={["hotkeys", "keys", "help"]} label="Keyboard shortcuts" value={ACTIONS.shortcuts}>
               <KeyRoundIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1">Keyboard shortcuts</span>
+              <CommandItemText className="flex-1">Keyboard shortcuts</CommandItemText>
               <Kbd>?</Kbd>
             </CommandItem>
             <CommandItem keywords={["away", "idle", "screen"]} label="Lock the app" value={ACTIONS.lock}>
               <LockIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1">Lock the app</span>
+              <CommandItemText className="flex-1">Lock the app</CommandItemText>
             </CommandItem>
             <CommandItem keywords={["log out"]} label="Sign out" value={ACTIONS.signOut}>
               <LogOutIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1">Sign out</span>
+              <CommandItemText className="flex-1">Sign out</CommandItemText>
             </CommandItem>
           </CommandGroup>
         </CommandList>
