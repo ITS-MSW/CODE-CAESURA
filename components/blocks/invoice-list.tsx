@@ -599,7 +599,7 @@ export function InvoiceList({
             <Button className="ml-auto" onClick={onNew} size="sm">
               <PlusIcon className="size-3.5" />
               New invoice
-              <Kbd className="bg-primary-foreground/15 text-primary-foreground max-sm:hidden">N</Kbd>
+              <Kbd className="max-sm:hidden">N</Kbd>
             </Button>
           )}
         </div>
@@ -622,7 +622,7 @@ export function InvoiceList({
                 </EmptyHeader>
                 {onNew && (
                   <EmptyContent>
-                    <Button onClick={onNew} size="sm">
+                    <Button onClick={onNew} size="sm" variant="outline">
                       <PlusIcon className="size-3.5" />
                       New invoice
                     </Button>
