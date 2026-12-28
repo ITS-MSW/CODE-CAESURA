@@ -9,18 +9,20 @@ import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
+import { NotesView } from "./notes-view";
 import { TasksView } from "./tasks-view";
 
 const VIEWS = [
   { id: "tasks", key: "1", label: "Tasks", noun: "task" },
+  { id: "notes", key: "2", label: "Notes", noun: "note" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "tasks";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { tasks: "task" } as const;
-/** A link that names a task but no view opens the view it lives in. */
+const OPEN = { notes: "note", tasks: "task" } as const;
+/** A link that names a task or a note but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
   if (isView(asked)) return asked;
@@ -33,14 +35,14 @@ const unlessPicking = (run: () => void) => () => {
 };
 
 /**
- * The team's own work, one view at a time, starting with tasks. The
- * view lives in `?view=`; N adds a task, and `?new=1` does the same
- * once (from ⌘K or another module).
+ * The team's own work, one view at a time: tasks and notes. The view
+ * lives in `?view=`; 1 and 2 switch, N adds a task or a note, and
+ * `?new=1` does the same once (from ⌘K or another module).
  */
 export function WorkScreen() {
   const params = useSearchParams();
   const view = viewOf(params);
-  // An ask for a new task, waiting for its view to load and take it.
+  // An ask for a new task or note, waiting for its view to load and take it.
   const [newAsked, setNewAsked] = React.useState(false);
   const takeNew = React.useCallback(() => setNewAsked(false), []);
 
@@ -93,7 +95,11 @@ export function WorkScreen() {
         )}
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
-        <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
+        {view === "notes" ? (
+          <NotesView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.notes)} />
+        ) : (
+          <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
+        )}
       </ContentSwap>
     </div>
   );
