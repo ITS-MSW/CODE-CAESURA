@@ -32,6 +32,10 @@ The fictional flexible workspace company the demo data describes.
 The top bar's list of things that happened in the workspace, each linking to a record.
 _Avoid_: notifications, alerts
 
+**Post**:
+One item a module sends to the **Inbox** from its service, named by a key so undo can withdraw it.
+_Avoid_: notify, push, emit
+
 **Pinned**, **Recent**:
 Sidebar lists kept on the device: pages the person pinned, and records they opened lately.
 
@@ -43,3 +47,4 @@ _Avoid_: timeout, logout
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.
 - A real backend replaces a **Service**'s **Mock**, never the screens that call it.
+- A **Module**'s **Service** sends **Posts** to the **Inbox**; screens never post.

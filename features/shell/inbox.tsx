@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { GradientAvatar } from "@/components/base/gradient-avatar";
-import { ArchiveIcon, BellIcon, CheckCheckIcon } from "@/components/base/icons";
+import { ArchiveIcon, BellIcon, CalendarDaysIcon, CheckCheckIcon, CircleAlertIcon, MailOpenIcon, RotateCcwIcon, SendIcon, ShieldCheckIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon, UserRoundCheckIcon } from "@/components/base/icons";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/base/popover";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { Spinner } from "@/components/base/spinner";
@@ -14,7 +14,20 @@ import { modules } from "@/features/modules";
 import { duration, ease, spring } from "@/lib/motion";
 import { useSaver } from "@/lib/use-saver";
 import { cn } from "@/lib/utils";
-import { type InboxItem, inboxService } from "./inbox-service";
+import { type InboxChange, type InboxIcon, type InboxItem, inboxService } from "./inbox-service";
+
+const ICONS: Record<InboxIcon, typeof BellIcon> = {
+  booked: CalendarDaysIcon,
+  deletion: TriangleAlertIcon,
+  failed: CircleAlertIcon,
+  invited: UserPlusIcon,
+  joined: UserRoundCheckIcon,
+  kept: ShieldCheckIcon,
+  left: UserMinusIcon,
+  opened: MailOpenIcon,
+  refund: RotateCcwIcon,
+  sent: SendIcon,
+};
 
 // The live item turns up a while into the visit, not on the first paint.
 const ARRIVES_AFTER_MS = 40_000;
@@ -42,9 +55,11 @@ const inWorkspace = (workspace: string) => (n: InboxItem) => !n.workspace || n.w
 /**
  * The inbox's items and what can be done to them, saved through the inbox
  * service one change after another. The frame holds one, so the bell and
- * the workspace switcher count the same unread items.
+ * the workspace switcher count the same unread items. Items modules post
+ * arrive while it is open; `shown` is the workspace on screen, whose
+ * arrivals ring the bell.
  */
-export function useInbox() {
+export function useInbox(shown?: string) {
   const [items, setItems] = React.useState<InboxItem[] | null>(null);
   const [rang, setRang] = React.useState(0);
   const load = React.useCallback(() => {
@@ -53,6 +68,22 @@ export function useInbox() {
   React.useEffect(load, [load]);
   const save = useSaver(load);
   const ready = items !== null;
+
+  // What modules post arrives here as it happens; an unread arrival in the open workspace rings the bell.
+  const onChange = React.useEffectEvent((change: InboxChange) => {
+    if (change.kind === "gone") {
+      const gone = new Set(change.ids);
+      setItems((all) => all?.filter((n) => !gone.has(n.id)) ?? all);
+      return;
+    }
+    const { item } = change;
+    setItems((all) => [item, ...(all ?? []).filter((n) => n.id !== item.id)].toSorted((a, b) => b.at.localeCompare(a.at)));
+    if (!item.read && (!shown || inWorkspace(shown)(item))) setRang((r) => r + 1);
+  });
+  React.useEffect(() => {
+    if (!ready) return;
+    return inboxService.subscribe((change) => onChange(change));
+  }, [ready]);
 
   React.useEffect(() => {
     if (!ready) return;
@@ -218,12 +249,14 @@ export function InboxButton({ inbox, workspace }: { inbox: Inbox; workspace: str
 
 function InboxRow({ item: n, now, onOpen, onRead, onArchive }: { item: InboxItem; now: number; onOpen: () => void; onRead: (read: boolean) => void; onArchive: () => void }) {
   const reduce = useReducedMotion();
-  const Icon = modules.find((m) => m.id === n.module)?.icon ?? BellIcon;
+  const Icon = (n.icon && ICONS[n.icon]) ?? modules.find((m) => m.id === n.module)?.icon ?? BellIcon;
   return (
     <motion.li
+      animate={{ height: "auto", opacity: 1 }}
       className="group/item relative overflow-hidden"
       exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-      initial={false}
+      // Rows there when the list opens just show; one that arrives or comes back from undo opens into place.
+      initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
       transition={{ duration: duration.base, ease: ease.out }}
     >
       <Link
@@ -243,7 +276,7 @@ function InboxRow({ item: n, now, onOpen, onRead, onArchive }: { item: InboxItem
             <Icon className="size-3.5" />
           </span>
         )}
-        <span className={cn("min-w-0 flex-1 text-pretty text-sm leading-5", n.read && "text-muted-foreground")}>
+        <span className={cn("min-w-0 flex-1 text-pretty text-sm leading-5 wrap-anywhere", n.read && "text-muted-foreground")}>
           {n.who && <span className={cn("font-medium", n.read ? "text-muted-foreground" : "text-foreground")}>{n.who} </span>}
           <span className={cn(!n.who && !n.read && "font-medium text-foreground")}>{n.text}</span>
         </span>

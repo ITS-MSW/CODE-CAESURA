@@ -1,4 +1,9 @@
+import { authService } from "@/features/auth/service";
 import { createMockStore, latency } from "@/lib/mock/store";
+
+/** The pictures an item can carry when its module's icon says too little. The inbox draws each one. */
+export const INBOX_ICONS = ["sent", "failed", "opened", "refund", "booked", "joined", "left", "invited", "deletion", "kept"] as const;
+export type InboxIcon = (typeof INBOX_ICONS)[number];
 
 /** One thing that happened that someone on the team should see. */
 export interface InboxItem {
@@ -17,7 +22,34 @@ export interface InboxItem {
   workspace?: string;
   mention?: boolean;
   read?: boolean;
+  icon?: InboxIcon;
+  /** Names the event it tells, so a later post about it replaces it and undo can take it back. */
+  key?: string;
 }
+
+/**
+ * What a module posts when something happens worth seeing later. The inbox
+ * gives it an id and a time; what the signed-in person did themselves comes
+ * in read, so it can be found again without ringing the bell.
+ */
+export interface InboxPost {
+  module: string;
+  text: string;
+  href: string;
+  who?: string;
+  icon?: InboxIcon;
+  mention?: boolean;
+  read?: boolean;
+  /** Like `bookings:booked:bk-1`. A post with a key already in the inbox replaces that item. */
+  key?: string;
+  /** When it happens, as an ISO time. A later one waits and arrives then, while the app is open or on the next visit. */
+  at?: string;
+  /** The workspace it belongs to: the signed-in one when left out, every workspace with null. `workspaceAt` finds one by location. */
+  workspace?: string | null;
+}
+
+/** One change to the inbox while the app is open. */
+export type InboxChange = { kind: "arrived"; item: InboxItem } | { kind: "gone"; ids: string[] };
 
 /** What the inbox needs from a backend. Swap `inboxService` for a real one. */
 export interface InboxService {
@@ -29,6 +61,12 @@ export interface InboxService {
   restore(item: InboxItem): Promise<void>;
   /** The next item to arrive while the app is open, once; null when nothing is due. */
   next(): Promise<InboxItem | null>;
+  /** Adds an item, or holds it until its time. Modules post through their own services. */
+  post(item: InboxPost): Promise<InboxItem>;
+  /** Takes back what was posted under a key, arrived or still waiting, as when the change it told is undone. */
+  withdraw(key: string): Promise<void>;
+  /** Calls back on every item that arrives or goes, until the returned function is called. */
+  subscribe(listener: (change: InboxChange) => void): () => void;
 }
 
 type Seed = Omit<InboxItem, "at"> & { minutesAgo: number };
@@ -51,11 +89,74 @@ const LIVE: Omit<InboxItem, "at"> = { href: "/billing?payment=py_3Qk9", id: "n10
 interface Stored {
   items: InboxItem[];
   arrived: boolean;
+  /** Posted for later, soonest first. Kept from before holding existed, it is missing. */
+  held?: InboxItem[];
 }
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const store = createMockStore<Stored>("inbox", () => ({ arrived: false, items: SEED.map(({ minutesAgo, ...item }) => ({ ...item, at: ago(minutesAgo) })) }));
 const newestFirst = (a: InboxItem, b: InboxItem) => b.at.localeCompare(a.at);
+const TEXT_LIMIT = 160;
+
+const listeners = new Set<(change: InboxChange) => void>();
+const tell = (change: InboxChange) => {
+  for (const listener of listeners) listener(change);
+};
+
+/** The signed-in person's workspace at a location, by its name, like "Riverside"; undefined when none is called that. */
+export function workspaceAt(location: string | undefined) {
+  if (!location) return undefined;
+  const wanted = location.trim().toLowerCase();
+  return authService.current()?.workspaces?.find((w) => w.name.toLowerCase() === wanted)?.id;
+}
+
+/** Moves held items whose time has come into the list, and tells listeners. */
+function deliverDue() {
+  const now = Date.now();
+  const { held = [] } = store.read();
+  const due = held.filter((n) => Date.parse(n.at) <= now);
+  if (due.length === 0) return;
+  store.update((s) => ({ ...s, held: (s.held ?? []).filter((n) => !due.includes(n)), items: [...due, ...s.items].toSorted(newestFirst) }));
+  for (const item of due) tell({ item, kind: "arrived" });
+}
+
+// One timer for the soonest held item, set again after each change; nothing runs while nothing waits.
+let timer: ReturnType<typeof setTimeout> | undefined;
+function arm() {
+  if (typeof window === "undefined") return;
+  clearTimeout(timer);
+  timer = undefined;
+  const soonest = store.read().held?.[0];
+  if (!soonest) return;
+  // Browsers cap a timer near 24.8 days; a later item waits for the next arm.
+  const wait = Math.min(Math.max(0, Date.parse(soonest.at) - Date.now()), 2 ** 31 - 1);
+  timer = setTimeout(() => {
+    deliverDue();
+    arm();
+  }, wait);
+}
+
+/** Takes out every item and held item under a key, telling listeners about the ones that were showing. */
+function takeKey(key: string) {
+  const { items, held = [] } = store.read();
+  const gone = items.filter((n) => n.key === key).map((n) => n.id);
+  if (gone.length === 0 && !held.some((n) => n.key === key)) return;
+  store.update((s) => ({ ...s, held: (s.held ?? []).filter((n) => n.key !== key), items: s.items.filter((n) => n.key !== key) }));
+  if (gone.length) tell({ ids: gone, kind: "gone" });
+}
+
+function checkPost(item: InboxPost) {
+  const text = item.text.trim().replace(/\s+/g, " ");
+  if (!text) throw new Error("A notification needs some text.");
+  if (!item.href.startsWith("/")) throw new Error("A notification opens a page in the app.");
+  if (!item.module.trim()) throw new Error("Say which module a notification is about.");
+  if (item.at !== undefined && Number.isNaN(Date.parse(item.at))) throw new Error("That notification's time can't be read.");
+  if (item.key !== undefined && !/^[\w:@.-]{1,120}$/.test(item.key)) throw new Error("That notification's key can't be used.");
+  // A long name never stops the change it tells about: the text is cut at a word instead.
+  if (text.length <= TEXT_LIMIT) return text;
+  const cut = text.slice(0, TEXT_LIMIT - 1);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > TEXT_LIMIT / 2 ? cut.lastIndexOf(" ") : cut.length).replace(/[\s,.;:–-]+$/, "")}…`;
+}
 
 export const inboxService: InboxService = {
   archive: async (id) => {
@@ -65,6 +166,8 @@ export const inboxService: InboxService = {
   },
   list: async () => {
     await latency();
+    deliverDue();
+    arm();
     return store.read().items.toSorted(newestFirst);
   },
   next: async () => {
@@ -72,6 +175,27 @@ export const inboxService: InboxService = {
     if (store.read().arrived) return null;
     const item = { ...LIVE, at: new Date().toISOString() };
     store.update((s) => ({ arrived: true, items: [item, ...s.items.filter((n) => n.id !== item.id)] }));
+    return item;
+  },
+  // Posting rides on the call of the module that posts, so it adds no wait of its own.
+  post: async (input) => {
+    const text = checkPost(input);
+    const { workspace = authService.current()?.workspace.id, at, ...rest } = input;
+    const item: InboxItem = {
+      ...rest,
+      at: at ?? new Date().toISOString(),
+      id: `n-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      text,
+      ...(workspace && { workspace }),
+    };
+    if (item.key) takeKey(item.key);
+    if (Date.parse(item.at) > Date.now()) {
+      store.update((s) => ({ ...s, held: [...(s.held ?? []), item].toSorted((a, b) => a.at.localeCompare(b.at)) }));
+      arm();
+      return item;
+    }
+    store.update((s) => ({ ...s, items: [item, ...s.items] }));
+    tell({ item, kind: "arrived" });
     return item;
   },
   restore: async (item) => {
@@ -82,5 +206,16 @@ export const inboxService: InboxService = {
     await latency();
     const wanted = new Set(ids);
     store.update((s) => ({ ...s, items: s.items.map((n) => (wanted.has(n.id) ? { ...n, read } : n)) }));
+  },
+  subscribe: (listener) => {
+    listeners.add(listener);
+    arm();
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  withdraw: async (key) => {
+    takeKey(key);
+    arm();
   },
 };

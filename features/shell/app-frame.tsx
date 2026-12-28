@@ -40,7 +40,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
-  const inbox = useInbox();
+  const inbox = useInbox(state.status === "in" ? state.session.workspace.id : undefined);
   const locked = state.status === "in" && !!state.session.lockedAt;
   useIdle(() => void lock(), { off: state.status !== "in" || locked });
   // Signing out lets the frame fade before sign-in takes its place.
