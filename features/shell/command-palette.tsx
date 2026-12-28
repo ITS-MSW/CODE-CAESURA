@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BuildingIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, ListChecksIcon, LockIcon, LogOutIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -35,6 +35,9 @@ const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: ScrollTextIcon, kind: "contract", label: "Contracts" },
   { icon: CalendarDaysIcon, kind: "booking", label: "Bookings" },
   { icon: ReceiptIcon, kind: "invoice", label: "Invoices" },
+  { icon: ListChecksIcon, kind: "task", label: "Tasks" },
+  { icon: NotebookPenIcon, kind: "note", label: "Notes" },
+  { icon: BookOpenIcon, kind: "document", label: "Documents" },
 ];
 // One letter matches half the list; records join in from the second.
 const MIN_QUERY = 2;
@@ -160,6 +163,18 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add contract", "agreement", "signature"]} label="New contract" value="/contracts/new">
               <ScrollTextIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New contract</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add task", "to-do", "todo", "reminder"]} label="New task" value="/work?new=1">
+              <ListChecksIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New task</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add note", "write", "minutes", "call notes"]} label="New note" value="/work?view=notes&new=1">
+              <NotebookPenIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New note</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add meeting", "schedule", "invite", "calendar", "tour", "check-in"]} label="New meeting" value="/work?view=meetings&new=1">
+              <CalendarClockIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New meeting</CommandItemText>
             </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>

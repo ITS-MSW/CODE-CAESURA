@@ -4,8 +4,9 @@ import { clientsService } from "@/features/clients/service";
 import { contractsService } from "@/features/contracts/service";
 import { leadsService } from "@/features/leads/service";
 import { membersService } from "@/features/members/service";
+import { workService } from "@/features/work/service";
 
-export type RecordKind = "member" | "client" | "lead" | "booking" | "invoice" | "quote" | "contract";
+export type RecordKind = "member" | "client" | "lead" | "booking" | "invoice" | "quote" | "contract" | "task" | "note" | "document";
 
 /** One thing ⌘K can open, with the address that opens it. */
 export interface SearchRecord {
@@ -48,12 +49,15 @@ export function recordKeyOf(href: string): string | null {
   if (area === "contracts" && sub && sub !== "quotes" && sub !== "new") return `contract:${decodeURIComponent(sub)}`;
   if (area === "finance" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
   if (area === "finance" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
+  if (area === "work" && sub === "docs" && id) return `document:${decodeURIComponent(id)}`;
+  if (area === "work" && !sub && url.searchParams.get("task")) return `task:${url.searchParams.get("task")}`;
+  if (area === "work" && !sub && url.searchParams.get("note")) return `note:${url.searchParams.get("note")}`;
   return null;
 }
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, clients, leads, bookings, receivables, kept, quotes, contracts] = await Promise.all([
+  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs] = await Promise.all([
     membersService.list(),
     clientsService.list(),
     leadsService.list(),
@@ -62,6 +66,9 @@ async function build(): Promise<SearchRecord[]> {
     financeService.invoices(),
     contractsService.quotes(),
     contractsService.contracts(),
+    workService.tasks(),
+    workService.notes(),
+    workService.docs(),
   ]);
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
   return [
@@ -133,6 +140,30 @@ async function build(): Promise<SearchRecord[]> {
       keywords: [c.client, c.owner, c.status, c.name, "contract"],
       kind: "contract" as const,
       title: `${c.number} · ${c.client}`,
+    })),
+    ...tasks.tasks.map((t) => ({
+      detail: [t.done ? "Done" : t.due ? dateOf(t.due) : "No date", t.owner, t.record?.name].filter(Boolean).join(" · "),
+      href: `/work?task=${encodeURIComponent(t.id)}`,
+      key: `task:${t.id}`,
+      keywords: [t.owner, t.priority, t.record?.name ?? "", "task", "to-do"],
+      kind: "task" as const,
+      title: t.title,
+    })),
+    ...notes.notes.map((n) => ({
+      detail: [n.author, n.record?.name].filter(Boolean).join(" · "),
+      href: `/work?view=notes&note=${encodeURIComponent(n.id)}`,
+      key: `note:${n.id}`,
+      keywords: [n.author, n.kind, n.record?.name ?? "", "note"],
+      kind: "note" as const,
+      title: n.title,
+    })),
+    ...docs.rows.map((d) => ({
+      detail: `${d.location} · ${d.status}`,
+      href: `/work/docs/${encodeURIComponent(d.id)}`,
+      key: `document:${d.id}`,
+      keywords: [d.location, d.folder, d.owner, d.status, ...d.tags, "document"],
+      kind: "document" as const,
+      title: d.title,
     })),
   ];
 }
