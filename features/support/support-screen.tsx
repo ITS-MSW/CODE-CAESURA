@@ -126,8 +126,8 @@ export function SupportScreen() {
             ))}
           </SegmentedControl>
         </div>
-        {current?.noun && (
-          <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant="outline">
+        {current?.noun && view !== "issues" && (
+          <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant={view === "help" && mode === "edit" ? "outline" : "default"}>
             <PlusIcon className="size-3.5" />
             <span className="max-md:hidden">{`New ${current.noun}`}</span>
             <Kbd className="max-md:hidden">N</Kbd>
