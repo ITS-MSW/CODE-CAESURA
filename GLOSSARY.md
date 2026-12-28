@@ -55,8 +55,21 @@ Sidebar lists kept on the device: pages the person pinned, and records they open
 The idle screen that keeps the page and asks for the password again.
 _Avoid_: timeout, logout
 
+**Invoice**:
+A document Finance keeps from its first draft on: draft, scheduled, sent, then paid or void. A credit note is an invoice that takes money off another.
+_Avoid_: bill
+
+**Receivable**:
+What a sent **Invoice** leaves owed, tracked in Receivables until it is paid in full or written off.
+_Avoid_: debt, open item
+
+**Void**:
+An **Invoice** cancelled after it went out: owed nothing, kept under its number, never changed again.
+_Avoid_: delete, cancel
+
 ## Relationships
 
 - A **Module** owns one **Service** and renders **Pulled files** fed by it.
 - A real backend replaces a **Service**'s **Mock**, never the screens that call it.
 - A **Module**'s **Service** sends **Posts** to the **Inbox**; screens never post.
+- A sent **Invoice** opens one **Receivable**; paying it in full shows the invoice as paid, writing it off or voiding the invoice closes it.

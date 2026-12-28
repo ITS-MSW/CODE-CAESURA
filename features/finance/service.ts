@@ -1,15 +1,19 @@
+import type { DataViewSavedView, DataViewState } from "@/components/blocks/data-view";
+import type { InvoiceListActivity, InvoiceListItem, InvoiceListStatus, InvoiceListTrends } from "@/components/blocks/invoice-list";
 import type { FinanceDashboardProps } from "@/components/screens/finance-dashboard";
 import type { InvoiceDocument, InvoiceEditorProps, InvoiceMember, InvoiceStatus } from "@/components/screens/invoice-editor";
 import type { Payment, PaymentDispute, PaymentRefund, PaymentRetry, PaymentsProps } from "@/components/screens/payments";
 import type { PlanInstallment, Receivable, ReceivablesProps, ReminderTone } from "@/components/screens/receivables";
+import { invoiceListTrends } from "@/demo/invoice-list";
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
 import { invoiceEditor } from "@/demo/screens/invoice-editor";
-import { payments as paymentsDemo } from "@/demo/screens/payments";
 import { memberDirectory } from "@/demo/screens/member-directory";
+import { payments as paymentsDemo } from "@/demo/screens/payments";
 import { receivables as receivablesDemo } from "@/demo/screens/receivables";
+import { pdfOf } from "@/features/settings/invoice-pdf";
 import { type InboxPost, inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
-import { demoNow, localDay, realAt } from "./clock";
+import { demoNow, demoWallNow, localDay, realAt, wallTime } from "./clock";
 import { MORE_MEMBERS, seedInvoices } from "./seed-invoices";
 
 /** What a screen is drawn from: its props without callbacks, initial view state and styling. */
@@ -20,7 +24,7 @@ export type ReceivablesData = ScreenData<ReceivablesProps>;
 export type RevenueData = ScreenData<FinanceDashboardProps>;
 export type InvoiceDraftData = ScreenData<InvoiceEditorProps>;
 /** A kept invoice reopened in the editor: the editor's data plus the invoice itself. */
-export type InvoiceEditorData = InvoiceDraftData & { id: string; initialInvoice: InvoiceDocument };
+export type InvoiceEditorData = InvoiceDraftData & { id: string; initialInvoice: InvoiceDocument; voided: boolean };
 
 /** An invoice or credit note kept by finance, from its first draft on. */
 export interface StoredInvoice {
@@ -32,6 +36,31 @@ export interface StoredInvoice {
   sends?: { id: string; was: Receivable | null }[][];
   /** The receivable it is owed under, for one sent before finance kept invoices; others are `r-` and their id. */
   receivable?: string;
+  /** The last thing that happened to it, at the demo's wall time. */
+  activity?: { what: InvoiceListActivity; at: string };
+  /** YYYY-MM-DD its receivable was paid in full. */
+  paidOn?: string;
+  /** How it stood before it was paid in full, so Mark paid can be undone. */
+  unpaid?: { receivable: Receivable; activity?: StoredInvoice["activity"] };
+  /** When it was voided, at the demo's wall time. A void invoice is owed nothing and can't change again. */
+  voided?: string;
+}
+
+/** How the invoice list was left on this device: filters, sort and columns, saved views and the one picked. Tabs live in the address. */
+export interface InvoiceListView {
+  state?: Partial<DataViewState>;
+  views?: DataViewSavedView[];
+  viewId?: string;
+}
+
+/** What the Invoices view is drawn from. */
+export interface InvoiceListData {
+  invoices: InvoiceListItem[];
+  currency: string;
+  /** The demo's now, as wall time. */
+  now: string;
+  trends: InvoiceListTrends;
+  view: InvoiceListView;
 }
 
 /** One line in a list of kept invoices. */
@@ -85,6 +114,20 @@ export interface FinanceService {
   invoiceDraft(): Promise<InvoiceDraftData>;
   /** Every kept invoice and credit note, last changed first. */
   invoices(): Promise<InvoiceSummary[]>;
+  /** Every kept invoice as the invoice list shows it: paid and void ones included, with headline trends and the view as last left. */
+  invoiceList(): Promise<InvoiceListData>;
+  /** Keeps how the invoice list was left. */
+  saveInvoiceView(view: InvoiceListView): Promise<void>;
+  /** Sends reminders for open invoices: one gets a friendly one, several the usual. A disputed one among several is skipped and named. */
+  remindInvoices(ids: string[]): Promise<void>;
+  /** Records each open invoice as paid in full today, noted in the inbox. */
+  markPaid(ids: string[]): Promise<void>;
+  /** Takes back a Mark paid, as undo does. */
+  markUnpaid(ids: string[]): Promise<void>;
+  /** Voids an open invoice: it is owed nothing from now on and stays listed as void. Noted in the inbox. */
+  voidInvoice(id: string): Promise<StoredInvoice>;
+  /** A sent invoice or credit note as a PDF file, with its file name. */
+  invoiceFile(id: string): Promise<{ file: Blob; name: string }>;
   /** A kept invoice with what the editor needs to open it again. */
   openInvoice(id: string): Promise<InvoiceEditorData>;
   /** Keeps a draft; without an id it starts a new one. */
@@ -240,7 +283,7 @@ function usedNumbers(except?: string) {
 
 /** Members as the editor sees them: usage already billed drops off, and sent invoices can be credited. */
 function membersNow(): InvoiceMember[] {
-  const sent = keptStore.read().filter((k) => isSent(k) && k.invoice.kind === "invoice");
+  const sent = keptStore.read().filter((k) => isSent(k) && !k.voided && k.invoice.kind === "invoice");
   const billed = new Set(sent.flatMap((k) => k.invoice.lines.map((l) => l.usageId).filter(Boolean)));
   // A number finance keeps an invoice for is told by that invoice, not by the demo's own past list.
   const keptNumbers = new Set(keptStore.read().map((k) => k.invoice.number));
@@ -289,11 +332,18 @@ function problemToSend(invoice: InvoiceDocument, id?: string): string | null {
 }
 
 /** Starts or updates a kept invoice as given, after checking the change is allowed. */
+/** What a change to an invoice's document did, as the invoice list tells it. */
+const didTo = (invoice: InvoiceDocument, current?: StoredInvoice): InvoiceListActivity =>
+  invoice.status.kind === "scheduled" ? "scheduled" : invoice.status.kind === "sent" ? (current && isSent(current) ? "edited" : "sent") : current ? "edited" : "created";
+const did = (what: InvoiceListActivity) => ({ at: demoWallNow(), what });
+
+/** Starts or updates a kept invoice as given, after checking the change is allowed. A void invoice takes no change. */
 function put(invoice: InvoiceDocument, id: string | undefined, allowed: (current: StoredInvoice | undefined) => string | null) {
   const current = id ? findKept(id) : undefined;
+  if (current?.voided) throw new Error(`${current.invoice.number} is void`);
   const problem = allowed(current);
   if (problem) throw new Error(problem);
-  return keep({ ...current, id: current?.id ?? newId(), invoice, updated: stamp() });
+  return keep({ ...current, activity: did(didTo(invoice, current)), id: current?.id ?? newId(), invoice, updated: stamp() });
 }
 
 /** The receivables a send changes, with what each was before, and the change itself. */
@@ -370,12 +420,158 @@ async function sendDue() {
       posts.push({ ...told, icon: "failed", text: `${kept.invoice.number || "A scheduled invoice"} couldn't go out and is a draft again` });
       continue;
     }
-    const sent = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: false } }, updated: stamp() });
+    const sent = keep({ ...kept, activity: { at: wallTime(dueAt(kept.invoice.status)), what: "sent" }, invoice: { ...kept.invoice, status: { kind: "sent", viewed: false } }, updated: stamp() });
     deliver(sent, sent.invoice, false);
     posts.push({ ...told, icon: "sent", text: `${sent.invoice.number} went out to ${member?.name ?? "the member"}` });
   }
   await Promise.all(posts.map((post) => inboxService.post(post)));
 }
+
+/* ----- the invoice list ----- */
+
+const listViewStore = createMockStore<InvoiceListView>("finance:invoice-view", () => ({}));
+const REMINDER_TEXTS = new Set<string>([...Object.values(TONE_TEXT), "Reminder sent"]);
+const receivableHref = (id: string) => `/finance?view=receivables&invoice=${encodeURIComponent(id)}`;
+const keptFor = (rid: string) => keptStore.read().find((k) => receivableIdOf(k) === rid);
+const receivableOf = (kept: StoredInvoice) => receivablesStore.read().invoices.find((r) => r.id === receivableIdOf(kept));
+const remindersOn = (r: Receivable) => {
+  const sent = (r.history ?? []).filter((e) => REMINDER_TEXTS.has(e.text)).length;
+  // A reminder the demo sent before history was kept counts once.
+  return sent || (r.reminded ? 1 : 0);
+};
+
+/** Where an invoice stands in the list: a closed receivable decides paid or void, a void one stays void. One paid before receivables were kept has none. */
+function listStatusOf(kept: StoredInvoice, r: Receivable | undefined): InvoiceListStatus {
+  const { status, kind } = kept.invoice;
+  if (kept.voided || r?.status === "written-off") return "void";
+  if (status.kind !== "sent") return status.kind;
+  if (kind === "invoice" && (r ? r.status === "paid" : Boolean(kept.paidOn))) return "paid";
+  return status.viewed ? "viewed" : "sent";
+}
+
+const FALLBACK_ACTIVITY: Record<InvoiceListStatus, InvoiceListActivity> = { draft: "edited", overdue: "sent", paid: "paid", scheduled: "scheduled", sent: "sent", viewed: "viewed", void: "voided" };
+
+function listItemOf(kept: StoredInvoice, r: Receivable | undefined, members: InvoiceMember[], today: string): InvoiceListItem {
+  const { invoice } = kept;
+  const status = listStatusOf(kept, r);
+  const out = status !== "draft" && status !== "scheduled";
+  const reminders = r ? remindersOn(r) : 0;
+  return {
+    activity: kept.activity ?? { at: wallTime(Date.parse(kept.updated)), what: FALLBACK_ACTIVITY[status] },
+    amount: invoice.totals.total,
+    due: invoice.kind === "invoice" && invoice.status.kind !== "draft" ? invoice.due : null,
+    id: kept.id,
+    issued: out ? invoice.issued : null,
+    kind: invoice.kind,
+    member: members.find((m) => m.id === invoice.memberId)?.name ?? "",
+    number: invoice.number,
+    status,
+    ...(invoice.status.kind === "scheduled" && { sendAt: `${invoice.status.day}T${invoice.status.time}:00Z` }),
+    ...(status === "paid" && { paidOn: kept.paidOn ?? today }),
+    ...(reminders > 0 && { reminders }),
+  };
+}
+
+/** A demo trend's shape, scaled so it ends on today's figure: the mock keeps no history of its own. */
+const endingOn = (shape: number[] | undefined, now: number, counts = false) => {
+  const last = shape?.at(-1);
+  if (!shape || !last) return undefined;
+  return shape.map((v, i) => (i === shape.length - 1 ? now : counts ? Math.round((v * now) / last) : cents((v * now) / last)));
+};
+const sumOf = (list: InvoiceListItem[]) => cents(list.reduce((n, i) => n + i.amount, 0));
+
+/** Sends reminders for open receivables and notes them on their invoices. */
+function sendReminders(rows: Receivable[], tone?: ReminderTone) {
+  const when = shortDate(receivablesStore.read().today);
+  const sent = rows.map((r) => changeReceivable(r.id, (x) => ({ ...x, reminded: when }), () => (tone ? TONE_TEXT[tone] : "Reminder sent")));
+  for (const r of sent) {
+    const kept = keptFor(r.id);
+    if (kept) keep({ ...kept, activity: did("reminded") });
+  }
+  return sent;
+}
+
+/** Notes on its invoice that a receivable was just paid in full, and tells the inbox. */
+async function notePaid(before: Receivable) {
+  const kept = keptFor(before.id);
+  if (kept) keep({ ...kept, activity: did("paid"), paidOn: localDay(demoNow()), unpaid: { activity: kept.activity, receivable: before } });
+  await inboxService.post({
+    href: kept ? invoiceHref(kept.id) : receivableHref(before.id),
+    key: `finance:paid:${before.id}`,
+    module: "finance",
+    read: true,
+    text: `You marked ${before.number} paid`,
+    workspace: workspaceOf(before.customer),
+  });
+}
+
+/** Takes back what `notePaid` noted, when a payment in full is undone. */
+async function noteUnpaid(rid: string) {
+  const kept = keptFor(rid);
+  if (kept) {
+    const { paidOn: _, unpaid, ...rest } = kept;
+    keep({ ...rest, activity: unpaid?.activity ?? did("edited") });
+  }
+  await inboxService.withdraw(`finance:paid:${rid}`);
+}
+
+/* ----- PDFs ----- */
+
+const pdfMoney = (currency: string, n: number) => euros(currency, n).replace("−", "-");
+const pdfDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", year: "numeric" });
+/** Lines a page holds before the totals; the rest are summed into one. */
+const PDF_LINES = 26;
+
+/** A kept invoice or credit note on one A4 page: who from and to, its lines and totals. */
+function invoicePdf(kept: StoredInvoice) {
+  const { invoice } = kept;
+  const { seller } = invoiceStore.read();
+  const member = billedMembers().find((m) => m.id === invoice.memberId);
+  const money = (n: number) => pdfMoney(invoice.currency, n);
+  const shown = invoice.lines.length > PDF_LINES ? invoice.lines.slice(0, PDF_LINES - 1) : invoice.lines;
+  const rest = invoice.lines.slice(shown.length);
+  const lineTotal = (l: InvoiceDocument["lines"][number]) => cents(l.quantity * l.price * (1 - (l.discount ?? 0) / 100));
+  const rows = [
+    ...shown.map((l) => ({ amount: lineTotal(l), text: l.description, qty: `${l.quantity} × ${money(l.price)}` })),
+    ...(rest.length ? [{ amount: cents(rest.reduce((n, l) => n + lineTotal(l), 0)), qty: "", text: `${rest.length} more lines` }] : []),
+  ];
+  const top = 300;
+  const foot = top + rows.length * 18 + 24;
+  return pdfOf(
+    [
+      { bold: true, size: 18, text: invoice.kind === "credit" ? "Credit note" : "Invoice", y: 72 },
+      { right: true, size: 10, text: invoice.number, x: 539, y: 70 },
+      { bold: true, text: seller.name, y: 108 },
+      ...seller.address.map((line, i) => ({ size: 9, text: line, y: 122 + i * 12 })),
+      { size: 9, text: `VAT ${seller.vatNumber}`, y: 122 + seller.address.length * 12 },
+      { size: 9, text: "Billed to", x: 320, y: 108 },
+      { bold: true, text: member?.name ?? "", x: 320, y: 122 },
+      ...(member?.address ?? []).map((line, i) => ({ size: 9, text: line, x: 320, y: 136 + i * 12 })),
+      ...(invoice.vatNumber ? [{ size: 9, text: `VAT ${invoice.vatNumber}`, x: 320, y: 136 + (member?.address.length ?? 0) * 12 }] : []),
+      { size: 9, text: "Issued", y: 230 },
+      { text: pdfDay(invoice.issued), y: 244 },
+      ...(invoice.kind === "invoice" ? [{ size: 9, text: "Due", x: 180, y: 230 }, { text: pdfDay(invoice.due), x: 180, y: 244 }] : []),
+      ...(invoice.credit ? [{ size: 9, text: "Credits", x: 180, y: 230 }, { text: invoice.credit.of, x: 180, y: 244 }] : []),
+      { bold: true, size: 9, text: "Description", y: top - 16 },
+      { bold: true, right: true, size: 9, text: "Amount", x: 539, y: top - 16 },
+      ...rows.flatMap((r, i) => [
+        { size: 9, text: r.text.length > 62 ? `${r.text.slice(0, 61)}…` : r.text, y: top + i * 18 },
+        { right: true, size: 9, text: r.qty, x: 440, y: top + i * 18 },
+        { right: true, size: 9, text: money(r.amount), x: 539, y: top + i * 18 },
+      ]),
+      { size: 9, text: "Subtotal", x: 380, y: foot },
+      { right: true, size: 9, text: money(invoice.totals.subtotal - invoice.totals.discounts), x: 539, y: foot },
+      { size: 9, text: "VAT", x: 380, y: foot + 14 },
+      { right: true, size: 9, text: money(invoice.totals.vat), x: 539, y: foot + 14 },
+      { bold: true, text: "Total", x: 380, y: foot + 34 },
+      { bold: true, right: true, text: money(invoice.totals.total), x: 539, y: foot + 34 },
+      ...(invoice.note ? [{ size: 9, text: invoice.note.length > 90 ? `${invoice.note.slice(0, 89)}…` : invoice.note, y: foot + 64 }] : []),
+      { size: 8, text: `${seller.email} · IBAN ${seller.iban}`, y: 800 },
+    ],
+    `${invoice.number} · ${member?.name ?? seller.name}`,
+  );
+}
+
 
 export const financeService: FinanceService = {
   cancelSchedule: async (id, invoice) => {
@@ -401,7 +597,7 @@ export const financeService: FinanceService = {
     const { credit: _, instalments: __, ...rest } = invoice;
     // Usage on the original stays billed there; the copy bills the same lines again, not the same usage.
     const lines = invoice.lines.map(({ usageId: ___, ...line }) => line);
-    return keep({ id: newId(), invoice: { ...rest, issued: today, lines, number: `${sequence.prefix}${sequence.next}`, status: { kind: "draft" }, version: 1 }, updated: stamp() });
+    return keep({ activity: did("created"), id: newId(), invoice: { ...rest, issued: today, lines, number: `${sequence.prefix}${sequence.next}`, status: { kind: "draft" }, version: 1 }, updated: stamp() });
   },
   dispute: async (id, reason) => {
     await latency();
@@ -412,6 +608,29 @@ export const financeService: FinanceService = {
     await latency();
     await sendDue();
     return editorData();
+  },
+  invoiceFile: async (id) => {
+    await latency();
+    const kept = findKept(id);
+    if (kept.invoice.status.kind === "draft") throw new Error("A draft has no PDF yet");
+    return { file: invoicePdf(kept), name: `${kept.invoice.number || "invoice"}.pdf` };
+  },
+  invoiceList: async () => {
+    await latency();
+    await sendDue();
+    const members = billedMembers();
+    const { invoices: owed } = receivablesStore.read();
+    const now = demoWallNow();
+    const today = now.slice(0, 10);
+    const invoices = keptStore.read().map((k) => listItemOf(k, owed.find((r) => r.id === receivableIdOf(k)), members, today));
+    const open = invoices.filter((i) => i.kind === "invoice" && (i.status === "sent" || i.status === "viewed"));
+    const trends: InvoiceListTrends = {
+      drafts: endingOn(invoiceListTrends?.drafts, invoices.filter((i) => i.status === "draft").length, true),
+      outstanding: endingOn(invoiceListTrends?.outstanding, sumOf(open)),
+      overdue: endingOn(invoiceListTrends?.overdue, sumOf(open.filter((i) => i.due !== null && i.due < today))),
+      paid: endingOn(invoiceListTrends?.paid, sumOf(invoices.filter((i) => i.status === "paid" && i.paidOn?.startsWith(today.slice(0, 7))))),
+    };
+    return { currency: invoiceStore.read().currency, invoices, now, trends, view: listViewStore.read() };
   },
   invoices: async () => {
     await latency();
@@ -429,6 +648,28 @@ export const financeService: FinanceService = {
       version: invoice.version,
     }));
   },
+  markPaid: async (ids) => {
+    await latency();
+    const rows = ids.map((id) => {
+      const kept = findKept(id);
+      const r = receivableOf(kept);
+      if (kept.voided || kept.invoice.kind !== "invoice" || !isSent(kept) || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open`);
+      return r;
+    });
+    for (const r of rows) changeReceivable(r.id, (x) => ({ ...x, paid: x.amount, status: "paid" }), (x, data) => `Paid ${whole(data.currency, owedOn(x))}`);
+    await Promise.all(rows.map(notePaid));
+  },
+  markUnpaid: async (ids) => {
+    await latency();
+    const rows = ids.map((id) => {
+      const kept = findKept(id);
+      const r = receivableOf(kept);
+      if (!kept.unpaid || r?.status !== "paid") throw new Error(`${kept.invoice.number} changed since; open it in Receivables`);
+      return kept.unpaid.receivable;
+    });
+    applyReceivables(rows.map((was) => ({ id: was.id, next: was })));
+    await Promise.all(rows.map((was) => noteUnpaid(was.id)));
+  },
   markViewed: async (id) => {
     await latency();
     const kept = findKept(id);
@@ -441,7 +682,7 @@ export const financeService: FinanceService = {
       ...data,
       invoices: data.invoices.map((r) => (r.id === rid ? { ...r, history: [...(r.history ?? []), { text: "Opened", when: shortDate(today) }] } : r)),
     }));
-    const opened = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
+    const opened = keep({ ...kept, activity: did("viewed"), invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
     const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
     await inboxService.post({ href: invoiceHref(id), icon: "opened", key: `finance:opened:${id}`, module: "finance", text: `opened ${kept.invoice.number}`, who: member?.contact || member?.name, workspace: workspaceAt(member?.location) });
     return opened;
@@ -450,7 +691,7 @@ export const financeService: FinanceService = {
     await latency();
     await sendDue();
     const kept = findKept(id);
-    return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId };
+    return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId, voided: Boolean(kept.voided) };
   },
   payment: async (id) => {
     await latency();
@@ -491,11 +732,13 @@ export const financeService: FinanceService = {
     const left = owedOn(current);
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
     if (amount > left) throw new Error(`Only ${whole(receivablesStore.read().currency, left)} is left on ${current.number}`);
-    return changeReceivable(
+    const next = changeReceivable(
       id,
       (r) => ({ ...r, paid: (r.paid ?? 0) + amount, status: amount >= left ? "paid" : r.status }),
       (_, data) => `Paid ${whole(data.currency, amount)}`,
     );
+    if (next.status === "paid") await notePaid(current);
+    return next;
   },
   refund: async (id, refund) => {
     await latency();
@@ -519,10 +762,24 @@ export const financeService: FinanceService = {
     const rows = ids.map(findReceivable);
     const blocked = rows.find((r) => isClosed(r) || (!tone && r.status === "disputed"));
     if (blocked) throw new Error(isClosed(blocked) ? `${blocked.number} is closed` : `${blocked.number} is disputed`);
-    return rows.map((r) => {
-      const today = shortDate(receivablesStore.read().today);
-      return changeReceivable(r.id, (x) => ({ ...x, reminded: today }), () => (tone ? TONE_TEXT[tone] : "Reminder sent"));
+    return sendReminders(rows, tone);
+  },
+  remindInvoices: async (ids) => {
+    await latency();
+    const rows = ids.map((id) => {
+      const kept = findKept(id);
+      const r = receivableOf(kept);
+      if (kept.voided || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open`);
+      return r;
     });
+    // One picked by hand gets a friendly note even while disputed; a batch leaves disputed ones out.
+    const tone: ReminderTone | undefined = rows.length === 1 ? "friendly" : undefined;
+    const skipped = tone ? [] : rows.filter((r) => r.status === "disputed");
+    sendReminders(
+      rows.filter((r) => !skipped.includes(r)),
+      tone,
+    );
+    if (skipped.length) throw new Error(skipped.length === 1 ? `${skipped[0]?.number} is disputed, so it got no reminder` : `${skipped.length} disputed invoices got no reminder`);
   },
   resolveDispute: async (id) => {
     await latency();
@@ -533,11 +790,13 @@ export const financeService: FinanceService = {
     await latency();
     const missing = invoices.find((x) => !receivablesStore.read().invoices.some((r) => r.id === x.id));
     if (missing) throw new Error(`No invoice ${missing.id}`);
+    const reopened = invoices.filter((x) => x.status !== "paid" && findReceivable(x.id).status === "paid");
     receivablesStore.update((data) => {
       const plans = { ...data.plans };
       for (const x of invoices) if (x.status !== "plan") delete plans[x.id];
       return { ...data, invoices: data.invoices.map((r) => invoices.find((x) => x.id === r.id) ?? r), plans };
     });
+    await Promise.all(reopened.map((x) => noteUnpaid(x.id)));
   },
   restoreDraft: async (kept) => {
     await latency();
@@ -575,6 +834,10 @@ export const financeService: FinanceService = {
   revenue: async () => {
     await latency();
     return revenueStore.read();
+  },
+  saveInvoiceView: async (view) => {
+    await latency();
+    listViewStore.update((was) => ({ ...was, ...view }));
   },
   saveInvoice: async (invoice, id) => {
     await latency();
@@ -652,7 +915,7 @@ export const financeService: FinanceService = {
     const last = current.sends?.at(-1);
     if (!last) throw new Error(`${current.invoice.number} can no longer be taken back`);
     applyReceivables(last.map(({ id: rid, was }) => ({ id: rid, next: was })));
-    return keep({ ...current, sends: current.sends?.slice(0, -1), invoice: { ...invoice, status: invoice.status.kind === "draft" ? invoice.status : current.invoice.status }, updated: stamp() });
+    return keep({ ...current, activity: did("edited"), sends: current.sends?.slice(0, -1), invoice: { ...invoice, status: invoice.status.kind === "draft" ? invoice.status : current.invoice.status }, updated: stamp() });
   },
   updateDispute: async (id, dispute) => {
     await latency();
@@ -677,10 +940,26 @@ export const financeService: FinanceService = {
     } else if (!dispute.lost && wasLost) await inboxService.withdraw(key);
     return next;
   },
+  voidInvoice: async (id) => {
+    await latency();
+    const kept = findKept(id);
+    const r = receivableOf(kept);
+    if (kept.voided) throw new Error(`${kept.invoice.number} is already void`);
+    if (kept.invoice.kind !== "invoice" || !isSent(kept)) throw new Error("Only an invoice that went out can be voided");
+    if ((r && isClosed(r)) || listStatusOf(kept, r) === "paid") throw new Error(`${kept.invoice.number} is closed`);
+    if (r) applyReceivables([{ id: r.id, next: null }]);
+    const voided = keep({ ...kept, activity: did("voided"), voided: demoWallNow(), updated: stamp() });
+    const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
+    await inboxService.post({ href: invoiceHref(id), key: `finance:void:${id}`, module: "finance", read: true, text: `You voided ${kept.invoice.number}`, workspace: workspaceAt(member?.location) });
+    return voided;
+  },
   writeOff: async (id, amount) => {
     await latency();
     const current = findReceivable(id);
     if (Math.round(amount) !== Math.round(owedOn(current))) throw new Error(`What is owed on ${current.number} changed; open it again`);
-    return changeReceivable(id, (r) => ({ ...r, status: "written-off" }));
+    const next = changeReceivable(id, (r) => ({ ...r, status: "written-off" }));
+    const kept = keptFor(id);
+    if (kept) keep({ ...kept, activity: did("voided") });
+    return next;
   },
 };

@@ -46,3 +46,6 @@ Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](
 ## Finance
 
 `features/finance/` holds money in: payments, receivables, revenue and invoices, behind one service (`financeService`) and the views of `/finance`, switched with number keys and kept in `?view=`. The editor lives at `/finance/invoices/new` and `/finance/invoices/<id>`. The old `/billing` addresses redirect there, query and all (`app/(app)/billing/`, through `features/finance/billing-redirect.ts`); removing Finance removes that folder too.
+
+- Invoices and receivables are one story: sending an invoice opens its receivable, paying or writing it off closes it, and the Invoices view shows that as Paid or Void. A void invoice is owed nothing and takes no more changes.
+- The Invoices view is the library's Invoice List: tabs in `?show=` (`drafts,sent`), filters, sort, columns and saved views kept on the device through the service.

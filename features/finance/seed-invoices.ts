@@ -1,10 +1,12 @@
+import type { InvoiceListActivity } from "@/components/blocks/invoice-list";
 import type { InvoiceDocument, InvoiceLineDraft, InvoiceMember } from "@/components/screens/invoice-editor";
 import type { Receivable } from "@/components/screens/receivables";
 
 /**
  * The mock's first kept invoices: every open receivable as the invoice
- * that was sent for it, with lines that add up to what is owed there, plus
- * a January draft and a scheduled one, numbered next in the run. Only the
+ * that was sent for it, with lines that add up to what is owed there, the
+ * invoices behind the payments that already came in, and a January draft
+ * and a scheduled one, numbered next in the run. Only the
  * finance mock reads this; a real backend has its own invoices.
  */
 
@@ -137,6 +139,18 @@ const SENT_LINES: Record<string, Line[]> = {
   ],
 };
 
+/**
+ * Numbers the editor demo counts as issued but nothing owes: each was paid
+ * by one of the payments demo's charges, on that charge's day and time, for
+ * its whole amount, VAT included where it's charged.
+ */
+const PAID: { number: string; member: string; description: string; total: number; paid: [day: string, time: string]; issued: string }[] = [
+  { description: "January membership", issued: "2026-12-17", member: "m-northwind", number: "MW-2435", paid: ["2026-12-24", "10:12"], total: 2560 },
+  { description: "January membership", issued: "2026-12-15", member: "m-quantum", number: "MW-2434", paid: ["2026-12-22", "11:02"], total: 3120 },
+  { description: "January membership", issued: "2026-12-14", member: "m-vistula", number: "MW-2433", paid: ["2026-12-21", "10:30"], total: 2240 },
+  { description: "January membership", issued: "2026-12-13", member: "m-oakline", number: "MW-2432", paid: ["2026-12-20", "09:58"], total: 1560 },
+];
+
 const EU = new Set(["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"]);
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -186,6 +200,9 @@ export interface SeededInvoice {
   updated: string;
   /** The receivable it is owed under, when that predates the kept invoice. */
   receivable?: string;
+  /** YYYY-MM-DD it was paid, for one paid before finance kept receivables. */
+  paidOn?: string;
+  activity?: { what: InvoiceListActivity; at: string };
 }
 
 interface Seed {
@@ -232,5 +249,15 @@ export function seedInvoices({ members, receivables, receivablesToday, today, ho
     const day = addDays(today, 1);
     kept.push({ id: "inv_sched_fjord_jan", invoice: documentOf(fjord, home, `${sequence.prefix}${sequence.next + 1}`, day, lines, { day, kind: "scheduled", time: "09:00" }), updated: at(today, "10:05") });
   }
-  return [...kept, ...sent.toSorted((a, b) => b.invoice.issued.localeCompare(a.invoice.issued))];
+  const paid = PAID.flatMap((x) => {
+    const member = byId(x.member);
+    if (!member) return [];
+    const domestic = regimeOf(member, home) === "domestic";
+    // A net price that comes back to the total once VAT is added and rounded.
+    const price = domestic ? round2(x.total / 1.21) : x.total;
+    const invoice = documentOf(member, home, x.number, x.issued, toLines([[x.description, 1, "month", price, 21]]), { kind: "sent", viewed: true });
+    const [day, time] = x.paid;
+    return [{ activity: { at: `${day}T${time}:00Z`, what: "paid" as const }, id: `inv_${x.number.toLowerCase().replace(/[^a-z0-9]/g, "")}`, invoice, paidOn: day, updated: at(day, time) }];
+  });
+  return [...kept, ...[...sent, ...paid].toSorted((a, b) => b.invoice.issued.localeCompare(a.invoice.issued))];
 }

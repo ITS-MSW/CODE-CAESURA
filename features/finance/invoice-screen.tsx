@@ -6,6 +6,7 @@ import * as React from "react";
 import { confirm } from "@/components/base/alert-dialog";
 import { Button } from "@/components/base/button";
 import { ArrowLeftIcon, Trash2Icon } from "@/components/base/icons";
+import { StatusPill } from "@/components/base/status-pill";
 import { InvoiceEditor, type InvoiceDocument, type InvoiceStatus } from "@/components/screens/invoice-editor";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
@@ -18,7 +19,7 @@ const BACK = "/finance?view=invoices";
 /**
  * One invoice or credit note in the editor. A new one is kept from its first
  * autosave on, and the address moves to its own page then, so a reload or a
- * link opens it again where it was: draft, scheduled or sent.
+ * link opens it again where it was: draft, scheduled, sent or void.
  */
 export function InvoiceScreen({ id }: { id?: string }) {
   // The kept id, once there is one: a reload after a refused save opens it, not a fresh draft.
@@ -35,7 +36,7 @@ export function InvoiceScreen({ id }: { id?: string }) {
 function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEditorData; keptRef: React.RefObject<string | undefined>; reload: () => void }) {
   const router = useRouter();
   const save = useSaver(reload);
-  const { id: openId, initialInvoice: initial, ...editor } = "initialInvoice" in data ? data : { ...data, id: undefined, initialInvoice: undefined };
+  const { id: openId, initialInvoice: initial, voided, ...editor } = "initialInvoice" in data ? data : { ...data, id: undefined, initialInvoice: undefined, voided: false };
   const [status, setStatus] = React.useState<InvoiceStatus>(initial?.status ?? { kind: "draft" });
   const [keptId, setKeptId] = React.useState(openId);
   // The editor saves once more as it goes away; by then the address belongs to the next page.
@@ -89,6 +90,11 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
           <ArrowLeftIcon className="size-3.5" />
           Invoices
         </Button>
+        {voided && (
+          <StatusPill className="ml-auto" tone="gray">
+            Void
+          </StatusPill>
+        )}
         {keptId && status.kind === "draft" && (
           <Button aria-label="Discard draft" className="ml-auto" onClick={discard} size="sm" variant="ghost">
             <Trash2Icon className="size-3.5" />
