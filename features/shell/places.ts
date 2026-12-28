@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createMockStore } from "@/lib/mock/store";
-import type { RecordKind } from "./search-service";
+import { type RecordKind, recordKeyOf } from "./search-service";
 
 /** A page the sidebar keeps: pinned on purpose, or opened lately. */
 export interface Place {
@@ -48,20 +48,12 @@ export const places = {
   unpin(href: string) {
     change((p) => ({ ...p, pinned: p.pinned.filter((x) => x.href !== href) }));
   },
-  /** Moves a pinned page to `index`, for reordering by keyboard or drag. */
-  move(href: string, index: number) {
-    change((p) => {
-      const from = p.pinned.findIndex((x) => x.href === href);
-      if (from < 0) return p;
-      const list = [...p.pinned];
-      const [item] = list.splice(from, 1);
-      if (item) list.splice(Math.max(0, Math.min(list.length, index)), 0, item);
-      return { ...p, pinned: list };
-    });
-  },
-  /** Drops a page that no longer opens anything, like a removed member. */
-  forget(href: string) {
-    change((p) => ({ pinned: p.pinned.filter((x) => x.href !== href), recent: p.recent.filter((r) => r.href !== href) }));
+  /** Drops every kept page of a record that no longer opens, like a removed member. */
+  forgetRecord(key: string) {
+    const gone = (x: Place) => recordKeyOf(x.href) === key;
+    const now = store.read();
+    if (![...now.pinned, ...now.recent].some(gone)) return;
+    change((p) => ({ pinned: p.pinned.filter((x) => !gone(x)), recent: p.recent.filter((x) => !gone(x)) }));
   },
   /** Keeps titles current when a record was renamed. */
   retitle(href: string, title: string) {

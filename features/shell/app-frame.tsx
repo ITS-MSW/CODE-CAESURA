@@ -1,11 +1,10 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
-import { ChevronsUpDownIcon, LogOutIcon, MenuIcon, MoonIcon, RotateCcwIcon, SearchIcon } from "@/components/base/icons";
+import { ChevronsUpDownIcon, LogOutIcon, MenuIcon, MoonIcon, PinIcon, RotateCcwIcon, SearchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger } from "@/components/base/menu";
 import { useToggleTheme } from "@/components/providers/theme-provider";
@@ -16,6 +15,8 @@ import { resetAllMocks } from "@/lib/mock/store";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
+import { places, usePlaces } from "./places";
+import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
 
 
@@ -34,8 +35,16 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
   const current = modules.find((m) => pathname === m.href || pathname.startsWith(`${m.href}/`));
-  // Opening a record puts it at the top of Recent in ⌘K.
-  useCurrentPlace();
+  // Opening a record puts it at the top of Recent.
+  const place = useCurrentPlace();
+  const { pinned } = usePlaces();
+  const isPinned = !!place && pinned.some((p) => p.href === place.href);
+  const canPin = !!place && place.href !== current?.href;
+  const togglePin = () => {
+    if (!place) return;
+    if (isPinned) places.unpin(place.href);
+    else places.pin(place);
+  };
 
 
   const onKey = React.useEffectEvent((e: KeyboardEvent) => {
@@ -75,36 +84,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   if (state.status !== "in") return null;
   const { session } = state;
 
-  const nav = (compact: boolean) => (
-    <nav aria-label="Main" className="flex flex-col gap-0.5">
-      {modules.map((m) => {
-        const active = m.id === current?.id;
-        return (
-          <Link
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "focus-ring relative flex h-8 items-center gap-2.5 rounded-md px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground",
-              active && "text-foreground",
-              compact && "justify-center px-0",
-            )}
-            href={m.href}
-            key={m.id}
-            onClick={() => setDrawer(false)}
-            title={compact ? `${m.label} (G then ${m.key.toUpperCase()})` : undefined}
-          >
-            {active && (
-              <motion.span
-                className="absolute inset-0 rounded-md bg-accent"
-                layoutId={compact ? "nav-active-rail" : "nav-active"}
-                transition={reduce ? { duration: 0 } : { bounce: 0.15, duration: 0.3, type: "spring" }}
-              />
-            )}
-            <m.icon className="relative size-4 shrink-0" />
-            {!compact && <span className="relative flex-1 truncate">{m.label}</span>}
-          </Link>
-        );
-      })}
-    </nav>
+  const closeDrawer = () => setDrawer(false);
+  const sidebar = (compact: boolean) => (
+    <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+      <ModuleNav compact={compact} current={current} onNavigate={closeDrawer} />
+      {!compact && <PlaceLists currentHref={place?.href} onNavigate={closeDrawer} />}
+    </div>
   );
 
   const account = (compact: boolean) => (
@@ -166,7 +151,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         data-sidebar
       >
         {account(rail)}
-        <div className="min-h-0 flex-1 overflow-y-auto">{nav(rail)}</div>
+        {sidebar(rail)}
       </aside>
 
       {drawer && (
@@ -180,7 +165,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
           >
             {account(false)}
-            {nav(false)}
+            {sidebar(false)}
           </motion.aside>
         </div>
       )}
@@ -190,7 +175,14 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <Button aria-label="Open menu" className="md:hidden" onClick={() => setDrawer(true)} size="icon" variant="ghost">
             <MenuIcon />
           </Button>
-          <h1 className="min-w-0 flex-1 truncate font-semibold text-sm">{current?.label}</h1>
+          <h1 className="min-w-0 truncate font-semibold text-sm">{current?.label}</h1>
+          <span className="flex-1">
+            {canPin && place && (
+              <Button aria-label={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} aria-pressed={isPinned} className="text-muted-foreground" onClick={togglePin} size="icon-xs" title={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} variant="ghost">
+                <PinIcon className={cn("size-3.5", isPinned && "text-foreground")} variant={isPinned ? "fill" : "stroke"} />
+              </Button>
+            )}
+          </span>
           <button
             aria-keyshortcuts="Meta+K Control+K"
             className="focus-ring flex h-7 w-52 cursor-pointer items-center gap-2 rounded-md border bg-sunken px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground max-sm:w-7 max-sm:justify-center max-sm:px-0"

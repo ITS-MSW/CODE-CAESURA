@@ -35,7 +35,7 @@ export function useCurrentPlace(): Place | null {
         if (place) {
           places.visit(place);
           places.retitle(place.href, place.title);
-        }
+        } else places.forgetRecord(recordKey);
       },
       () => live && setRecord({ key: recordKey, place: null }),
     );
