@@ -9,25 +9,30 @@ import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
+import { MeetingsView } from "./meetings-view";
+import { NewMeetingFlow } from "./new-meeting";
 import { NotesView } from "./notes-view";
 import { TasksView } from "./tasks-view";
+import type { Meeting } from "./types";
 
 const VIEWS = [
   { id: "tasks", key: "1", label: "Tasks", noun: "task" },
   { id: "notes", key: "2", label: "Notes", noun: "note" },
+  { id: "meetings", key: "3", label: "Meetings", noun: "meeting" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "tasks";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { notes: "note", tasks: "task" } as const;
+const OPEN = { meetings: "week", notes: "note", tasks: "task" } as const;
 /** A link that names a task or a note but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
   if (isView(asked)) return asked;
   return (Object.entries(OPEN) as [View, string][]).find(([, name]) => params.has(name))?.[0] ?? DEFAULT_VIEW;
 };
+const isMonday = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T12:00:00Z`).getUTCDay() === 1;
 
 /** A letter typed inside an open menu or list picks from it, not from work. */
 const unlessPicking = (run: () => void) => () => {
@@ -35,13 +40,20 @@ const unlessPicking = (run: () => void) => () => {
 };
 
 /**
- * The team's own work, one view at a time: tasks and notes. The view
- * lives in `?view=`; 1 and 2 switch, N adds a task or a note, and
- * `?new=1` does the same once (from ⌘K or another module).
+ * The team's own work, one view at a time: tasks, notes and the week's
+ * meetings. The view lives in `?view=`; 1 to 3 switch, N adds a task,
+ * note or meeting, and `?new=1` does the same once (from ⌘K or another
+ * module). `?about=client:c01` starts a meeting about that record.
  */
 export function WorkScreen() {
   const params = useSearchParams();
   const view = viewOf(params);
+  // The week shown lives only in the address: empty is this week.
+  const asked = params.get("week");
+  const week = isMonday(asked) ? (asked as string) : "";
+  const [slot, setSlot] = React.useState<HTMLDivElement | null>(null);
+  const [meeting, setMeeting] = React.useState(false);
+  const [version, setVersion] = React.useState(0);
   // An ask for a new task or note, waiting for its view to load and take it.
   const [newAsked, setNewAsked] = React.useState(false);
   const takeNew = React.useCallback(() => setNewAsked(false), []);
@@ -51,11 +63,21 @@ export function WorkScreen() {
   const [followed, setFollowed] = React.useState(false);
   if (wantsNew !== followed) {
     setFollowed(wantsNew);
-    if (wantsNew) setNewAsked(true);
+    if (wantsNew) {
+      if (view === "meetings") setMeeting(true);
+      else setNewAsked(true);
+    }
   }
   React.useEffect(() => {
     if (wantsNew) setParam("new", null);
   }, [wantsNew]);
+  // `?about=` names what a new meeting is about, and opens it.
+  const about = view === "meetings" ? params.get("about") : null;
+  const [followedAbout, setFollowedAbout] = React.useState<string | null>(null);
+  if (about !== followedAbout) {
+    setFollowedAbout(about);
+    if (about) setMeeting(true);
+  }
 
   // The native history API keeps useSearchParams in sync without a round trip.
   // A record open in one view means nothing in another, so switching drops it.
@@ -63,15 +85,31 @@ export function WorkScreen() {
     const url = new URL(window.location.href);
     if (next === DEFAULT_VIEW) url.searchParams.delete("view");
     else url.searchParams.set("view", next);
-    for (const name of Object.values(OPEN)) url.searchParams.delete(name);
+    for (const name of [...Object.values(OPEN), "about"]) url.searchParams.delete(name);
     window.history.replaceState(null, "", url);
   }, []);
-  const create = () => setNewAsked(true);
+  const toWeek = React.useCallback((monday: string) => setParam("week", monday || null), []);
+  const create = () => (view === "meetings" ? setMeeting(true) : setNewAsked(true));
 
-  useKeys({
-    ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
-    n: unlessPicking(create),
-  });
+  const closeMeeting = React.useCallback((open: boolean) => {
+    if (open) return;
+    setMeeting(false);
+    setParam("about", null);
+  }, []);
+  const created = (m: Meeting) => {
+    const d = new Date(`${m.date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    toWeek(d.toISOString().slice(0, 10));
+    setVersion((v) => v + 1);
+  };
+
+  useKeys(
+    {
+      ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
+      n: unlessPicking(create),
+    },
+    meeting,
+  );
 
   const current = VIEWS.find((v) => v.id === view);
   return (
@@ -85,6 +123,7 @@ export function WorkScreen() {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
+          {view === "meetings" && <div className="contents" ref={setSlot} />}
         </div>
         {current?.noun && (
           <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant="outline">
@@ -97,10 +136,13 @@ export function WorkScreen() {
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "notes" ? (
           <NotesView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.notes)} />
+        ) : view === "meetings" ? (
+          <MeetingsView monday={week} onNew={() => setMeeting(true)} onWeek={toWeek} slot={slot} version={version} />
         ) : (
           <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
         )}
       </ContentSwap>
+      <NewMeetingFlow about={about} onCreated={created} onOpenChange={closeMeeting} open={meeting} />
     </div>
   );
 }
