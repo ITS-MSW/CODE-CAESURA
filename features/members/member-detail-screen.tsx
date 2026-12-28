@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/base/alert-dialog";
 import { Button } from "@/components/base/button";
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, Trash2Icon } from "@/components/base/icons";
+import { ArrowLeftIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, Trash2Icon } from "@/components/base/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/base/select";
 import { Spinner } from "@/components/base/spinner";
+import { toast } from "@/components/base/toast";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { NotFound } from "@/components/blocks/not-found";
 import { MemberProfile, type MemberProfileTab } from "@/components/screens/member-profile";
 import { ScreenState } from "@/features/shell/screen-state";
+import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
+import { useSave } from "@/lib/use-saver";
 import { membersService } from "./service";
 import type { MemberDetail, Plan, ResizeOffer } from "./types";
-import { useKeys } from "@/lib/use-keys";
-import { useSave } from "@/lib/use-saver";
 
 const TABS = new Set<string>(["overview", "people", "activity", "billing"] satisfies MemberProfileTab[]);
 const isTab = (value: string | null): value is MemberProfileTab => value !== null && TABS.has(value);
@@ -39,10 +39,11 @@ export function MemberDetailScreen({ id }: { id: string }) {
 
 /**
  * One member's profile under a bar that steps to the previous or next
- * member (K, J), changes the plan and removes the member. A new plan
- * reprices the seats, so the profile reloads with the new numbers. What
- * changes inside the profile is saved as it happens, and the open tab
- * lives in `?tab=`, so a reload or the next member keeps it.
+ * member (K, J), books for them (B), changes the plan and removes the
+ * member, both with undo. A new plan reprices the seats, so the profile
+ * reloads with the new numbers; it opens as it was left, since every
+ * change inside it is saved and handed back. The open tab lives in
+ * `?tab=`, so a reload or the next member keeps it.
  */
 function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: () => void }) {
   const router = useRouter();
@@ -54,28 +55,56 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
   const [version, setVersion] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [confirming, setConfirming] = React.useState(false);
   const { member, prev, next, plans } = detail;
   const id = member.id;
   const go = (to: { id: string }) => router.push(`/members/${encodeURIComponent(to.id)}${tab === "overview" ? "" : `?tab=${tab}`}`);
+  const book = `/bookings?new=1&member=${encodeURIComponent(member.name)}`;
 
-  useKeys({ j: () => next && go(next), k: () => prev && go(prev) }, confirming);
+  useKeys({ b: () => router.push(book), j: () => next && go(next), k: () => prev && go(prev) }, saving);
 
-  const changePlan = async (plan: Plan) => {
-    if (plan === member.plan) return;
+  /** Moves to another plan and reloads the repriced profile. Only the first move offers an undo, back to `from`. */
+  const movePlan = async (plan: Plan, from?: Plan) => {
     setSaving(true);
     setError(null);
     try {
-      await membersService.update(member.id, { plan });
-      const fresh = await membersService.get(member.id);
+      await membersService.update(id, { plan });
+      const fresh = await membersService.get(id);
       if (!fresh) return router.replace("/members");
       setDetail(fresh);
       setVersion((v) => v + 1);
+      if (from) toast(`Now on ${plan.toLowerCase()}`, { action: { label: "Undo", onAction: () => movePlan(from) } });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't change the plan.");
     } finally {
       setSaving(false);
     }
+  };
+
+  // Removing is quick to take back, so it asks nothing first: the toast's Undo brings the member and its profile back.
+  const remove = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await membersService.remove(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't remove them.");
+      setSaving(false);
+      return;
+    }
+    router.push("/members");
+    toast(`Removed ${member.name}`, {
+      action: {
+        label: "Undo",
+        onAction: () =>
+          membersService.restore(id).then(
+            () => router.push(`/members/${encodeURIComponent(id)}`),
+            (err: unknown) => {
+              toast.error(err instanceof Error ? err.message : "Couldn't bring them back.");
+              throw err;
+            },
+          ),
+      },
+    });
   };
 
   return (
@@ -100,7 +129,7 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
             </p>
           )}
           {saving && <Spinner className="size-3.5 shrink-0" label="Saving" />}
-          <Select disabled={saving} items={[...plans]} onValueChange={(v) => v && void changePlan(v as Plan)} value={member.plan}>
+          <Select disabled={saving} items={[...plans]} onValueChange={(v) => v && v !== member.plan && void movePlan(v as Plan, member.plan as Plan)} value={member.plan}>
             <SelectTrigger aria-label="Plan" className="w-32 min-w-0 sm:w-40" size="sm">
               <SelectValue />
             </SelectTrigger>
@@ -113,7 +142,15 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
             </SelectContent>
           </Select>
           <Tooltip>
-            <TooltipTrigger render={<Button aria-label={`Remove ${member.name}`} onClick={() => setConfirming(true)} size="icon-sm" variant="ghost" />}>
+            <TooltipTrigger render={<Button aria-keyshortcuts="B" aria-label={`Book for ${member.name}`} render={<Link href={book} />} size="icon-sm" variant="ghost" />}>
+              <CalendarDaysIcon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>
+              Book for them <TooltipShortcut>B</TooltipShortcut>
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger render={<Button aria-label={`Remove ${member.name}`} disabled={saving} onClick={() => void remove()} size="icon-sm" variant="ghost" />}>
               <Trash2Icon className="size-3.5" />
             </TooltipTrigger>
             <TooltipContent>Remove member</TooltipContent>
@@ -139,7 +176,6 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
         onTabChange={showTab}
         onTagsChange={save((tags: string[]) => membersService.update(id, { tags }))}
       />
-      <RemoveDialog name={member.name} onOpenChange={setConfirming} onRemove={() => membersService.remove(member.id).then(() => router.push("/members"))} open={confirming} />
     </div>
   );
 }
@@ -159,46 +195,6 @@ function Step({ label, onClick, shortcut, children }: { label?: string; onClick:
         <span className="max-w-52 truncate">{label}</span> <TooltipShortcut>{shortcut}</TooltipShortcut>
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-function RemoveDialog({ name, open, onOpenChange, onRemove }: { name: string; open: boolean; onOpenChange: (open: boolean) => void; onRemove: () => Promise<void> }) {
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const remove = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onRemove();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove them.");
-      setBusy(false);
-    }
-  };
-  return (
-    <AlertDialog onOpenChange={(o) => !busy && onOpenChange(o)} open={open}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="text-balance">Remove {name}?</AlertDialogTitle>
-          <AlertDialogDescription>Their profile leaves the directory. This can't be undone.</AlertDialogDescription>
-          {error && (
-            <p className="flex items-center gap-1.5 text-destructive-foreground text-sm" role="alert">
-              <CircleAlertIcon className="size-4 shrink-0" />
-              {error}
-            </p>
-          )}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogClose disabled={busy} render={<Button variant="ghost" />}>
-            Cancel
-          </AlertDialogClose>
-          <Button disabled={busy} onClick={() => void remove()} variant="destructive">
-            {busy && <Spinner className="size-3.5" label="Removing" />}
-            Remove
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

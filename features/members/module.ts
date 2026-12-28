@@ -10,6 +10,7 @@ export const membersModule: AppModule = {
   label: "Members",
   shortcuts: [
     { keys: ["I"], label: "Invite a member" },
+    { keys: ["B"], label: "Book for this member" },
     { keys: ["J"], label: "Next member" },
     { keys: ["K"], label: "Previous member" },
   ],

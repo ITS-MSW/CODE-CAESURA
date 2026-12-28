@@ -25,7 +25,9 @@ export interface MembersService {
   get(id: string): Promise<MemberDetail | null>;
   /** Changes the owner, tags or plan. A new plan reprices every paid seat. */
   update(id: string, patch: MemberPatch): Promise<Member>;
+  /** Takes a member out of the directory. `restore` brings it back with its profile, for undo. */
   remove(id: string): Promise<void>;
+  restore(id: string): Promise<Member>;
   /** Adds a company on a trial, with no one moved in yet. */
   invite(input: InviteInput): Promise<Member>;
   /** The choices the invite form offers. */
@@ -84,6 +86,8 @@ const views = createMockStore<SavedView[]>("member-views", () => []);
 const profiles = createMockStore<Record<string, ProfileRecord>>("member-profiles", () => ({}));
 const FACETS = ["location", "plan", "status", "owner", "tags"] as const;
 const MAX_VIEWS = 20;
+/** Removed members, with what staff did on their profile, so undo brings back everything. */
+const removed = createMockStore<Record<string, { member: StoredMember; profile?: ProfileRecord }>>("members-removed", () => ({}));
 const NO_RECORD: ProfileRecord = { doneSignals: [], log: [], offer: null, pausedBadges: [], pinned: [] };
 
 function strip(record: StoredMember): Member {
@@ -244,12 +248,25 @@ export const membersService: MembersService = {
   },
   remove: async (id) => {
     await latency();
-    find(id);
+    const member = find(id);
+    const { [id]: profile, ...rest } = profiles.read();
+    removed.update((all) => ({ ...all, [id]: { member, profile } }));
     store.update((all) => all.filter((m) => m.id !== id));
-    profiles.update(({ [id]: gone, ...rest }) => {
-      void gone;
+    profiles.write(rest);
+  },
+  restore: async (id) => {
+    await latency();
+    const kept = removed.read()[id];
+    if (!kept) throw new Error("That member can't be brought back.");
+    const twin = store.read().find((m) => m.id === id || m.name.toLowerCase() === kept.member.name.toLowerCase());
+    if (twin) throw new Error(`${twin.name} is already a member.`);
+    store.update((all) => [...all, kept.member]);
+    if (kept.profile) profiles.update((all) => ({ ...all, [id]: kept.profile as ProfileRecord }));
+    removed.update(({ [id]: back, ...rest }) => {
+      void back;
       return rest;
     });
+    return strip(kept.member);
   },
   update: async (id, patch) => {
     await latency();
