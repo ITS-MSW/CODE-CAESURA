@@ -248,8 +248,8 @@ export function LeadsView({ list, reload, slot, onNew }: { list: LeadList; reloa
           <EmptyTitle>No open leads</EmptyTitle>
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={onNew} size="sm">
-            <PlusIcon className="size-3.5" /> New lead <Kbd className="bg-primary-foreground/15 text-primary-foreground">N</Kbd>
+          <Button onClick={onNew} size="sm" variant="outline">
+            <PlusIcon className="size-3.5" /> New lead <Kbd>N</Kbd>
           </Button>
         </EmptyContent>
       </Empty>

@@ -89,7 +89,7 @@ export function LeadsScreen() {
           </SegmentedControl>
           {view === "leads" && <div className="contents" ref={setSlot} />}
         </div>
-        <Button aria-keyshortcuts="N" className="ml-auto shrink-0" onClick={() => setCreating(true)} size="sm" variant="outline">
+        <Button aria-keyshortcuts="N" className="ml-auto shrink-0" onClick={() => setCreating(true)} size="sm" variant={view === "pipeline" ? "outline" : "default"}>
           <PlusIcon className="size-3.5" />
           <span className="max-md:hidden">New lead</span>
           <Kbd className="max-md:hidden">N</Kbd>
