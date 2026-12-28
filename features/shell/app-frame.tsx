@@ -19,7 +19,7 @@ import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { InboxButton, useInbox } from "./inbox";
 import { places, usePlaces } from "./places";
-import { openShortcuts, Shortcuts } from "./shortcuts";
+import { Shortcuts } from "./shortcuts";
 import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
 
@@ -39,10 +39,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [rail, setRail] = useStoredFlag("caesura:rail");
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
+  const [shortcuts, setShortcuts] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const inbox = useInbox(state.status === "in" ? state.session.workspace.id : undefined);
   const locked = state.status === "in" && !!state.session.lockedAt;
   useIdle(() => void lock(), { off: state.status !== "in" || locked });
+  // Locking closes the sheet, so unlocking doesn't bring it back.
+  if (locked && shortcuts) setShortcuts(false);
+  // A frame later, so the menu or palette that asked has closed and handed focus back first.
+  const openShortcuts = () => requestAnimationFrame(() => setShortcuts(true));
   // Signing out lets the frame fade before sign-in takes its place.
   const leave = () => {
     setLeaving(true);
@@ -171,7 +176,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
 
-      {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} session={session} /> : <Shortcuts current={current} />}
+      {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
       <CommandPalette
         onOpenChange={setPalette}
         onShowShortcuts={openShortcuts}

@@ -25,19 +25,12 @@ const GO_TO: ShortcutGroup = { items: modules.map((m) => ({ keys: ["G", m.key.to
 const own = (m: AppModule): ShortcutGroup[] => (m.shortcuts?.length ? [{ items: m.shortcuts, name: m.label }] : []);
 
 /**
- * Opens the sheet from anywhere, the way pressing ? does, a frame later so
- * a menu or the palette that asked has closed and handed focus back first.
+ * Every key in the app on one sheet: the open module's keys first, then the
+ * shell's, the G jumps, the notifications and every other module's. The
+ * frame holds whether it's open; ? opens it from anywhere outside a text
+ * field, and the menus and ⌘K open it through `onOpenChange`'s owner.
  */
-export function openShortcuts() {
-  requestAnimationFrame(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" })));
-}
-
-/**
- * Every key in the app on one sheet, opened with ?: the open module's keys
- * first, then the shell's, the G jumps, the inbox and every other module's.
- */
-export function Shortcuts({ current }: { current?: AppModule }) {
+export function Shortcuts({ current, open, onOpenChange }: { current?: AppModule; open: boolean; onOpenChange: (open: boolean) => void }) {
   const groups = [...(current ? own(current) : []), ANYWHERE, GO_TO, INBOX, ...modules.filter((m) => m.id !== current?.id).flatMap(own)];
-  // The sheet's own button stays hidden; ? and the menus open it.
-  return <ShortcutSheet className="hidden" groups={groups} />;
+  return <ShortcutSheet groups={groups} onOpenChange={onOpenChange} open={open} trigger={false} />;
 }
