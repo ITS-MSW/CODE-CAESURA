@@ -12,9 +12,16 @@ export const automationsModule: AppModule = {
   shortcuts: [
     { keys: ["1"], label: "Workflows" },
     { keys: ["2"], label: "Agent runs" },
+    { keys: ["3"], label: "Approvals" },
     { keys: ["↵"], label: "Open a workflow" },
     { keys: ["[", "]"], label: "Previous or next workflow" },
     { keys: ["←", "→"], label: "Step through a run" },
     { keys: ["Space"], label: "Play or pause a run" },
+    { keys: ["J", "K"], label: "Next or previous proposal" },
+    { keys: ["A"], label: "Approve" },
+    { keys: ["R"], label: "Reject with a reason" },
+    { keys: ["E"], label: "Edit before approving" },
+    { keys: ["S"], label: "Snooze" },
+    { keys: ["Z"], label: "Undo a decision" },
   ],
 };
