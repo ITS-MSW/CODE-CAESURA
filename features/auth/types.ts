@@ -3,8 +3,15 @@ export interface SessionUser {
   email: string;
 }
 
+export interface Workspace {
+  id: string;
+  name: string;
+}
+
 export interface Session {
   user: SessionUser;
-  workspace: { id: string; name: string };
+  workspace: Workspace;
+  /** Every workspace this person can open; the switcher lists them. */
+  workspaces?: Workspace[];
   startedAt: string;
 }

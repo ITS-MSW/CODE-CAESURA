@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { authService } from "./service";
-import type { Session } from "./types";
+import type { Session, Workspace } from "./types";
 
 type SessionState = { status: "checking" } | { status: "out" } | { status: "in"; session: Session };
 
@@ -19,7 +19,8 @@ const serverSnapshot = () => undefined;
 
 interface SessionValue {
   state: SessionState;
-  start: (workspace: { id: string; name: string }) => Promise<void>;
+  start: (workspace: Workspace) => Promise<void>;
+  switchWorkspace: (id: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateUser: (user: Partial<Session["user"]>) => Promise<void>;
 }
@@ -36,8 +37,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         await authService.signOut();
         notify();
       },
-      start: async (workspace: { id: string; name: string }) => {
+      start: async (workspace: Workspace) => {
         await authService.start(workspace);
+        notify();
+      },
+      switchWorkspace: async (id: string) => {
+        await authService.switchWorkspace(id);
         notify();
       },
       state,

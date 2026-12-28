@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@/components/base/command";
-import { CalendarDaysIcon, HistoryIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, CalendarDaysIcon, HistoryIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
+import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
 import { usePlaces } from "./places";
 import { type RecordKind, type SearchRecord, searchService } from "./search-service";
@@ -15,9 +16,15 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
   onToggleRail: () => void;
   onSignOut: () => void;
+  session: Session;
+  onSwitchWorkspace: (id: string) => void;
+  /** Pins or unpins the page on screen; absent where it can't be pinned. */
+  onTogglePin?: () => void;
+  pinned: boolean;
 }
 
-const ACTIONS = { rail: "action:rail", signOut: "action:sign-out", theme: "action:theme" } as const;
+const ACTIONS = { pin: "action:pin", rail: "action:rail", signOut: "action:sign-out", theme: "action:theme" } as const;
+const SWITCH = "workspace:";
 const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: UsersIcon, kind: "member", label: "Members" },
   { icon: CalendarDaysIcon, kind: "booking", label: "Bookings" },
@@ -30,7 +37,7 @@ const MIN_QUERY = 2;
  * ⌘K: jump to a module, a recent page or any member, booking or invoice,
  * or run an app action. Opens instantly, no animation.
  */
-export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail, onSignOut }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail, onSignOut, session, onSwitchWorkspace, onTogglePin, pinned }: CommandPaletteProps) {
   const router = useRouter();
   const { recent } = usePlaces();
   const [query, setQuery] = React.useState("");
@@ -59,6 +66,8 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
     if (value === ACTIONS.theme) onToggleTheme();
     else if (value === ACTIONS.rail) onToggleRail();
     else if (value === ACTIONS.signOut) onSignOut();
+    else if (value === ACTIONS.pin) onTogglePin?.();
+    else if (value.startsWith(SWITCH)) onSwitchWorkspace(value.slice(SWITCH.length));
     else if (value.startsWith("record:")) {
       const found = records?.find((r) => r.key === value.slice("record:".length));
       if (found) router.push(found.href);
@@ -113,8 +122,27 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
                 </CommandGroup>
               );
             })}
+          {(session.workspaces?.length ?? 0) > 1 && (
+            <CommandGroup>
+              <CommandGroupLabel>Workspaces</CommandGroupLabel>
+              {session.workspaces
+                ?.filter((w) => w.id !== session.workspace.id)
+                .map((w) => (
+                  <CommandItem key={w.id} keywords={["workspace", "switch", "location"]} label={`Switch to ${w.name}`} value={`${SWITCH}${w.id}`}>
+                    <ArrowRightIcon className="size-4 text-muted-foreground" />
+                    <span className="flex-1 truncate">Switch to {w.name}</span>
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+          )}
           <CommandGroup>
             <CommandGroupLabel>Actions</CommandGroupLabel>
+            {onTogglePin && (
+              <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
+                <PinIcon className="size-4 text-muted-foreground" />
+                <span className="flex-1">{pinned ? "Unpin this page" : "Pin this page"}</span>
+              </CommandItem>
+            )}
             <CommandItem label="Switch theme" value={ACTIONS.theme}>
               <MoonIcon className="size-4 text-muted-foreground" />
               <span className="flex-1">Switch theme</span>

@@ -1,23 +1,35 @@
 import type { AuthProps } from "@/components/screens/auth";
 import { auth as demo } from "@/demo/screens/auth";
 import { createMockStore, latency } from "@/lib/mock/store";
-import type { Session } from "./types";
+import type { Session, Workspace } from "./types";
 
 /** What the app needs from an auth backend. Swap `authService` for a real one. */
 export interface AuthService {
   /** The sign-in screen's setup: product name, the demo account, an invite and workspaces. */
   screen(): Promise<Omit<AuthProps, "className" | "onEnter">>;
   current(): Session | null;
-  start(workspace: { id: string; name: string }): Promise<Session>;
+  start(workspace: Workspace): Promise<Session>;
+  /** Moves the session to another of its workspaces. */
+  switchWorkspace(id: string): Promise<Session>;
   /** Changes the signed-in person's name or email, after Settings saved them. */
   updateUser(user: Partial<Session["user"]>): Promise<Session | null>;
   signOut(): Promise<void>;
 }
 
 const sessions = createMockStore<Session | null>("session", () => null);
+const workspaces = (): Workspace[] => demo.workspaces.map(({ id, name }) => ({ id, name }));
 
 export const authService: AuthService = {
-  current: () => sessions.read(),
+  current: () => {
+    const session = sessions.read();
+    // Sessions kept before workspaces were stored get them once, then read as stored.
+    if (session && !session.workspaces) {
+      const next = { ...session, workspaces: workspaces() };
+      sessions.write(next);
+      return next;
+    }
+    return session;
+  },
   screen: async () => {
     await latency();
     return demo;
@@ -25,6 +37,16 @@ export const authService: AuthService = {
   signOut: async () => {
     await latency();
     sessions.write(null);
+  },
+  switchWorkspace: async (id) => {
+    await latency();
+    const current = sessions.read();
+    if (!current) throw new Error("Sign in again to switch workspaces.");
+    const workspace = current.workspaces?.find((w) => w.id === id);
+    if (!workspace) throw new Error("That workspace isn't one of yours.");
+    const next = { ...current, workspace };
+    sessions.write(next);
+    return next;
   },
   updateUser: async (user) => {
     await latency();
@@ -36,7 +58,7 @@ export const authService: AuthService = {
   },
   start: async (workspace) => {
     await latency();
-    const session: Session = { startedAt: new Date().toISOString(), user: { email: demo.account.email, name: demo.account.name }, workspace };
+    const session: Session = { startedAt: new Date().toISOString(), user: { email: demo.account.email, name: demo.account.name }, workspace, workspaces: workspaces() };
     sessions.write(session);
     return session;
   },

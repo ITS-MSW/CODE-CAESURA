@@ -4,22 +4,21 @@ import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
-import { ChevronsUpDownIcon, LogOutIcon, MenuIcon, MoonIcon, PinIcon, RotateCcwIcon, SearchIcon } from "@/components/base/icons";
+import { MenuIcon, PinIcon, SearchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger } from "@/components/base/menu";
+import { toast } from "@/components/base/toast";
 import { useToggleTheme } from "@/components/providers/theme-provider";
 import { isTypingTarget } from "@/hooks/use-theme-hotkey";
 import { useSession } from "@/features/auth/session";
 import { modules } from "@/features/modules";
-import { resetAllMocks } from "@/lib/mock/store";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { InboxButton, useInbox } from "./inbox";
 import { places, usePlaces } from "./places";
 import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
-
 
 /**
  * The signed-in frame: a sidebar built from `features/modules.ts` that
@@ -30,7 +29,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { state, signOut } = useSession();
+  const { state, signOut, switchWorkspace } = useSession();
   const toggleTheme = useToggleTheme();
   const [rail, setRail] = useStoredFlag("caesura:rail");
   const [drawer, setDrawer] = React.useState(false);
@@ -47,7 +46,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     if (isPinned) places.unpin(place.href);
     else places.pin(place);
   };
-
 
   const onKey = React.useEffectEvent((e: KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey;
@@ -95,52 +93,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   );
 
   const account = (compact: boolean) => (
-    <Menu>
-      <MenuTrigger
-        render={<button className={cn("focus-ring flex h-10 w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-accent", compact && "justify-center px-0")} type="button" />}
-      >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground text-xs">{session.workspace.name[0]}</span>
-        {!compact && (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-sm">{session.workspace.name}</span>
-              <span className="block truncate text-muted-foreground text-xs">{session.user.name}</span>
-            </span>
-            <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          </>
-        )}
-      </MenuTrigger>
-      <MenuContent className="w-56">
-        <MenuGroup>
-          <MenuGroupLabel>{session.user.email}</MenuGroupLabel>
-          <MenuItem onSelect={toggleTheme}>
-            <MenuItemIcon>
-              <MoonIcon />
-            </MenuItemIcon>
-            Switch theme
-            <Kbd className="ml-auto">D</Kbd>
-          </MenuItem>
-          <MenuItem
-            onSelect={() => {
-              resetAllMocks();
-              window.location.reload();
-            }}
-          >
-            <MenuItemIcon>
-              <RotateCcwIcon />
-            </MenuItemIcon>
-            Reset demo data
-          </MenuItem>
-        </MenuGroup>
-        <MenuSeparator />
-        <MenuItem onSelect={() => void signOut()}>
-          <MenuItemIcon>
-            <LogOutIcon />
-          </MenuItemIcon>
-          Sign out
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+    <AccountMenu compact={compact} onSignOut={() => void signOut()} onSwitch={switchWorkspace} onToggleTheme={toggleTheme} session={session} unreadIn={inbox.unreadIn} />
   );
 
   return (
@@ -203,7 +156,17 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
 
-      <CommandPalette onOpenChange={setPalette} onSignOut={() => void signOut()} onToggleRail={() => setRail((r) => !r)} onToggleTheme={toggleTheme} open={palette} />
+      <CommandPalette
+        onOpenChange={setPalette}
+        onSignOut={() => void signOut()}
+        onSwitchWorkspace={(id) => switchWorkspace(id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That workspace didn't open"))}
+        onTogglePin={canPin ? togglePin : undefined}
+        onToggleRail={() => setRail((r) => !r)}
+        onToggleTheme={toggleTheme}
+        open={palette}
+        pinned={isPinned}
+        session={session}
+      />
     </div>
   );
 }
