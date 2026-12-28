@@ -24,9 +24,11 @@ import { ModuleNav, PlaceLists } from "./sidebar";
 import { useCurrentPlace } from "./use-current-place";
 
 /**
- * The signed-in frame: a sidebar built from `features/modules.ts` that
- * folds to a rail with ⌘B, a top bar with ⌘K, and G-then-letter jumps.
- * On small screens the sidebar opens over the page from the menu button.
+ * The signed-in frame: a sidebar built from `features/modules.ts`, with
+ * pinned and recent pages, that folds to a rail with ⌘B; a top bar with
+ * a pin, ⌘K search and the inbox; G-then-letter jumps and ? for every key.
+ * It locks after sitting idle and fades out on sign-out. On small screens
+ * the sidebar opens over the page from the menu button.
  */
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -151,13 +153,14 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             )}
           </span>
           <button
+            aria-label="Search or jump to"
             aria-keyshortcuts="Meta+K Control+K"
             className="focus-ring flex h-7 w-52 cursor-pointer items-center gap-2 rounded-md border bg-sunken px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground max-sm:w-7 max-sm:justify-center max-sm:px-0"
             onClick={() => setPalette(true)}
             type="button"
           >
             <SearchIcon className="size-3.5 shrink-0" />
-            <span className="flex-1 text-start max-sm:hidden">Jump to…</span>
+            <span className="flex-1 text-start max-sm:hidden">Search…</span>
             <KbdGroup className="max-sm:hidden">
               <Kbd>⌘</Kbd>
               <Kbd>K</Kbd>
