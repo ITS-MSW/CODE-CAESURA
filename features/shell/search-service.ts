@@ -1,8 +1,9 @@
 import { financeService } from "@/features/finance/service";
 import { bookingsService } from "@/features/bookings/service";
+import { clientsService } from "@/features/clients/service";
 import { membersService } from "@/features/members/service";
 
-export type RecordKind = "member" | "booking" | "invoice";
+export type RecordKind = "member" | "client" | "booking" | "invoice";
 
 /** One thing ⌘K can open, with the address that opens it. */
 export interface SearchRecord {
@@ -39,6 +40,7 @@ export function recordKeyOf(href: string): string | null {
   const url = new URL(href, "http://local");
   const [, area, sub, id] = url.pathname.split("/");
   if (area === "members" && sub) return `member:${decodeURIComponent(sub)}`;
+  if (area === "clients" && sub) return `client:${decodeURIComponent(sub)}`;
   if (area === "finance" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
   if (area === "finance" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
   return null;
@@ -46,7 +48,7 @@ export function recordKeyOf(href: string): string | null {
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, bookings, receivables, kept] = await Promise.all([membersService.list(), bookingsService.list(), financeService.receivables(), financeService.invoices()]);
+  const [members, clients, bookings, receivables, kept] = await Promise.all([membersService.list(), clientsService.list(), bookingsService.list(), financeService.receivables(), financeService.invoices()]);
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
   return [
     ...members.members.map((m) => ({
@@ -56,6 +58,14 @@ async function build(): Promise<SearchRecord[]> {
       keywords: [m.location, m.owner, m.status, ...m.tags],
       kind: "member" as const,
       title: m.name,
+    })),
+    ...clients.rows.map((c) => ({
+      detail: [c.plan, c.location, c.archived && "Archived"].filter(Boolean).join(" · "),
+      href: `/clients/${encodeURIComponent(c.id)}`,
+      key: `client:${c.id}`,
+      keywords: [c.location, c.owner, c.status, c.health, ...c.tags],
+      kind: "client" as const,
+      title: c.name,
     })),
     ...bookings.bookings
       .filter((b) => !b.cancelled)

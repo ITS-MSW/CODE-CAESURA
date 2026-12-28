@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BuildingIcon, CalendarDaysIcon, HistoryIcon, KeyRoundIcon, LockIcon, LogOutIcon, MoonIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, UsersIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -28,6 +28,7 @@ interface CommandPaletteProps {
 const ACTIONS = { lock: "action:lock", pin: "action:pin", rail: "action:rail", shortcuts: "action:shortcuts", signOut: "action:sign-out", theme: "action:theme" } as const;
 const SWITCH = "workspace:";
 const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
+  { icon: BuildingIcon, kind: "client", label: "Clients" },
   { icon: UsersIcon, kind: "member", label: "Members" },
   { icon: CalendarDaysIcon, kind: "booking", label: "Bookings" },
   { icon: ReceiptIcon, kind: "invoice", label: "Invoices" },
@@ -141,6 +142,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
           )}
           <CommandGroup>
             <CommandGroupLabel>Actions</CommandGroupLabel>
+            <CommandItem keywords={["add client", "company", "account"]} label="New client" value="/clients?new=1">
+              <BuildingIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New client</CommandItemText>
+            </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
                 <PinIcon className="size-4 text-muted-foreground" />

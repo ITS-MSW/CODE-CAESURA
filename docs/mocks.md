@@ -27,7 +27,7 @@ A module tells the inbox about an event from its own service: `inboxService.post
 - An `at` later than now holds the item until then, kept across reloads, the way a member accepting an invite a little later would arrive.
 - `icon` picks one of `INBOX_ICONS` when the module's own icon says too little.
 
-What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), finance (a scheduled invoice sent or turned back to a draft, an invoice opened, paid in full or voided, a refund, a retried charge, a dispute accepted, a price change scheduled and again when it takes over), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
+What posts today: clients (a client added, a reminder sent, a card requested, an invited contact accepting), members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), finance (a scheduled invoice sent or turned back to a draft, an invoice opened, paid in full or voided, a refund, a retried charge, a dispute accepted, a price change scheduled and again when it takes over), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
 
 A real backend posts from the server instead, and `subscribe` becomes its push (a socket or server-sent events).
 

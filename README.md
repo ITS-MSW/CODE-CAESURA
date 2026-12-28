@@ -9,4 +9,4 @@ bun run dev
 
 The sign-in opens filled in: press Sign in and the last workspace you had open comes up. The demo password is `atlas-house-7`; to see the two-step code screen, make `prefill()` in `features/auth/service.ts` return null (any 6-digit code except 000000 works).
 
-Modules: Dashboard, Members, Bookings, Billing and Settings, each removable. Agents and people start at [AGENTS.md](AGENTS.md).
+Modules: Dashboard, Clients, Members, Bookings, Finance and Settings, each removable. Agents and people start at [AGENTS.md](AGENTS.md).

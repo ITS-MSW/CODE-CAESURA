@@ -7,6 +7,7 @@ import { Button } from "@/components/base/button";
 import { BellIcon, CalendarDaysIcon, CircleAlertIcon, MailOpenIcon, RotateCcwIcon, SendIcon, ShieldCheckIcon, TriangleAlertIcon, UserMinusIcon, UserPlusIcon, UserRoundCheckIcon } from "@/components/base/icons";
 import { type AppNotification, NotificationCenter } from "@/components/blocks/notification-center";
 import { modules } from "@/features/modules";
+import { moduleIdOf } from "@/features/types";
 import { ease } from "@/lib/motion";
 import { useSaver } from "@/lib/use-saver";
 import { type InboxChange, type InboxIcon, type InboxItem, inboxService } from "./inbox-service";
@@ -52,7 +53,7 @@ const inWorkspace = (workspace: string) => (n: InboxItem) => !n.workspace || n.w
 
 /** An inbox item as the notification center shows it. The app's own notices have no name, so their text reads alone. */
 function toNotification(n: InboxItem, now: number): AppNotification {
-  const Icon = (n.icon && ICONS[n.icon]) ?? modules.find((m) => m.id === n.module)?.icon ?? BellIcon;
+  const Icon = (n.icon && ICONS[n.icon]) ?? modules.find((m) => m.id === moduleIdOf(n.module))?.icon ?? BellIcon;
   return {
     archived: n.archived,
     at: when(n.at, now),

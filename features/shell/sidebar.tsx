@@ -5,7 +5,7 @@ import Link from "next/link";
 import type * as React from "react";
 import { PinIcon, XIcon } from "@/components/base/icons";
 import { modules } from "@/features/modules";
-import type { AppModule } from "@/features/types";
+import { type AppModule, moduleIdOf } from "@/features/types";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { type Place, places, usePlaces } from "./places";
@@ -65,7 +65,7 @@ function grouped() {
 
 function PlaceRow({ place, active, action, onNavigate }: { place: Place; active: boolean; action: React.ReactNode; onNavigate: () => void }) {
   const reduce = useReducedMotion();
-  const Icon = modules.find((m) => m.id === place.module)?.icon;
+  const Icon = modules.find((m) => m.id === moduleIdOf(place.module))?.icon;
   return (
     <motion.li
       animate={{ opacity: 1, y: 0 }}

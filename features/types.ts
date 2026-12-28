@@ -20,3 +20,6 @@ export interface AppModule {
   /** The module's own keys, for the shortcut sheet (?). Bind them with `useKeys`. */
   shortcuts?: { keys: string[]; label: string }[];
 }
+
+/** The module a stored item names, with ids that were renamed mapped to today's (Billing became Finance). */
+export const moduleIdOf = (id: string) => (id === "billing" ? "finance" : id);

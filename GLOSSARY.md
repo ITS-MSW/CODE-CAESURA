@@ -3,7 +3,7 @@
 ## Language
 
 **Module**:
-One area of the app (Dashboard, Members, Bookings, Billing, Settings): a folder under `features/`, its routes under `app/(app)/`, and an entry in `features/modules.ts`.
+One area of the app (Dashboard, Clients, Members, Bookings, Finance, Settings): a folder under `features/`, its routes under `app/(app)/`, and an entry in `features/modules.ts`.
 _Avoid_: page, section, plugin
 
 **Service**:
