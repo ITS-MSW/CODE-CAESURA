@@ -1,6 +1,7 @@
 import type * as React from "react";
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
+import { Toaster } from "@/components/base/toast";
 import { AppearanceScript } from "@/components/providers/appearance";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { SessionProvider } from "@/features/auth/session";
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           <SessionProvider>{children}</SessionProvider>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
