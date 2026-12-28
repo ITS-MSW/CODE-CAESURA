@@ -12,6 +12,7 @@ export const supportModule: AppModule = {
   shortcuts: [
     { keys: ["1"], label: "Requests" },
     { keys: ["2"], label: "Issues" },
+    { keys: ["3"], label: "Chat" },
     { keys: ["J", "K"], label: "Next or previous" },
     { keys: ["R"], label: "Reply to a request" },
     { keys: ["E"], label: "Close a request" },

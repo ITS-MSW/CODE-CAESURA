@@ -9,21 +9,23 @@ import { Kbd } from "@/components/base/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
+import { ChatView } from "./chat-view";
 import { IssuesView } from "./issues-view";
 import { RequestsView } from "./requests-view";
 
 const VIEWS = [
   { id: "requests", key: "1", label: "Requests", noun: null },
   { id: "issues", key: "2", label: "Issues", noun: "issue" },
+  { id: "chat", key: "3", label: "Chat", noun: null },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "requests";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { issues: "issue", requests: "request" } as const;
+const OPEN = { chat: "channel", issues: "issue", requests: "request" } as const;
 /** Kept beside a view's record, dropped with it. */
-const ALSO: string[] = [];
+const ALSO: string[] = ["thread"];
 /** A link that names a record but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
@@ -96,6 +98,14 @@ export function SupportScreen() {
 
   const onRequest = React.useCallback((id: string) => report("request", id), [report]);
   const onIssue = React.useCallback((id: string | null) => report("issue", id), [report]);
+  const onChannel = React.useCallback(
+    (id: string) => {
+      setParam("thread", null);
+      report("channel", id);
+    },
+    [report],
+  );
+  const onThread = React.useCallback((id: string | null) => setParam("thread", id), []);
 
   return (
     <div className="flex h-full flex-col">
@@ -120,6 +130,8 @@ export function SupportScreen() {
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "issues" ? (
           <IssuesView key={round} newAsked={newAsked} onNewTaken={takeNew} onOpen={onIssue} openId={asked} />
+        ) : view === "chat" ? (
+          <ChatView channelId={asked} key={round} onChannel={onChannel} onThread={onThread} threadId={params.get("thread")} />
         ) : (
           <RequestsView key={round} onOpen={onRequest} openId={asked} />
         )}
