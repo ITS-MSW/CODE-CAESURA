@@ -1,7 +1,7 @@
-import type { MemberProfileProps, RenewalSignal } from "@/components/screens/member-profile";
+import type { RenewalSignal } from "@/components/screens/member-profile";
 import { memberProfile } from "@/demo/screens/member-profile";
 import { hash } from "@/lib/names";
-import type { Member, MemberContact, Plan } from "./types";
+import type { Member, MemberContact, MemberProfileData, Plan } from "./types";
 
 /**
  * Builds the full profile of a member company from its directory record,
@@ -9,7 +9,7 @@ import type { Member, MemberContact, Plan } from "./types";
  * mock service uses this; a real backend returns the profile itself.
  */
 
-type Profile = Omit<MemberProfileProps, "className">;
+type Profile = MemberProfileData;
 
 const DAY = 86_400_000;
 const FIRST = ["Amara", "Jonas", "Mei", "Oskar", "Ingrid", "Rafael", "Sana", "Theo", "Lucía", "Emeka", "Hanne", "Kofi", "Priya", "Mateus", "Elif", "Noor", "Viktor", "Aiko", "Bruno", "Clara"];
@@ -107,7 +107,8 @@ export function buildProfile(member: Member, contact: MemberContact, staff: stri
   activity.push({ kind: "ticket", text: "Asked for a second monitor. Done the same day.", when: "Nov 14" });
 
   return {
-    activity,
+    // Ids from the entry itself, so a pin still finds it when entries come and go around it.
+    activity: activity.map((a) => ({ ...a, id: `e${hash(`${a.kind}:${a.text}`).toString(36)}` })),
     card: { brand, expired: late, last4, until: late ? "11/26" : `0${1 + Math.floor(rand() * 9)}/2${8 + Math.floor(rand() * 2)}` },
     checkIns: memberProfile.checkIns.map((week) => week.map((n) => Math.round(n * scale))),
     contact,

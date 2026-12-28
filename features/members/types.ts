@@ -1,5 +1,7 @@
-import type { DirectoryMember, MemberDirectoryProps } from "@/components/screens/member-directory";
-import type { MemberProfileProps } from "@/components/screens/member-profile";
+import type { DirectoryMember, DirectorySavedView, MemberDirectoryProps } from "@/components/screens/member-directory";
+import type { MemberProfileProps, MemberProfileTab } from "@/components/screens/member-profile";
+
+export type { MemberProfileTab };
 
 export const PLANS = ["Hot desk", "Dedicated desk", "Private office", "Virtual office"] as const;
 export type Plan = (typeof PLANS)[number];
@@ -14,13 +16,28 @@ export interface MemberContact {
   email: string;
 }
 
-/** Everything the directory needs: the members and who can own them. */
-export type MemberList = Omit<MemberDirectoryProps, "className">;
+/** Filters saved under a name, shown after the directory's built-in views. */
+export type SavedView = DirectorySavedView;
+
+/** Everything the directory needs: the members, who can own them and the saved views. */
+export type MemberList = Pick<MemberDirectoryProps, "currency" | "members" | "staff" | "you" | "today"> & { savedViews: SavedView[] };
+
+/** The profile's data, without its callbacks. */
+export type MemberProfileData = Pick<
+  MemberProfileProps,
+  "name" | "plan" | "location" | "memberSince" | "owner" | "staff" | "contact" | "desks" | "deskPrice" | "people" | "renewal" | "signals" | "invoices" | "card" | "activity" | "tags" | "checkIns"
+>;
+
+/** The renewal offer's desk count and what it would cost a month. */
+export interface ResizeOffer {
+  desks: number;
+  monthly: number;
+}
 
 /** One member, with its full profile and its neighbours in the list. */
 export interface MemberDetail {
   member: Member;
-  profile: Omit<MemberProfileProps, "className">;
+  profile: MemberProfileData;
   plans: readonly Plan[];
   prev?: { id: string; name: string };
   next?: { id: string; name: string };

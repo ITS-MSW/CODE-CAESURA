@@ -13,17 +13,22 @@ import { MemberFinder } from "./member-finder";
 import { membersService } from "./service";
 import type { InviteOptions, MemberList } from "./types";
 import { useKeys } from "@/lib/use-keys";
+import { useSave } from "./use-save";
 
 const load = () => Promise.all([membersService.list(), membersService.inviteOptions()]);
 
 export function MembersScreen() {
   const data = useResource(load);
-  return <ScreenState resource={data}>{([list, options]) => <Members list={list} options={options} />}</ScreenState>;
+  return <ScreenState resource={data}>{([list, options]) => <Members list={list} options={options} reload={data.reload} />}</ScreenState>;
 }
 
-/** The directory, with a bar to open a member's profile (O) and invite a company (I). */
-function Members({ list, options }: { list: MemberList; options: InviteOptions }) {
+/**
+ * The directory, saving owners, tags and views as they change, with a bar
+ * to open a member's profile by name (O) and invite a company (I).
+ */
+function Members({ list, options, reload }: { list: MemberList; options: InviteOptions; reload: () => void }) {
   const router = useRouter();
+  const save = useSave(reload);
   const [finding, setFinding] = React.useState(false);
   const [inviting, setInviting] = React.useState(false);
   useKeys({ i: () => setInviting(true), o: () => setFinding(true) }, finding || inviting);
@@ -48,7 +53,15 @@ function Members({ list, options }: { list: MemberList; options: InviteOptions }
           </TooltipContent>
         </Tooltip>
       </div>
-      <MemberDirectory {...list} className="min-h-0 flex-1 rounded-none border-0" />
+      <MemberDirectory
+        {...list}
+        className="min-h-0 flex-1 rounded-none border-0"
+        onOpen={(id) => router.push(`/members/${id}`)}
+        onOwnerChange={save(membersService.reassign)}
+        onRemoveView={save(membersService.removeView)}
+        onSaveView={save(membersService.saveView)}
+        onTagsChange={save(membersService.retag)}
+      />
       <MemberFinder members={list.members} onOpenChange={setFinding} open={finding} />
       <InviteDialog onInvited={(m) => router.push(`/members/${m.id}`)} onOpenChange={setInviting} open={inviting} options={options} />
     </div>

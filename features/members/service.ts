@@ -1,7 +1,20 @@
 import { memberDirectory as demo } from "@/demo/screens/member-directory";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { buildProfile, seedContact } from "./mock-profile";
-import { type InviteInput, type InviteOptions, type Member, type MemberContact, type MemberDetail, type MemberList, type MemberPatch, PLANS, type Plan } from "./types";
+import {
+  type InviteInput,
+  type InviteOptions,
+  type Member,
+  type MemberContact,
+  type MemberDetail,
+  type MemberList,
+  type MemberPatch,
+  type MemberProfileData,
+  PLANS,
+  type Plan,
+  type ResizeOffer,
+  type SavedView,
+} from "./types";
 
 /** What the members area needs from a backend. Swap `membersService` for a real one. */
 export interface MembersService {
@@ -16,15 +29,61 @@ export interface MembersService {
   invite(input: InviteInput): Promise<Member>;
   /** The choices the invite form offers. */
   inviteOptions(): Promise<InviteOptions>;
+
+  // The directory
+  /** Gives several members the same owner, all or none. */
+  reassign(ids: string[], owner: string): Promise<void>;
+  /** Sets each member's full tag list, all or none. */
+  retag(changes: { id: string; tags: string[] }[]): Promise<void>;
+  /** Keeps the directory's current filters under a name. */
+  saveView(view: SavedView): Promise<SavedView>;
+  removeView(id: string): Promise<void>;
+
+  // One member's profile
+  /** Pauses a person's badge, or turns it back on. */
+  setBadge(id: string, person: string, active: boolean): Promise<void>;
+  /** Makes one of the member's people the main contact. */
+  setMainContact(id: string, person: string): Promise<void>;
+  /** Adds a note to the activity, under the id the profile gave it. */
+  addNote(id: string, note: { id: string; text: string }): Promise<void>;
+  /** Pins an activity entry to the top, or unpins it. Pinned entries come first in the profile's activity. */
+  pinNote(id: string, entryId: string, pinned: boolean): Promise<void>;
+  /** Emails the contact about a late invoice, and logs it. */
+  sendReminder(id: string, invoiceId: string, email: string): Promise<void>;
+  /** Emails the contact a link to update an expired card, and logs it. */
+  sendCardLink(id: string, email: string): Promise<void>;
+  /** Takes back the latest card link. */
+  undoCardLink(id: string): Promise<void>;
+  /** Ticks a renewal signal's next step off, or opens it again, by the signal's label. */
+  setSignalDone(id: string, signal: string, done: boolean): Promise<void>;
+  /** Sets the desk count offered at renewal, or clears it. */
+  setResizeOffer(id: string, offer: ResizeOffer | null): Promise<void>;
 }
 
 type StoredMember = Member & { contact: MemberContact };
+
+/** What staff did on a profile, kept apart from the member record a backend would join it to. */
+interface ProfileRecord {
+  /** Who the member signs and pays through now, when it changed. */
+  mainContact?: string;
+  pausedBadges: string[];
+  /** Notes, reminders and card links, oldest first. `at` is an ISO time. */
+  log: { id: string; kind: "note" | "email"; text: string; at: string; card?: boolean }[];
+  pinned: string[];
+  doneSignals: string[];
+  offer: ResizeOffer | null;
+}
 
 const PRICES: { [P in Plan]: number } = { "Dedicated desk": 320, "Hot desk": 200, "Private office": 350, "Virtual office": 150 };
 const LOCATIONS = [...new Set(demo.members.map((m) => m.location))];
 const MAX_TAGS = 12;
 
 const store = createMockStore<StoredMember[]>("members", () => demo.members.map((m) => ({ ...m, contact: seedContact(m) })));
+const views = createMockStore<SavedView[]>("member-views", () => []);
+const profiles = createMockStore<Record<string, ProfileRecord>>("member-profiles", () => ({}));
+const FACETS = ["location", "plan", "status", "owner", "tags"] as const;
+const MAX_VIEWS = 20;
+const NO_RECORD: ProfileRecord = { doneSignals: [], log: [], offer: null, pausedBadges: [], pinned: [] };
 
 function strip(record: StoredMember): Member {
   const { contact, ...member } = record;
@@ -53,6 +112,60 @@ function cleanTags(tags: string[]): string[] {
   return out;
 }
 
+function changeProfile(id: string, change: (record: ProfileRecord) => ProfileRecord) {
+  profiles.update((all) => ({ ...all, [id]: change(all[id] ?? NO_RECORD) }));
+}
+
+/** When a log entry happened, the way the profile words its own. */
+function when(at: string) {
+  const then = new Date(at);
+  const ago = Date.now() - then.getTime();
+  if (ago < 60_000) return "Just now";
+  if (then.toDateString() === new Date().toDateString()) return "Today";
+  return then.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+}
+
+/** The profile built from the member record, with what staff did on it on top. */
+function profileOf(record: StoredMember): MemberProfileData {
+  const built = buildProfile(strip(record), record.contact, demo.staff, demo.today, PRICES);
+  const saved = profiles.read()[record.id] ?? NO_RECORD;
+  const main = saved.mainContact && built.people.find((p) => p.name === saved.mainContact);
+  const logged = saved.log.toReversed().map(({ id, kind, text, at }) => ({ id, kind, text, when: when(at) }));
+  // The profile can't be told what is pinned yet, so pinned entries come first.
+  const activity = [...logged, ...built.activity].toSorted((a, b) => Number(saved.pinned.includes(b.id ?? "")) - Number(saved.pinned.includes(a.id ?? "")));
+  return { ...built, activity, contact: main ? { email: emailFor(main.name, record.contact.email), name: main.name, role: main.role } : built.contact };
+}
+
+/** A colleague's address on the domain the member's contact already uses. */
+function emailFor(name: string, sample: string) {
+  const local = name.split(" ")[0]?.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "") || "contact";
+  return `${local}@${sample.split("@")[1] ?? "member.com"}`;
+}
+
+function person(record: StoredMember, name: string) {
+  const found = profileOf(record).people.find((p) => p.name === name);
+  if (!found) throw new Error(`${name} doesn't work at ${record.name}.`);
+  return found;
+}
+
+function checkView(view: SavedView, others: SavedView[]): SavedView {
+  const name = view.name.trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("Give the view a name.");
+  if (name.length > 40) throw new Error("Keep view names under 40 characters.");
+  if (!/^[\w-]{1,40}$/.test(view.id)) throw new Error("That view has no usable id.");
+  if (others.some((v) => v.id === view.id)) throw new Error("That view is already saved.");
+  if (others.some((v) => v.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a view called “${name}”.`);
+  if (others.length >= MAX_VIEWS) throw new Error(`Keep up to ${MAX_VIEWS} views. Remove one first.`);
+  const filters = Object.fromEntries(
+    FACETS.map((f) => {
+      const values = view.filters[f] ?? [];
+      if (!Array.isArray(values) || values.some((v) => typeof v !== "string")) throw new Error("That view's filters can't be read.");
+      return [f, [...new Set(values)]];
+    }),
+  ) as SavedView["filters"];
+  return { filters, id: view.id, name, ...(view.soon && { soon: true }) };
+}
+
 export const membersService: MembersService = {
   get: async (id) => {
     await latency();
@@ -67,7 +180,7 @@ export const membersService: MembersService = {
       next: next && { id: next.id, name: next.name },
       plans: PLANS,
       prev: prev && { id: prev.id, name: prev.name },
-      profile: buildProfile(strip(record), record.contact, demo.staff, demo.today, PRICES),
+      profile: profileOf(record),
     };
   },
   invite: async (input) => {
@@ -108,12 +221,16 @@ export const membersService: MembersService = {
   },
   list: async () => {
     await latency();
-    return { ...demo, members: store.read().map(strip) };
+    return { currency: demo.currency, members: store.read().map(strip), savedViews: views.read(), staff: demo.staff, today: demo.today, you: demo.you };
   },
   remove: async (id) => {
     await latency();
     find(id);
     store.update((all) => all.filter((m) => m.id !== id));
+    profiles.update(({ [id]: gone, ...rest }) => {
+      void gone;
+      return rest;
+    });
   },
   update: async (id, patch) => {
     await latency();
@@ -130,5 +247,98 @@ export const membersService: MembersService = {
     };
     store.update((all) => all.map((m) => (m.id === id ? next : m)));
     return strip(next);
+  },
+  // The directory
+  reassign: async (ids, owner) => {
+    await latency();
+    if (!demo.staff.includes(owner)) throw new Error("Pick an owner from the team.");
+    const all = store.read();
+    const missing = ids.filter((id) => !all.some((m) => m.id === id));
+    if (missing.length) throw new Error(missing.length === 1 ? "That member no longer exists." : `${missing.length} of those members no longer exist.`);
+    store.write(all.map((m) => (ids.includes(m.id) ? { ...m, owner } : m)));
+  },
+  retag: async (changes) => {
+    await latency();
+    const clean = new Map(changes.map((c) => [find(c.id).id, cleanTags(c.tags)]));
+    store.update((all) => all.map((m) => (clean.has(m.id) ? { ...m, tags: clean.get(m.id) ?? m.tags } : m)));
+  },
+  removeView: async (id) => {
+    await latency();
+    if (!views.read().some((v) => v.id === id)) throw new Error("That view was already removed.");
+    views.update((all) => all.filter((v) => v.id !== id));
+  },
+  saveView: async (view) => {
+    await latency();
+    const saved = checkView(view, views.read());
+    views.update((all) => [...all, saved]);
+    return saved;
+  },
+
+  // One member's profile
+  addNote: async (id, note) => {
+    await latency();
+    find(id);
+    const text = note.text.trim();
+    if (!text) throw new Error("Write something in the note.");
+    if (text.length > 2000) throw new Error("Keep notes under 2,000 characters.");
+    if ((profiles.read()[id]?.log ?? []).some((e) => e.id === note.id)) throw new Error("That note is already saved.");
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: note.id, kind: "note", text }] }));
+  },
+  pinNote: async (id, entryId, pinned) => {
+    await latency();
+    find(id);
+    // The profile names entries it adds itself (a reminder, say), so an id the activity doesn't hold yet is still kept.
+    if (!/^[\w-]{1,60}$/.test(entryId)) throw new Error("That entry can't be pinned.");
+    if (pinned && (profiles.read()[id]?.pinned.length ?? 0) >= 20) throw new Error("Pin up to 20 entries.");
+    changeProfile(id, (r) => ({ ...r, pinned: pinned ? [...new Set([...r.pinned, entryId])] : r.pinned.filter((p) => p !== entryId) }));
+  },
+  sendCardLink: async (id, email) => {
+    await latency();
+    const record = find(id);
+    if (!profileOf(record).card.expired) throw new Error("Their card hasn't expired.");
+    const to = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) throw new Error("That contact has no valid email address.");
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), card: true, id: `card-${Date.now().toString(36)}`, kind: "email", text: `Card update link sent to ${to}.` }] }));
+  },
+  sendReminder: async (id, invoiceId, email) => {
+    await latency();
+    const record = find(id);
+    const invoice = profileOf(record).invoices.find((i) => i.id === invoiceId);
+    if (!invoice) throw new Error(`${invoiceId} isn't one of ${record.name}'s invoices.`);
+    if (invoice.status !== "late") throw new Error(`${invoiceId} isn't late.`);
+    const to = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) throw new Error("That contact has no valid email address.");
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: `rem-${invoiceId}-${Date.now().toString(36)}`, kind: "email", text: `Reminder for ${invoiceId} sent to ${to}.` }] }));
+  },
+  setBadge: async (id, name, active) => {
+    await latency();
+    person(find(id), name);
+    changeProfile(id, (r) => ({ ...r, pausedBadges: active ? r.pausedBadges.filter((p) => p !== name) : [...new Set([...r.pausedBadges, name])] }));
+  },
+  setMainContact: async (id, name) => {
+    await latency();
+    person(find(id), name);
+    changeProfile(id, (r) => ({ ...r, mainContact: name }));
+  },
+  setResizeOffer: async (id, offer) => {
+    await latency();
+    const record = find(id);
+    if (offer && (!Number.isInteger(offer.desks) || offer.desks < 1 || offer.desks > record.seats[1])) throw new Error(`Offer between 1 and ${record.seats[1]} desks.`);
+    if (offer && (!Number.isFinite(offer.monthly) || offer.monthly < 0)) throw new Error("The offer needs a monthly price.");
+    changeProfile(id, (r) => ({ ...r, offer: offer && { desks: offer.desks, monthly: Math.round(offer.monthly) } }));
+  },
+  setSignalDone: async (id, signal, done) => {
+    await latency();
+    const record = find(id);
+    if (done && !profileOf(record).signals.some((s) => s.label === signal)) throw new Error("That signal no longer applies.");
+    changeProfile(id, (r) => ({ ...r, doneSignals: done ? [...new Set([...r.doneSignals, signal])] : r.doneSignals.filter((s) => s !== signal) }));
+  },
+  undoCardLink: async (id) => {
+    await latency();
+    find(id);
+    const log = profiles.read()[id]?.log ?? [];
+    const last = log.findLast((e) => e.card);
+    if (!last) throw new Error("No card link to take back.");
+    changeProfile(id, (r) => ({ ...r, log: r.log.filter((e) => e.id !== last.id) }));
   },
 };
