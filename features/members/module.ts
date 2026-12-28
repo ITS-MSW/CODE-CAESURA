@@ -1,4 +1,16 @@
 import { UsersIcon } from "@/components/base/icons";
 import type { AppModule } from "@/features/types";
 
-export const membersModule: AppModule = { href: "/members", icon: UsersIcon, id: "members", key: "m", keywords: ["companies", "customers", "directory", "accounts", "invite"], label: "Members", shortcuts: [{ keys: ["I"], label: "Invite a member" }, { keys: ["O"], label: "Find a member" }, { keys: ["J"], label: "Next member" }, { keys: ["K"], label: "Previous member" }] };
+export const membersModule: AppModule = {
+  href: "/members",
+  icon: UsersIcon,
+  id: "members",
+  key: "m",
+  keywords: ["companies", "customers", "directory", "accounts", "invite"],
+  label: "Members",
+  shortcuts: [
+    { keys: ["I"], label: "Invite a member" },
+    { keys: ["J"], label: "Next member" },
+    { keys: ["K"], label: "Previous member" },
+  ],
+};

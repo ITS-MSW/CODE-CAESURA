@@ -25,7 +25,7 @@ export type MemberList = Pick<MemberDirectoryProps, "currency" | "members" | "st
 /** The profile's data, without its callbacks. */
 export type MemberProfileData = Pick<
   MemberProfileProps,
-  "name" | "plan" | "location" | "memberSince" | "owner" | "staff" | "contact" | "desks" | "deskPrice" | "people" | "renewal" | "signals" | "invoices" | "card" | "activity" | "tags" | "checkIns"
+  "name" | "plan" | "location" | "memberSince" | "owner" | "staff" | "contact" | "desks" | "deskPrice" | "people" | "renewal" | "signals" | "invoices" | "card" | "activity" | "tags" | "checkIns" | "cardLinkSent" | "resizeOffer"
 >;
 
 /** The renewal offer's desk count and what it would cost a month. */

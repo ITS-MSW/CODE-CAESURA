@@ -1,4 +1,5 @@
 import { memberDirectory as demo } from "@/demo/screens/member-directory";
+import { authService } from "@/features/auth/service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { buildProfile, seedContact } from "./mock-profile";
 import {
@@ -46,7 +47,7 @@ export interface MembersService {
   setMainContact(id: string, person: string): Promise<void>;
   /** Adds a note to the activity, under the id the profile gave it. */
   addNote(id: string, note: { id: string; text: string }): Promise<void>;
-  /** Pins an activity entry to the top, or unpins it. Pinned entries come first in the profile's activity. */
+  /** Pins a note to the top of the activity, or unpins it. */
   pinNote(id: string, entryId: string, pinned: boolean): Promise<void>;
   /** Emails the contact about a late invoice, and logs it. */
   sendReminder(id: string, invoiceId: string, email: string): Promise<void>;
@@ -67,8 +68,8 @@ interface ProfileRecord {
   /** Who the member signs and pays through now, when it changed. */
   mainContact?: string;
   pausedBadges: string[];
-  /** Notes, reminders and card links, oldest first. `at` is an ISO time. */
-  log: { id: string; kind: "note" | "email"; text: string; at: string; card?: boolean }[];
+  /** Notes, reminders and card links, oldest first. `at` is an ISO time; `who` is the person signed in when it was made. */
+  log: { id: string; kind: "note" | "email"; text: string; at: string; who?: string; card?: boolean; invoice?: string }[];
   pinned: string[];
   doneSignals: string[];
   offer: ResizeOffer | null;
@@ -125,15 +126,33 @@ function when(at: string) {
   return then.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
-/** The profile built from the member record, with what staff did on it on top. */
+/** The invoice a logged reminder was about; entries kept before `invoice` was stored carry it in their id. */
+function remindedInvoice(entry: ProfileRecord["log"][number]): string[] {
+  const invoice = entry.invoice ?? /^rem-(.+)-[a-z0-9]+$/.exec(entry.id)?.[1];
+  return invoice ? [invoice] : [];
+}
+
+/** Who is signed in, the way a backend would know the author of a change. */
+const author = () => authService.current()?.user.name;
+
+/** The profile built from the member record, with what staff did on it on top, so it opens as it was left. */
 function profileOf(record: StoredMember): MemberProfileData {
   const built = buildProfile(strip(record), record.contact, demo.staff, demo.today, PRICES);
   const saved = profiles.read()[record.id] ?? NO_RECORD;
+  const me = author();
   const main = saved.mainContact && built.people.find((p) => p.name === saved.mainContact);
-  const logged = saved.log.toReversed().map(({ id, kind, text, at }) => ({ id, kind, text, when: when(at) }));
-  // The profile can't be told what is pinned yet, so pinned entries come first.
-  const activity = [...logged, ...built.activity].toSorted((a, b) => Number(saved.pinned.includes(b.id ?? "")) - Number(saved.pinned.includes(a.id ?? "")));
-  return { ...built, activity, contact: main ? { email: emailFor(main.name, record.contact.email), name: main.name, role: main.role } : built.contact };
+  const logged = saved.log.toReversed().map(({ id, kind, text, at, who }) => ({ id, kind, text, when: when(at), ...(who && { who: who === me ? "You" : who }) }));
+  const reminded = new Set(saved.log.flatMap(remindedInvoice));
+  return {
+    ...built,
+    activity: [...logged, ...built.activity].map((a) => (saved.pinned.includes(a.id ?? "") ? { ...a, pinned: true } : a)),
+    cardLinkSent: saved.log.some((e) => e.card),
+    contact: main ? { email: emailFor(main.name, record.contact.email), name: main.name, role: main.role } : built.contact,
+    invoices: built.invoices.map((i) => (reminded.has(i.id) ? { ...i, reminded: true } : i)),
+    people: built.people.map((p) => (saved.pausedBadges.includes(p.name) ? { ...p, active: false } : p)),
+    resizeOffer: saved.offer,
+    signals: built.signals.map((sig) => (saved.doneSignals.includes(sig.label) ? { ...sig, done: true } : sig)),
+  };
 }
 
 /** A colleague's address on the domain the member's contact already uses. */
@@ -282,14 +301,14 @@ export const membersService: MembersService = {
     if (!text) throw new Error("Write something in the note.");
     if (text.length > 2000) throw new Error("Keep notes under 2,000 characters.");
     if ((profiles.read()[id]?.log ?? []).some((e) => e.id === note.id)) throw new Error("That note is already saved.");
-    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: note.id, kind: "note", text }] }));
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: note.id, kind: "note", text, who: author() }] }));
   },
   pinNote: async (id, entryId, pinned) => {
     await latency();
-    find(id);
-    // The profile names entries it adds itself (a reminder, say), so an id the activity doesn't hold yet is still kept.
-    if (!/^[\w-]{1,60}$/.test(entryId)) throw new Error("That entry can't be pinned.");
-    if (pinned && (profiles.read()[id]?.pinned.length ?? 0) >= 20) throw new Error("Pin up to 20 entries.");
+    const record = find(id);
+    // Notes are saved before a pin on them (the save queue keeps order), so the note is always there to find.
+    if (pinned && !profileOf(record).activity.some((a) => a.id === entryId && a.kind === "note")) throw new Error("Only notes can be pinned.");
+    if (pinned && (profiles.read()[id]?.pinned.length ?? 0) >= 20) throw new Error("Pin up to 20 notes.");
     changeProfile(id, (r) => ({ ...r, pinned: pinned ? [...new Set([...r.pinned, entryId])] : r.pinned.filter((p) => p !== entryId) }));
   },
   sendCardLink: async (id, email) => {
@@ -298,7 +317,7 @@ export const membersService: MembersService = {
     if (!profileOf(record).card.expired) throw new Error("Their card hasn't expired.");
     const to = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) throw new Error("That contact has no valid email address.");
-    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), card: true, id: `card-${Date.now().toString(36)}`, kind: "email", text: `Card update link sent to ${to}.` }] }));
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), card: true, id: `card-${Date.now().toString(36)}`, kind: "email", text: `Card update link sent to ${to}.`, who: author() }] }));
   },
   sendReminder: async (id, invoiceId, email) => {
     await latency();
@@ -306,9 +325,10 @@ export const membersService: MembersService = {
     const invoice = profileOf(record).invoices.find((i) => i.id === invoiceId);
     if (!invoice) throw new Error(`${invoiceId} isn't one of ${record.name}'s invoices.`);
     if (invoice.status !== "late") throw new Error(`${invoiceId} isn't late.`);
+    if (invoice.reminded) throw new Error(`A reminder for ${invoiceId} already went out.`);
     const to = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) throw new Error("That contact has no valid email address.");
-    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: `rem-${invoiceId}-${Date.now().toString(36)}`, kind: "email", text: `Reminder for ${invoiceId} sent to ${to}.` }] }));
+    changeProfile(id, (r) => ({ ...r, log: [...r.log, { at: new Date().toISOString(), id: `rem-${invoiceId}-${Date.now().toString(36)}`, invoice: invoiceId, kind: "email", text: `Reminder for ${invoiceId} sent to ${to}.`, who: author() }] }));
   },
   setBadge: async (id, name, active) => {
     await latency();
