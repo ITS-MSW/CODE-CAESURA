@@ -1,7 +1,7 @@
 import type { FinanceDashboardProps } from "@/components/screens/finance-dashboard";
 import type { InvoiceEditorProps } from "@/components/screens/invoice-editor";
 import type { Payment, PaymentDispute, PaymentRefund, PaymentRetry, PaymentsProps } from "@/components/screens/payments";
-import type { Receivable, ReceivablesProps } from "@/components/screens/receivables";
+import type { PlanInstallment, Receivable, ReceivablesProps, ReminderTone } from "@/components/screens/receivables";
 import { financeDashboard } from "@/demo/screens/finance-dashboard";
 import { invoiceEditor } from "@/demo/screens/invoice-editor";
 import { payments as paymentsDemo } from "@/demo/screens/payments";
@@ -34,9 +34,20 @@ export interface BillingService {
   /** Records receipts sent for these payments. */
   sendReceipts(ids: string[]): Promise<void>;
   receivables(): Promise<ReceivablesData>;
-  markPaid(id: string): Promise<Receivable>;
-  /** Records a reminder sent today to the invoice's contact. */
-  remind(id: string): Promise<Receivable>;
+  /** Records reminders sent today; tone is the one picked for a single invoice, none for a bulk send. */
+  remind(ids: string[], tone?: ReminderTone): Promise<Receivable[]>;
+  /** Records a payment on an invoice, whole or part; paying what is left closes it. */
+  recordPayment(id: string, amount: number): Promise<Receivable>;
+  /** Splits what is still owed into a payment plan. */
+  plan(id: string, installments: PlanInstallment[]): Promise<Receivable>;
+  /** Marks an invoice disputed, with the reason. */
+  dispute(id: string, reason: string): Promise<Receivable>;
+  /** Ends a dispute and opens the invoice again. */
+  resolveDispute(id: string): Promise<Receivable>;
+  /** Writes off what is still owed as a loss. */
+  writeOff(id: string, amount: number): Promise<Receivable>;
+  /** Puts invoices back exactly as given, as undo does. */
+  restore(invoices: Receivable[]): Promise<void>;
   /** Recurring revenue month by month, and the biggest payers. */
   revenue(): Promise<RevenueData>;
   /** What a new invoice starts from: members, catalog, and numbers that run on from every invoice issued. */
@@ -47,7 +58,10 @@ export interface BillingService {
 type PaymentsState = PaymentsData & { receipts?: Record<string, string[]> };
 
 const paymentsStore = createMockStore<PaymentsState>("billing:payments", () => paymentsDemo);
-const receivablesStore = createMockStore<ReceivablesData>("billing:receivables", () => receivablesDemo);
+/** Payment plans, by invoice, beside what the screen shows. */
+type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallment[]> };
+
+const receivablesStore = createMockStore<ReceivablesState>("billing:receivables", () => receivablesDemo);
 const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
 const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => invoiceEditor);
 
@@ -76,21 +90,36 @@ function changePayment(id: string, change: (p: Payment) => Payment) {
 
 const sameRefund = (a: PaymentRefund, b: PaymentRefund) => a.amount === b.amount && a.at === b.at && a.reason === b.reason;
 
-function changeReceivable(id: string, change: (r: Receivable, today: string) => Receivable) {
-  let next: Receivable | undefined;
-  receivablesStore.update((data) => ({
-    ...data,
-    invoices: data.invoices.map((r) => {
-      if (r.id !== id) return r;
-      next = change(r, data.today);
-      return next;
-    }),
-  }));
-  if (!next) throw new Error(`No invoice ${id}`);
+const owedOn = (r: Receivable) => r.amount - (r.paid ?? 0);
+const isClosed = (r: Receivable) => r.status === "paid" || r.status === "written-off";
+/** Amounts as the receivables screen writes them: sign first, whole units. */
+const whole = (currency: string, n: number) => `${currency}${Math.round(n).toLocaleString("en-US")}`;
+const TONE_TEXT: Record<ReminderTone, string> = { final: "Final notice sent", firm: "Firm reminder sent", friendly: "Friendly reminder sent" };
+
+function findReceivable(id: string) {
+  const invoice = receivablesStore.read().invoices.find((r) => r.id === id);
+  if (!invoice) throw new Error(`No invoice ${id}`);
+  return invoice;
+}
+
+/** Changes one open invoice and adds what happened to its history, dated today. */
+function changeReceivable(id: string, change: (r: Receivable, data: ReceivablesState) => Receivable, event?: (r: Receivable, data: ReceivablesState) => string) {
+  const current = findReceivable(id);
+  const data = receivablesStore.read();
+  if (isClosed(current)) throw new Error(`${current.number} is closed`);
+  const changed = change(current, data);
+  const text = event?.(current, data);
+  const next: Receivable = text ? { ...changed, history: [...(current.history ?? []), { text, when: shortDate(data.today) }] } : changed;
+  receivablesStore.update((all) => ({ ...all, invoices: all.invoices.map((r) => (r.id === id ? next : r)) }));
   return next;
 }
 
 export const billingService: BillingService = {
+  dispute: async (id, reason) => {
+    await latency();
+    if (!reason.trim()) throw new Error("Pick why it is disputed");
+    return changeReceivable(id, (r) => ({ ...r, note: reason.trim(), status: "disputed" }), () => `Disputed: ${reason.trim().toLowerCase()}`);
+  },
   invoiceDraft: async () => {
     await latency();
     const draft = invoiceStore.read();
@@ -102,14 +131,6 @@ export const billingService: BillingService = {
       sequence: { ...draft.sequence, next: nextInRun(draft.sequence, used) },
       used,
     };
-  },
-  markPaid: async (id) => {
-    await latency();
-    return changeReceivable(id, (r) => {
-      if (r.status === "paid") throw new Error(`${r.number} is already paid`);
-      if (r.status === "written-off") throw new Error(`${r.number} was written off`);
-      return { ...r, status: "paid" };
-    });
   },
   payment: async (id) => {
     await latency();
@@ -127,6 +148,73 @@ export const billingService: BillingService = {
     paymentsStore.write({ ...rest, payments: [settled, ...rest.payments] });
     return { ...shown, incoming };
   },
+  plan: async (id, installments) => {
+    await latency();
+    const current = findReceivable(id);
+    if (current.status === "disputed") throw new Error(`Resolve the dispute on ${current.number} first`);
+    if (installments.length < 2) throw new Error("A plan needs at least two payments");
+    if (installments.some((x) => !(x.amount > 0))) throw new Error("Every payment in a plan has to be above zero");
+    if (Math.round(installments.reduce((n, x) => n + x.amount, 0)) !== Math.round(owedOn(current))) throw new Error(`The plan has to add up to what is owed on ${current.number}`);
+    const next = changeReceivable(id, (r) => ({ ...r, status: "plan" }), () => `Plan: ${installments.length} monthly payments from ${installments[0]?.due}`);
+    receivablesStore.update((data) => ({ ...data, plans: { ...data.plans, [id]: installments } }));
+    return next;
+  },
+  receivables: async () => {
+    await latency();
+    const { plans: _, ...shown } = receivablesStore.read();
+    return shown;
+  },
+  recordPayment: async (id, amount) => {
+    await latency();
+    const current = findReceivable(id);
+    const left = owedOn(current);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
+    if (amount > left) throw new Error(`Only ${whole(receivablesStore.read().currency, left)} is left on ${current.number}`);
+    return changeReceivable(
+      id,
+      (r) => ({ ...r, paid: (r.paid ?? 0) + amount, status: amount >= left ? "paid" : r.status }),
+      (_, data) => `Paid ${whole(data.currency, amount)}`,
+    );
+  },
+  refund: async (id, refund) => {
+    await latency();
+    const { currency } = paymentsStore.read();
+    const { amount, reason } = refund;
+    return changePayment(id, (payment) => {
+      if (payment.status !== "succeeded") throw new Error("Only paid payments can be refunded");
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
+      const left = cents(payment.amount - refundedOf(payment));
+      if (left <= 0) throw new Error("This payment is already fully refunded");
+      if (cents(amount) > left) throw new Error(`That is more than the ${euros(currency, left)} left to refund`);
+      if (!reason.trim()) throw new Error("Give a reason for the refund");
+      return { ...payment, refunds: [...(payment.refunds ?? []), { ...refund, amount: cents(amount), reason: reason.trim() }] };
+    });
+  },
+  remind: async (ids, tone) => {
+    await latency();
+    const rows = ids.map(findReceivable);
+    const blocked = rows.find((r) => isClosed(r) || (!tone && r.status === "disputed"));
+    if (blocked) throw new Error(isClosed(blocked) ? `${blocked.number} is closed` : `${blocked.number} is disputed`);
+    return rows.map((r) => {
+      const today = shortDate(receivablesStore.read().today);
+      return changeReceivable(r.id, (x) => ({ ...x, reminded: today }), () => (tone ? TONE_TEXT[tone] : "Reminder sent"));
+    });
+  },
+  resolveDispute: async (id) => {
+    await latency();
+    if (findReceivable(id).status !== "disputed") throw new Error("That invoice is not disputed");
+    return changeReceivable(id, (r) => ({ ...r, note: undefined, status: "open" }), () => "Dispute resolved");
+  },
+  restore: async (invoices) => {
+    await latency();
+    const missing = invoices.find((x) => !receivablesStore.read().invoices.some((r) => r.id === x.id));
+    if (missing) throw new Error(`No invoice ${missing.id}`);
+    receivablesStore.update((data) => {
+      const plans = { ...data.plans };
+      for (const x of invoices) if (x.status !== "plan") delete plans[x.id];
+      return { ...data, invoices: data.invoices.map((r) => invoices.find((x) => x.id === r.id) ?? r), plans };
+    });
+  },
   retry: async (id, result) => {
     await latency();
     return changePayment(id, (p) => {
@@ -134,6 +222,10 @@ export const billingService: BillingService = {
       if (!result.ok) return p;
       return { ...p, failure: undefined, fee: result.fee, payout: result.payout, status: "succeeded" };
     });
+  },
+  revenue: async () => {
+    await latency();
+    return revenueStore.read();
   },
   sendCardLink: async (id) => {
     await latency();
@@ -171,33 +263,10 @@ export const billingService: BillingService = {
       return { ...p, dispute };
     });
   },
-  receivables: async () => {
+  writeOff: async (id, amount) => {
     await latency();
-    return receivablesStore.read();
-  },
-  refund: async (id, refund) => {
-    await latency();
-    const { currency } = paymentsStore.read();
-    const { amount, reason } = refund;
-    return changePayment(id, (payment) => {
-      if (payment.status !== "succeeded") throw new Error("Only paid payments can be refunded");
-      if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
-      const left = cents(payment.amount - refundedOf(payment));
-      if (left <= 0) throw new Error("This payment is already fully refunded");
-      if (cents(amount) > left) throw new Error(`That is more than the ${euros(currency, left)} left to refund`);
-      if (!reason.trim()) throw new Error("Give a reason for the refund");
-      return { ...payment, refunds: [...(payment.refunds ?? []), { ...refund, amount: cents(amount), reason: reason.trim() }] };
-    });
-  },
-  remind: async (id) => {
-    await latency();
-    return changeReceivable(id, (r, today) => {
-      if (r.status === "paid" || r.status === "written-off") throw new Error(`${r.number} is closed`);
-      return { ...r, reminded: shortDate(today) };
-    });
-  },
-  revenue: async () => {
-    await latency();
-    return revenueStore.read();
+    const current = findReceivable(id);
+    if (Math.round(amount) !== Math.round(owedOn(current))) throw new Error(`What is owed on ${current.number} changed; open it again`);
+    return changeReceivable(id, (r) => ({ ...r, status: "written-off" }));
   },
 };

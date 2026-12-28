@@ -46,22 +46,41 @@ function PaymentsView({ openId }: { openId?: string }) {
           {...data}
           className={FILL}
           initialPaymentId={openId}
-          onDisputeChange={(id, dispute) => save(billingService.updateDispute(id, dispute))}
-          onRefund={(id, refund) => save(billingService.refund(id, refund))}
-          onRefundUndo={(id, refund) => save(billingService.undoRefund(id, refund))}
-          onRetry={(id, result) => save(billingService.retry(id, result))}
+          onDisputeChange={(id, dispute) => save(() => billingService.updateDispute(id, dispute))}
+          onRefund={(id, refund) => save(() => billingService.refund(id, refund))}
+          onRefundUndo={(id, refund) => save(() => billingService.undoRefund(id, refund))}
+          onRetry={(id, result) => save(() => billingService.retry(id, result))}
           onSelect={(id) => setParam(OPEN.payments, id)}
-          onSendCardLink={(id) => save(billingService.sendCardLink(id))}
-          onSendReceipts={(ids) => save(billingService.sendReceipts(ids))}
+          onSendCardLink={(id) => save(() => billingService.sendCardLink(id))}
+          onSendReceipts={(ids) => save(() => billingService.sendReceipts(ids))}
         />
       )}
     </ScreenState>
   );
 }
 
-function ReceivablesView() {
+function ReceivablesView({ openId }: { openId?: string }) {
   const resource = useResource(loadReceivables);
-  return <ScreenState resource={resource}>{(data) => <Receivables {...data} className={FILL} />}</ScreenState>;
+  const save = useSaver(resource.reload);
+  return (
+    <ScreenState resource={resource}>
+      {(data) => (
+        <Receivables
+          {...data}
+          className={FILL}
+          initialInvoiceId={openId}
+          onDispute={(id, reason) => save(() => billingService.dispute(id, reason))}
+          onPlan={(id, installments) => save(() => billingService.plan(id, installments))}
+          onRecordPayment={(id, amount) => save(() => billingService.recordPayment(id, amount))}
+          onRemind={(ids, tone) => save(() => billingService.remind(ids, tone))}
+          onResolveDispute={(id) => save(() => billingService.resolveDispute(id))}
+          onSelect={(id) => setParam(OPEN.receivables, id)}
+          onUndo={(invoices) => save(() => billingService.restore(invoices))}
+          onWriteOff={(id, amount) => save(() => billingService.writeOff(id, amount))}
+        />
+      )}
+    </ScreenState>
+  );
 }
 
 function RevenueView() {
@@ -132,7 +151,7 @@ export function BillingScreen() {
         </Button>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
-        {view === "payments" ? <PaymentsView openId={params.get(OPEN.payments) ?? undefined} /> : view === "receivables" ? <ReceivablesView /> : <RevenueView />}
+        {view === "payments" ? <PaymentsView openId={params.get(OPEN.payments) ?? undefined} /> : view === "receivables" ? <ReceivablesView openId={params.get(OPEN.receivables) ?? undefined} /> : <RevenueView />}
       </ContentSwap>
     </div>
   );
