@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
-import { ArrowLeftIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, Trash2Icon } from "@/components/base/icons";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
+import { ArrowLeftIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, Trash2Icon, UndoIcon } from "@/components/base/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/base/select";
 import { Spinner } from "@/components/base/spinner";
 import { toast } from "@/components/base/toast";
@@ -14,26 +15,21 @@ import { MemberProfile, type MemberProfileTab } from "@/components/screens/membe
 import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
-import { useSave } from "@/lib/use-saver";
+import { setParam, useSave } from "@/lib/use-saver";
 import { membersService } from "./service";
-import type { MemberDetail, Plan, ResizeOffer } from "./types";
+import type { Member, MemberDetail, Plan, ResizeOffer } from "./types";
 
 const TABS = new Set<string>(["overview", "people", "activity", "billing"] satisfies MemberProfileTab[]);
 const isTab = (value: string | null): value is MemberProfileTab => value !== null && TABS.has(value);
 
-/** Keeps the open tab in `?tab=`. The native history API keeps useSearchParams in sync without a round trip. */
-function showTab(tab: MemberProfileTab) {
-  const url = new URL(window.location.href);
-  if (tab === "overview") url.searchParams.delete("tab");
-  else url.searchParams.set("tab", tab);
-  window.history.replaceState(null, "", url);
-}
+/** Keeps the open tab in `?tab=`. */
+const showTab = (tab: MemberProfileTab) => setParam("tab", tab === "overview" ? null : tab);
 
 export function MemberDetailScreen({ id }: { id: string }) {
   const load = React.useCallback(() => membersService.get(id), [id]);
   const detail = useResource(load);
   return (
-    <ScreenState resource={detail}>{(found) => (found ? <MemberDetailView initial={found} key={found.member.id} reload={detail.reload} /> : <MemberNotFound id={id} />)}</ScreenState>
+    <ScreenState resource={detail}>{(found) => (found ? <MemberDetailView initial={found} key={found.member.id} reload={detail.reload} /> : <MemberNotFound id={id} onBroughtBack={detail.reload} />)}</ScreenState>
   );
 }
 
@@ -198,21 +194,67 @@ function Step({ label, onClick, shortcut, children }: { label?: string; onClick:
   );
 }
 
-function MemberNotFound({ id }: { id: string }) {
-  const load = React.useCallback(() => membersService.list(), []);
-  const list = useResource(load);
+const loadMissing = (id: string) => Promise.all([membersService.findRemoved(id), membersService.list()]);
+
+/** A member that was removed can be brought back from its own address; any other unknown id gets the not-found page. */
+function MemberNotFound({ id, onBroughtBack }: { id: string; onBroughtBack: () => void }) {
+  const load = React.useCallback(() => loadMissing(id), [id]);
+  const missing = useResource(load);
+  return <ScreenState resource={missing}>{([gone, list]) => (gone ? <Removed member={gone} onBroughtBack={onBroughtBack} /> : <NoSuchMember id={id} members={list.members} />)}</ScreenState>;
+}
+
+function Removed({ member, onBroughtBack }: { member: Member; onBroughtBack: () => void }) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const bringBack = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await membersService.restore(member.id);
+      onBroughtBack();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't bring them back.");
+      setBusy(false);
+    }
+  };
   return (
-    <ScreenState resource={list}>
-      {({ members }) => (
-        <div className="grid min-h-full place-items-center p-6">
-          <NotFound
-            className="w-full max-w-lg"
-            homeHref="/dashboard"
-            pages={[{ path: "/members", title: "Members" }, ...members.map((m) => ({ path: `/members/${m.id}`, title: m.name }))]}
-            path={`/members/${id}`}
-          />
+    <Empty className="h-full">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Trash2Icon />
+        </EmptyMedia>
+        <EmptyTitle className="text-balance">{member.name} was removed</EmptyTitle>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex gap-2">
+          <Button render={<Link href="/members" />} size="sm" variant="ghost">
+            Members
+          </Button>
+          <Button disabled={busy} onClick={() => void bringBack()} size="sm">
+            {busy ? <Spinner className="size-3.5" label="Bringing back" /> : <UndoIcon className="size-3.5" />}
+            Bring back
+          </Button>
         </div>
-      )}
-    </ScreenState>
+        {error && (
+          <p className="flex items-center gap-1.5 text-destructive-foreground text-sm" role="alert">
+            <CircleAlertIcon className="size-4 shrink-0" />
+            {error}
+          </p>
+        )}
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function NoSuchMember({ id, members }: { id: string; members: Member[] }) {
+  return (
+    <div className="grid min-h-full place-items-center p-6">
+      <NotFound
+        className="w-full max-w-lg"
+        homeHref="/dashboard"
+        pages={[{ path: "/members", title: "Members" }, ...members.map((m) => ({ path: `/members/${m.id}`, title: m.name }))]}
+        path={`/members/${id}`}
+      />
+    </div>
   );
 }

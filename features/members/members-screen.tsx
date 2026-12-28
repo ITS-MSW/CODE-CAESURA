@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
-import { UserPlusIcon } from "@/components/base/icons";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
+import { UserPlusIcon, UsersIcon } from "@/components/base/icons";
+import { Kbd } from "@/components/base/kbd";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { MemberDirectory } from "@/components/screens/member-directory";
 import { ScreenState } from "@/features/shell/screen-state";
@@ -33,6 +35,30 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
   const [inviting, setInviting] = React.useState(false);
   useKeys({ i: () => setInviting(true) }, inviting);
 
+  const invite = <InviteDialog onInvited={(m) => router.push(`/members/${encodeURIComponent(m.id)}`)} onOpenChange={setInviting} open={inviting} options={options} />;
+
+  // The directory's own empty state is about filters; with no members at all, the next step is an invite.
+  if (!list.members.length) {
+    return (
+      <Empty className="h-full">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <UsersIcon />
+          </EmptyMedia>
+          <EmptyTitle>No members yet</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button onClick={() => setInviting(true)} size="sm">
+            <UserPlusIcon className="size-3.5" />
+            Invite a company
+            <Kbd className="bg-primary-foreground/15 text-primary-foreground">I</Kbd>
+          </Button>
+        </EmptyContent>
+        {invite}
+      </Empty>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-11 shrink-0 items-center justify-end gap-1.5 border-b px-4">
@@ -56,7 +82,7 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
         onTagsChange={save(membersService.retag)}
         onViewChange={(id) => setParam("view", id === "all" ? null : id)}
       />
-      <InviteDialog onInvited={(m) => router.push(`/members/${encodeURIComponent(m.id)}`)} onOpenChange={setInviting} open={inviting} options={options} />
+      {invite}
     </div>
   );
 }

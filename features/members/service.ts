@@ -28,6 +28,8 @@ export interface MembersService {
   /** Takes a member out of the directory. `restore` brings it back with its profile, for undo. */
   remove(id: string): Promise<void>;
   restore(id: string): Promise<Member>;
+  /** A removed member that can still be brought back, or null. */
+  findRemoved(id: string): Promise<Member | null>;
   /** Adds a company on a trial, with no one moved in yet. */
   invite(input: InviteInput): Promise<Member>;
   /** The choices the invite form offers. */
@@ -253,6 +255,11 @@ export const membersService: MembersService = {
     removed.update((all) => ({ ...all, [id]: { member, profile } }));
     store.update((all) => all.filter((m) => m.id !== id));
     profiles.write(rest);
+  },
+  findRemoved: async (id) => {
+    await latency();
+    const kept = removed.read()[id];
+    return kept ? strip(kept.member) : null;
   },
   restore: async (id) => {
     await latency();
