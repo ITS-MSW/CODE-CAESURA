@@ -111,11 +111,71 @@ A link that names a record but no view opens the view it lives in. The editor li
 | Meetings | `meetings` | Team Week screen, Meeting Wizard block | `week=<Monday>`, `about=<kind>:<id>` |
 | Documents | `docs` | Data View block; Media Library screen with `show=files` | `show=files` |
 
-A document opens in the library's Doc Editor at `/work/docs/<id>` (J and K step through them). N adds a task, note or meeting in the view on screen, and `?new=1` does it once, from ⌘K or another module. A link that names a task or a note but no view opens the view it lives in.
+A document opens in the library's Doc Editor at `/work/docs/<id>` (J and K step through them, N starts another). N adds a task, note, meeting or document in the view on screen (a new document opens in the editor), and `?new=1` does it once, from ⌘K or another module. A link that names a task or a note but no view opens the view it lives in. The board's and the hub's own New goes through their `ref` handles (`newTask()`, `newNote()`).
 
 - **Linked records.** Tasks, notes and meetings link to clients, leads (not lost ones), contracts (not ended) and bookings from today on, read live in `records.ts`, the one place work reads other modules' services. A linked record keeps its current name on every read; its chip opens the record's page, a booking its month.
 - **Data.** `mock-seed.ts` holds 28 tasks, 16 notes, 18 meetings over three weeks, away days, six written documents and the media library's base files, all on records the other modules really have. On first read the files gain a signed PDF for each contract running now. Everything lives under `caesura:work-*`.
-- **Saving.** The Task Board and Notes Hub send every callback through `useSave`, undo included; the board's layout, grouping and scope and the hub's view, tab and filters are kept for the next visit. The documents list changes status (bulk or by board move) and deletes with undo through `changeDocs`, `deleteDocs` and `restoreDocs`, and keeps its view.
-- **Meetings.** New meeting (N, or the week's own New) first asks what it's about (a record, or the team only), then opens the Meeting Wizard with the team, that record's contacts and the rooms from bookings, busy with stored meetings, away days and today's room board. The service refuses a room that is taken. The week reads stored meetings from its Monday; [ and ] step, T comes back.
-- **Inbox.** A task given to someone else, a teammate mentioned in a note, and a meeting booked post read; an invitee accepts the meeting a minute later, unread. Deleting the task or the note takes its post back.
-- **Known gaps.** The Team Week screen reports no changes: moving, resizing, renaming or deleting a meeting, and dragging out a new one on empty space, stay on screen until the week is left. The Doc Editor reports nothing either, so edits, comments, status and versions made in it aren't kept. The Media Library reports nothing and has no open callback: uploads, moves, renames, stars and trash stay on screen, and a file can't open a document.
+- **Saving.** Every library screen here sends its callbacks through `useSave` or `useSaver`, undo included, so a refused change shows why and the stored state comes back. The board's layout, grouping and scope, the hub's view, tab and filters, the documents list's view and the media library's folder, sort and layout are kept for the next visit.
+- **Kept ids.** Screens name what they add from counters that start over on every mount (`new-0`, `up-1-0`). `kept-ids.ts` keeps each under an id of its own (`mt-…`, `cm-…`, `file-…`) and maps the screen's name to it while mounted, so a stored item never meets a fresh one. Comment anchors in a document's body are rewritten the same way before saving.
+- **Meetings.** Everything done on the Team Week is stored: drawing out, copying or booking a free time (`addMeeting`, no room or guests yet), moving and resizing (`changeMeeting`, which refuses a room taken at the new time), title, kind and people, deleting and the undo of each (`deleteMeeting`, `restoreMeeting`; a deleted meeting is kept so undo can bring it back). New and N open the Meeting Wizard instead (`onNew`); its first step picks what the meeting is about from the records, and each pick reads that record's contacts in (`onRecordChange`), with the team and the rooms from bookings, busy with stored meetings, away days and today's room board. A form closed without booking stays for the next time. [ and ] step weeks, T comes back.
+- **Documents.** The editor saves the body and title once typing settles, the status, comments, replies, resolves, sharing and restored versions. One person's edits within half an hour are one version; a restore starts its own, and undoing it drops that again. New document (N, the button, or ⌘K's `/work?view=docs&new=1`) makes a blank draft of yours at your workspace's location and opens it. The list publishes, moves and deletes in bulk with undo.
+- **Files.** The Media Library shows the stored files and every written document as a `doc:<id>` file: moving, renaming, starring, tagging or trashing one does the same to the document, and opening it (Enter, double-click) opens the editor. Uploads keep their details; what was dropped can be opened in a new tab until the page closes.
+- **Inbox.** A task given to someone else, a teammate mentioned in a note or a document's comment, and a meeting anyone else is in (with its current title and time) post read; an invitee accepts a wizard meeting a minute later, unread. Deleting the task, the note or the meeting takes its posts back.
+- **Known gaps.** Opening a file that is neither a document nor uploaded this visit only points to Space, since the Media Library's `onOpen` can't fall back to its preview; files uploaded on an earlier visit keep their details but not their contents. Trash in the Media Library comes back on the next visit through a `trashed` flag on each file, which the library reads but doesn't declare on `MediaFile`.
+
+## Support
+
+`features/support/` holds what members ask for and what breaks, behind one service (`supportService`) and four views of `/support`, switched with 1 to 4 and kept in `?view=`.
+
+| View | `?view=` | Library piece | In the address |
+| --- | --- | --- | --- |
+| Requests | (none) | Member Inbox screen | `request=<id>` |
+| Issues | `issues` | Issue Tracker screen | `issue=<id>` |
+| Chat | `chat` | Team Chat screen | `channel=<id>`, `thread=<id>` |
+| Help center | `help` | Help Center screen | `article=<id>`, `mode=edit` or `insights` |
+
+N adds an issue or an article in those views, and `?new=1` does it once. A link that names a record but no view opens the view it lives in; one the screen didn't open itself (⌘K, the inbox) opens it fresh. Inside the tracker 1 to 4 set priority, so the view keys work from outside it.
+
+- **Data.** `mock-seed.ts` writes every request as one of the client's own contacts would (the names Clients has), the building issues behind them (OPS-n), the team's chat about both and the help articles; times are minutes before the first read, kept as stamps, so waits, ages and "Yesterday" stay true. Each request's company panel (plan, seats, what it owes, member since) is read from Clients and Members on every read. Everything lives under `caesura:support-*`.
+- **Saving.** Every callback goes through `useSave`, undo included. A snooze ends on its own (in 3 hours, tomorrow at 8 or next Monday at 8). Scheduled articles go live on their day. The folder, the tracker's grouping and filters and the help center's collection and filter are kept for the next visit.
+- **Late arrivals.** A first visit holds three things back a few minutes: a request from Bosphorus Systems (2 min), an urgent leak issue from the sensors (4 min, renumbered if its key was taken meanwhile) and a mention of you in #building-ops (3 min). Each arrives in the inbox at its time and in its view on the next read.
+- **Inbox.** A new request, an urgent issue and a mention arrive unread; giving a request to someone else, marking an issue urgent (taken back when it no longer is), mentioning a teammate and publishing an article post read; a scheduled article going live posts unread.
+- **Other modules.** Clients, Members and Leads are read through their services: a request's company opens its client, else its member, else its lead. Addresses are in `links.ts`.
+- **Known gaps.** The Member Inbox and Issue Tracker take no new items while open, so late arrivals show after a reload or a view switch. Team Chat stamps a message it shows live with a demo clock; the stored message has the real time. Team Chat answers ⌘K itself (its channel switcher) while focus is inside it.
+
+## Automations
+
+`features/automations/` holds the workflows and the AI agents, behind one service (`automationsService`) and three views of `/automations`, switched with 1 to 3 and kept in `?view=`.
+
+| View | `?view=` | Library piece | In the address |
+| --- | --- | --- | --- |
+| Workflows | (none) | Data View block | |
+| Agent runs | `runs` | Agent Runs screen | `agent=<id>`, `run=<id>` |
+| Approvals | `approvals` | Agent Approvals screen | `tab=snoozed` or `decided` |
+
+A workflow opens in the library's Workflow Replay at `/automations/<id>` (`?run=<id>` replays that run); [ and ] step through workflows, Esc goes back.
+
+- **Data.** `mock-seed.ts` holds six workflows (the badge one from the replay demo, and five of its own: late invoices, room no-shows, guests, cold offices, signed contracts) whose runs name the invoices Finance has open, the clients' contacts and the issues Support has. The agents are Ledger, Concierge, Keeper and Quill in both runs and approvals; Ledger's runs and reminders are built from the open receivables. Everything lives under `caesura:automations-*`.
+- **Saving.** The list switches workflows on or off in bulk or by board move, undo included, and keeps its view. The replay stores the switch, renamed and moved steps, retries, test runs and the run filter. Agent runs store each run started and moved on, paused agents and the email approved. Approvals store every decision (a rule's too), snooze, rule and undo. Live runs and the arriving proposal come once, then stay.
+- **Count.** The Approvals tab shows how many proposals wait, read every few seconds. The shell has no badge for a module yet; `automationsService.waiting()` is ready for one.
+- **Inbox.** A retried run, an approved email and approved proposals post read; undoing a decision takes its post back.
+- **Known gaps.** Approving a proposal or an email changes nothing in another module: a reminder isn't logged on the client, a credit isn't applied in Finance.
+
+## Spaces
+
+`features/spaces/` holds the buildings, behind one service (`spacesService`) and two views of `/spaces`, switched with 1 and 2 and kept in `?view=`.
+
+| View | `?view=` | Library piece | In the address |
+| --- | --- | --- | --- |
+| Floor plan | (none) | Space Planner screen | |
+| Member portal | `portal` | Member Portal screen | `company=<client id>`, `section=` |
+
+Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, so the view keys work from outside them.
+
+- **Data.** The planner demo's floors, with every desk, office and ask moved onto the member companies Clients has (its two companies that aren't clients are freed or sat by Riviera Labs). The plan keeps companies by name and hands the screen each client's id. Everything lives under `caesura:spaces-*`.
+- **Saving.** Desk changes, asks counted off and offices let or freed are stored as the planner reports them, undo included. The building, each building's floor and the colouring are kept.
+- **Portal.** Shows one client as its main contact sees it, picked in the bar (kept for the next visit). Desks are the ones the plan gives the company; rooms are today's room board's; invoices and the card come from the client's record; events are Meridian's own events in Bookings. A room booked here is made through `bookingsService.create` under the client's name, so it shows in Bookings; the client's room bookings made in Bookings show here, a series as one booking a week (cancelling one skips that week). Busy times are everyone else's bookings, events and works, and today's room board. Guests, team changes, notices, going and the card are kept per company in the portal's own store.
+- **Desks.** A desk added from the portal waits on the plan as a **Desk ask** for that client (one per company, counted up and down), and posts unread.
+- **Inbox.** Letting an office and placing every desk of an ask post read; a desk asked for from the portal posts unread, and its undo takes it back. Bookings made in the portal are posted by Bookings.
+- **Known gaps.** A portal booking keeps its room only here: Bookings has no rooms on its calendar, so a booking made there gets a room picked for it. The planner reports no "open member", so a desk's company can't open its client.
+

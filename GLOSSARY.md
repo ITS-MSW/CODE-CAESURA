@@ -135,8 +135,60 @@ The client, lead, contract or booking a **Task**, **Note** or **Meeting** is abo
 _Avoid_: related item, reference
 
 **Document**:
-A page the team writes for a location, like house rules or the onboarding guide: draft, in review, then published. Files (plans, photos, PDFs) live beside documents, not in them.
+A page the team writes for a location, like house rules or the onboarding guide: draft, in review, then published. Files (plans, photos, PDFs) live beside documents, not in them; each document also shows among the files, so moving, starring or trashing it there does the same to the document.
 _Avoid_: doc page, article, wiki
+
+**Version**:
+What a **Document** said at one point, newest first. One person's edits within half an hour are one version; restoring an older one starts a version of its own.
+_Avoid_: revision, snapshot, history entry
+
+**Request**:
+Something a member company's contact asked the front desk for (access, billing, space or guests), kept in Open, Snoozed or Done. A reply closes it; a snooze brings it back on its own at its time.
+_Avoid_: ticket, case, message
+
+**Issue**:
+A problem in a building (a door reader, the heating, a broken chair) that operations fixes, numbered OPS-n, with a status from Backlog to Done and a priority from Urgent to Low.
+_Avoid_: ticket, bug, incident
+
+**Channel**:
+A conversation in the team's chat: a channel for a location or a topic, or a direct message with one teammate. @Name mentions a teammate.
+_Avoid_: room, thread (a thread is the replies under one message)
+
+**Article**:
+A help page members read, in one collection, as a draft, scheduled for a day or live. Edits to a live article wait until they are published.
+_Avoid_: doc, FAQ, page
+
+**Gap**:
+A search members made in the help center that found nothing; it can become a draft **Article** in one click.
+_Avoid_: missing article, failed query
+
+**Workflow**:
+Steps that run on their own when something happens (a badge refused, an invoice a week late), on or off, with every **Run** kept for replay.
+_Avoid_: automation, rule, zap
+
+**Run**:
+One time a **Workflow** or an **Agent** went through its steps, done, failed or waiting. A failed workflow run can be retried from where it broke.
+_Avoid_: execution, job, instance
+
+**Agent**:
+An AI helper that works beside the team (Ledger chases invoices, Concierge books rooms, Keeper triages the buildings, Quill writes to members) and waits on a person before anything that reaches a member or costs money.
+_Avoid_: bot, assistant
+
+**Proposal**:
+Something an **Agent** wants to do and waits on a person for: approve (maybe with an edit), reject with a reason, or snooze.
+_Avoid_: request, suggestion, task
+
+**Agent rule**:
+Permission for one **Agent** to do one kind of thing without asking; proposals that fit it are approved as they arrive.
+_Avoid_: policy, auto-approve
+
+**Desk ask**:
+Desks a member company is waiting for at a location. Placing desks for it, or letting it an office, counts them off; a desk added from the **Member portal** adds to it.
+_Avoid_: request, booking, waitlist
+
+**Member portal**:
+What a member company's people use: bookings, guests, their team and desks, invoices. Spaces shows it as one **Client**'s main contact sees it.
+_Avoid_: member app, customer portal
 
 ## Relationships
 
@@ -147,3 +199,7 @@ _Avoid_: doc page, article, wiki
 - A sent **Invoice** opens one **Receivable**; paying it in full shows the invoice as paid, writing it off or voiding the invoice closes it.
 - An accepted **Quote** becomes one **Contract**; a **Contract** is active once every **Signer** has signed.
 - A **Task**, **Note** or **Meeting** has at most one **Linked record**; removing the record leaves it linked under its last name.
+- A **Request** comes from a **Client**'s contact; its company opens that client, or the member or **Lead** it is when it isn't a client.
+- A room booked in the **Member portal** is a booking in Bookings, under the client's name; a booking made in Bookings for the client shows in its portal.
+- A **Desk ask** is for one **Client** at one location; every desk on the floor plan belongs to a client or to nobody.
+- A **Proposal** is decided once, by a person or an **Agent rule**; undo takes the decision back.
