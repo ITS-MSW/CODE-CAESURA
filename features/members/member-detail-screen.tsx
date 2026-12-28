@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/base/alert-dialog";
 import { Button } from "@/components/base/button";
@@ -10,36 +10,56 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/base/spinner";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { NotFound } from "@/components/blocks/not-found";
-import { MemberProfile } from "@/components/screens/member-profile";
+import { MemberProfile, type MemberProfileTab } from "@/components/screens/member-profile";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { membersService } from "./service";
-import type { MemberDetail, Plan } from "./types";
+import type { MemberDetail, Plan, ResizeOffer } from "./types";
 import { useKeys } from "@/lib/use-keys";
+import { useSave } from "./use-save";
+
+const TABS = new Set<string>(["overview", "people", "activity", "billing"] satisfies MemberProfileTab[]);
+const isTab = (value: string | null): value is MemberProfileTab => value !== null && TABS.has(value);
+
+/** Keeps the open tab in `?tab=`. The native history API keeps useSearchParams in sync without a round trip. */
+function showTab(tab: MemberProfileTab) {
+  const url = new URL(window.location.href);
+  if (tab === "overview") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", tab);
+  window.history.replaceState(null, "", url);
+}
 
 export function MemberDetailScreen({ id }: { id: string }) {
   const load = React.useCallback(() => membersService.get(id), [id]);
   const detail = useResource(load);
   return (
-    <ScreenState resource={detail}>{(found) => (found ? <MemberDetailView initial={found} key={found.member.id} /> : <MemberNotFound id={id} />)}</ScreenState>
+    <ScreenState resource={detail}>{(found) => (found ? <MemberDetailView initial={found} key={found.member.id} reload={detail.reload} /> : <MemberNotFound id={id} />)}</ScreenState>
   );
 }
 
 /**
  * One member's profile under a bar that steps to the previous or next
  * member (K, J), changes the plan and removes the member. A new plan
- * reprices the seats, so the profile reloads with the new numbers.
+ * reprices the seats, so the profile reloads with the new numbers. What
+ * changes inside the profile is saved as it happens, and the open tab
+ * lives in `?tab=`, so a reload or the next member keeps it.
  */
-function MemberDetailView({ initial }: { initial: MemberDetail }) {
+function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: () => void }) {
   const router = useRouter();
+  const params = useSearchParams();
+  const asked = params.get("tab");
+  const tab = isTab(asked) ? asked : "overview";
+  const save = useSave(reload);
   const [detail, setDetail] = React.useState(initial);
   const [version, setVersion] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [confirming, setConfirming] = React.useState(false);
   const { member, prev, next, plans } = detail;
+  const id = member.id;
+  const go = (to: { id: string }) => router.push(`/members/${encodeURIComponent(to.id)}${tab === "overview" ? "" : `?tab=${tab}`}`);
 
-  useKeys({ j: () => next && router.push(`/members/${next.id}`), k: () => prev && router.push(`/members/${prev.id}`) }, confirming);
+  useKeys({ j: () => next && go(next), k: () => prev && go(prev) }, confirming);
 
   const changePlan = async (plan: Plan) => {
     if (plan === member.plan) return;
@@ -65,10 +85,10 @@ function MemberDetailView({ initial }: { initial: MemberDetail }) {
           <ArrowLeftIcon className="size-3.5" variant="stroke" /> <span className="max-sm:sr-only">Members</span>
         </Button>
         <div className="flex items-center">
-          <Step label={prev ? `Previous: ${prev.name}` : undefined} onClick={() => prev && router.push(`/members/${prev.id}`)} shortcut="K">
+          <Step label={prev ? `Previous: ${prev.name}` : undefined} onClick={() => prev && go(prev)} shortcut="K">
             <ChevronLeftIcon className="size-4" />
           </Step>
-          <Step label={next ? `Next: ${next.name}` : undefined} onClick={() => next && router.push(`/members/${next.id}`)} shortcut="J">
+          <Step label={next ? `Next: ${next.name}` : undefined} onClick={() => next && go(next)} shortcut="J">
             <ChevronRightIcon className="size-4" />
           </Step>
         </div>
@@ -100,7 +120,25 @@ function MemberDetailView({ initial }: { initial: MemberDetail }) {
           </Tooltip>
         </div>
       </div>
-      <MemberProfile {...detail.profile} className="flex-1 rounded-none border-0" key={version} />
+      <MemberProfile
+        {...detail.profile}
+        className="flex-1 rounded-none border-0"
+        initialTab={tab}
+        key={version}
+        onAddNote={save((note: { id: string; text: string }) => membersService.addNote(id, note))}
+        onBadgeChange={save((person: string, active: boolean) => membersService.setBadge(id, person, active))}
+        onMainContactChange={save((person: string) => membersService.setMainContact(id, person))}
+        onOwnerChange={save((owner: string) => membersService.update(id, { owner }))}
+        onPinNote={save((entryId: string, pinned: boolean) => membersService.pinNote(id, entryId, pinned))}
+        onResizeOffer={save((offer: ResizeOffer | null) => membersService.setResizeOffer(id, offer))}
+        onSendCardLink={save((email: string) => membersService.sendCardLink(id, email))}
+        onSendCardLinkUndo={save(() => membersService.undoCardLink(id))}
+        onSendReminder={save((invoiceId: string, email: string) => membersService.sendReminder(id, invoiceId, email))}
+        // The profile counts signals by position; the service keeps them by label, which outlasts a change of tags.
+        onSignalToggle={save((index: number, done: boolean) => membersService.setSignalDone(id, detail.profile.signals[index]?.label ?? "", done))}
+        onTabChange={showTab}
+        onTagsChange={save((tags: string[]) => membersService.update(id, { tags }))}
+      />
       <RemoveDialog name={member.name} onOpenChange={setConfirming} onRemove={() => membersService.remove(member.id).then(() => router.push("/members"))} open={confirming} />
     </div>
   );

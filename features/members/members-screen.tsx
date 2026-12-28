@@ -56,7 +56,7 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
       <MemberDirectory
         {...list}
         className="min-h-0 flex-1 rounded-none border-0"
-        onOpen={(id) => router.push(`/members/${id}`)}
+        onOpen={(id) => router.push(`/members/${encodeURIComponent(id)}`)}
         onOwnerChange={save(membersService.reassign)}
         onRemoveView={save(membersService.removeView)}
         onSaveView={save(membersService.saveView)}
