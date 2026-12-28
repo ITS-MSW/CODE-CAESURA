@@ -4,6 +4,9 @@ import type { RoomBoardProps } from "@/components/screens/room-board";
 export type { BookingKind };
 export type Booking = CalendarBooking;
 
+/** When a booking, or a whole series, runs. */
+export type BookingDates = Pick<Booking, "start" | "end" | "repeat">;
+
 /** Everything the month calendar needs. It pages through months itself. */
 export type BookingsData = Omit<BookingsCalendarProps, "className">;
 

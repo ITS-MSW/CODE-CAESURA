@@ -2,30 +2,54 @@ import { bookingsCalendar as demo } from "@/demo/screens/bookings-calendar";
 import { memberDirectory } from "@/demo/screens/member-directory";
 import { roomBoard } from "@/demo/screens/room-board";
 import { createMockStore, latency } from "@/lib/mock/store";
-import type { Booking, BookingKind, BookingOptions, BookingsData, Clash, NewBooking, RoomsData } from "./types";
+import type { Booking, BookingDates, BookingKind, BookingOptions, BookingsData, Clash, NewBooking, RoomsData } from "./types";
 
 /** What the bookings area needs from a backend. Swap `bookingsService` for a real one. */
 export interface BookingsService {
   /** Every booking, for a calendar that pages through months itself. */
   list(): Promise<BookingsData>;
-  /** Bookings with a day in one month, YYYY-MM, repeats included. */
+  /** Bookings with a day in one month, YYYY-MM, repeats and moved days included. */
   month(month: string): Promise<Booking[]>;
   /** The booking this one would run into, or null. Never saves. */
   check(input: NewBooking): Promise<Clash | null>;
-  /** Saves a booking. Throws when it clashes or a field is wrong. */
+  /** Saves a booking from the form. Throws when it clashes or a field is wrong. */
   create(input: NewBooking): Promise<Booking>;
-  /** Moves a booking, and its repeats, to start on another day. Throws on a clash. */
-  move(id: string, start: string): Promise<Booking>;
+  /** Saves a booking the calendar made itself, under the calendar's id. Throws on a clash. */
+  add(booking: Booking): Promise<Booking>;
+  /** Saves a copy of another booking. A copy never repeats. */
+  duplicate(copy: Booking, sourceId: string): Promise<Booking>;
+  /** Moves a booking, or a whole series, to new dates. Throws when it runs into a booking it wasn't already running into, unless it goes back where it just was. */
+  reschedule(id: string, dates: BookingDates): Promise<Booking>;
+  rename(id: string, title: string): Promise<void>;
+  /** Makes a tentative booking firm. */
+  confirm(id: string): Promise<void>;
+  /** Makes a booking tentative again. */
+  unconfirm(id: string): Promise<void>;
+  /** Moves one day of a series by its original date (throws on a clash), skips it, or (null) puts it back in step. */
+  setOccurrence(id: string, date: string, override: string | "skip" | null): Promise<void>;
   cancel(id: string): Promise<void>;
+  /** Brings a cancelled booking back, as undo does, even if something else was booked over it since. */
+  restore(id: string): Promise<void>;
+  /** Deletes a booking outright, as when adding it is undone. */
+  remove(id: string): Promise<void>;
   /** The form's choices. */
   options(): Promise<BookingOptions>;
   /** Today's meeting rooms, per location. */
   rooms(): Promise<RoomsData>;
 }
 
+/**
+ * A booking as stored: series keep their moved and skipped days by
+ * original date, and a moved booking remembers where it was, so putting
+ * it back is never refused.
+ */
+type StoredBooking = Booking & { overrides?: Record<string, string>; was?: BookingDates };
+
 const DAY = 86_400_000;
 const KINDS = new Set<BookingKind>(["room", "event", "tour", "maintenance"]);
-const bookings = createMockStore<Booking[]>("bookings", () => demo.bookings);
+const MAX_DAYS = 14;
+const MAX_WEEKS = 12;
+const bookings = createMockStore<StoredBooking[]>("bookings", () => demo.bookings);
 const rooms = createMockStore<RoomsData>("rooms", () => roomBoard);
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -49,14 +73,28 @@ function hours(b: Pick<Booking, "kind" | "time">): [number, number] {
   return [start, end];
 }
 
-/** Each run of days a booking takes, one per weekly repeat. */
-function runs(b: Booking): [string, string][] {
+/** Each run of days a booking takes, one per weekly repeat, with moved days moved and skipped ones left out. */
+function runs(b: StoredBooking): [string, string][] {
   const length = b.end ? diff(b.start, b.end) : 0;
   const out: [string, string][] = [];
   const until = b.repeat?.until ?? b.start;
-  for (let s = b.start; s <= until; s = addDays(s, 7)) out.push([s, addDays(s, length)]);
+  for (let s = b.start; s <= until; s = addDays(s, 7)) {
+    const moved = b.overrides?.[s];
+    if (moved === "skip") continue;
+    const from = moved ?? s;
+    out.push([from, addDays(from, length)]);
+  }
   return out;
 }
+
+/** The booking as the calendar takes it. */
+function strip({ overrides, was, ...booking }: StoredBooking): Booking {
+  void overrides;
+  void was;
+  return booking;
+}
+const sameDates = (a: BookingDates, b: BookingDates) => a.start === b.start && a.end === b.end && a.repeat?.until === b.repeat?.until;
+const lean = <T extends object>(value: T) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
 /** Works close the space to everything; events hold it for their hours. Rooms and tours share it. */
 function blocks(a: BookingKind, b: BookingKind) {
@@ -64,10 +102,11 @@ function blocks(a: BookingKind, b: BookingKind) {
   return a === "maintenance" || b === "maintenance" || a === "event" || b === "event";
 }
 
-function findClash(next: Booking, all: Booking[]): Clash | null {
+/** The first booking `next` runs into, leaving out the ids in `known` (ones it already ran into). */
+function findClash(next: StoredBooking, all: StoredBooking[], known: ReadonlySet<string> = new Set()): Clash | null {
   const [from, to] = hours(next);
   for (const other of all) {
-    if (other.id === next.id || other.cancelled || other.location !== next.location || !blocks(next.kind, other.kind)) continue;
+    if (other.id === next.id || known.has(other.id) || other.cancelled || other.location !== next.location || !blocks(next.kind, other.kind)) continue;
     const [oFrom, oTo] = hours(other);
     if (oFrom >= to || oTo <= from) continue;
     for (const [s, e] of runs(next)) {
@@ -113,13 +152,66 @@ function toBooking(input: NewBooking, id: string): Booking {
   return Object.fromEntries(Object.entries(booking).filter(([, v]) => v !== undefined)) as Booking;
 }
 
-function find(id: string): Booking {
+const TIME = /^([01]\d|2[0-3]):[0-5]\d(–([01]\d|2[0-3]):[0-5]\d)?$/;
+
+/** Checks a booking the calendar made itself, the way toBooking checks the form. */
+function checkBooking(b: Booking): Booking {
+  const title = b.title.trim().replace(/\s+/g, " ");
+  if (!/^[\w-]{1,40}$/.test(b.id)) throw new Error("That booking has no usable id.");
+  if (!title) throw new Error("Give the booking a title.");
+  if (title.length > 60) throw new Error("Keep the title under 60 characters.");
+  if (!KINDS.has(b.kind)) throw new Error("Pick what kind of booking it is.");
+  if (!demo.locations.includes(b.location)) throw new Error("Pick a location.");
+  checkDates(b);
+  if (b.kind !== "maintenance" && b.time !== undefined && b.time !== "All day" && !TIME.test(b.time)) throw new Error("Times look like 09:00–12:00.");
+  const booking: Booking = { ...b, cancelled: undefined, title };
+  return Object.fromEntries(Object.entries(booking).filter(([, v]) => v !== undefined)) as Booking;
+}
+
+function checkDates({ start, end, repeat }: BookingDates) {
+  if (!isDate(start)) throw new Error("Pick a day.");
+  if (end !== undefined && (!isDate(end) || end < start)) throw new Error("End on or after the first day.");
+  if (end && diff(start, end) >= MAX_DAYS) throw new Error(`A booking runs from 1 to ${MAX_DAYS} days.`);
+  if (repeat && (!isDate(repeat.until) || repeat.until < start)) throw new Error("Repeat until a day after the first.");
+  if (repeat && diff(start, repeat.until) > MAX_WEEKS * 7) throw new Error(`A booking repeats up to ${MAX_WEEKS} weeks.`);
+  if (repeat && end && diff(start, end) >= 7) throw new Error("Only bookings of a week or less can repeat.");
+}
+
+/** Every booking this one runs into now. */
+function clashesOf(booking: StoredBooking, all: StoredBooking[]) {
+  const known = new Set<string>();
+  for (let hit = findClash(booking, all); hit; hit = findClash(booking, all, known)) known.add(hit.id);
+  return known;
+}
+
+/** Saves a change to one booking; with `check`, only if it doesn't run into a booking it wasn't already running into. */
+function replace(next: StoredBooking, check = false) {
+  const all = bookings.read();
+  const current = all.find((b) => b.id === next.id);
+  const clash = check ? findClash(next, all, current ? clashesOf(current, all) : undefined) : null;
+  if (clash) throw new Error(clash.message);
+  const clean = lean(next);
+  bookings.write(all.map((b) => (b.id === next.id ? clean : b)));
+  return clean;
+}
+
+function find(id: string): StoredBooking {
   const found = bookings.read().find((b) => b.id === id);
   if (!found) throw new Error("That booking no longer exists.");
   return found;
 }
 
 export const bookingsService: BookingsService = {
+  add: async (input) => {
+    await latency();
+    const booking = checkBooking(input);
+    const all = bookings.read();
+    if (all.some((b) => b.id === booking.id)) throw new Error("That booking is already saved.");
+    const clash = findClash(booking, all);
+    if (clash) throw new Error(clash.message);
+    bookings.write([...all, booking]);
+    return booking;
+  },
   cancel: async (id) => {
     await latency();
     if (find(id).cancelled) throw new Error("That booking is already cancelled.");
@@ -144,26 +236,17 @@ export const bookingsService: BookingsService = {
   },
   list: async () => {
     await latency();
-    return { bookings: bookings.read(), locations: demo.locations, today: demo.today };
+    return { bookings: bookings.read().map(strip), locations: demo.locations, today: demo.today };
   },
   month: async (month) => {
     await latency();
     if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Months look like 2027-01.");
     const first = `${month}-01`;
     const last = addDays(addDays(first, 31).slice(0, 8).concat("01"), -1);
-    return bookings.read().filter((b) => !b.cancelled && runs(b).some(([s, e]) => s <= last && e >= first));
-  },
-  move: async (id, start) => {
-    await latency();
-    if (!isDate(start)) throw new Error("Pick a day.");
-    const current = find(id);
-    if (current.cancelled) throw new Error("A cancelled booking can't move.");
-    const delta = diff(current.start, start);
-    const moved: Booking = { ...current, end: current.end && addDays(current.end, delta), repeat: current.repeat && { until: addDays(current.repeat.until, delta) }, start };
-    const clash = findClash(moved, bookings.read());
-    if (clash) throw new Error(clash.message);
-    bookings.update((all) => all.map((b) => (b.id === id ? moved : b)));
-    return moved;
+    return bookings
+      .read()
+      .filter((b) => !b.cancelled && runs(b).some(([s, e]) => s <= last && e >= first))
+      .map(strip);
   },
   options: async () => {
     await latency();
@@ -172,5 +255,82 @@ export const bookingsService: BookingsService = {
   rooms: async () => {
     await latency();
     return rooms.read();
+  },
+  confirm: async (id) => {
+    await latency();
+    const current = find(id);
+    if (current.cancelled) throw new Error("A cancelled booking can't be confirmed.");
+    const { tentative, ...firm } = current;
+    void tentative;
+    replace(firm);
+  },
+  duplicate: async (copy, sourceId) => {
+    await latency();
+    const source = find(sourceId);
+    if (source.cancelled) throw new Error("A cancelled booking can't be copied.");
+    if (copy.repeat) throw new Error("A copy never repeats.");
+    const booking = checkBooking(copy);
+    const all = bookings.read();
+    if (all.some((b) => b.id === booking.id)) throw new Error("That booking is already saved.");
+    const clash = findClash(booking, all);
+    if (clash) throw new Error(clash.message);
+    bookings.write([...all, booking]);
+    return booking;
+  },
+  remove: async (id) => {
+    await latency();
+    find(id);
+    bookings.update((all) => all.filter((b) => b.id !== id));
+  },
+  rename: async (id, title) => {
+    await latency();
+    const clean = title.trim().replace(/\s+/g, " ");
+    if (!clean) throw new Error("Give the booking a title.");
+    if (clean.length > 60) throw new Error("Keep the title under 60 characters.");
+    find(id);
+    bookings.update((all) => all.map((b) => (b.id === id ? { ...b, title: clean } : b)));
+  },
+  reschedule: async (id, dates) => {
+    await latency();
+    checkDates(dates);
+    const current = find(id);
+    if (current.cancelled) throw new Error("A cancelled booking can't move.");
+    if (!!dates.repeat !== !!current.repeat) throw new Error("Moving a booking can't change whether it repeats.");
+    const back = current.was && sameDates(current.was, dates);
+    const moved: StoredBooking = { ...current, end: dates.end, repeat: dates.repeat, start: dates.start, was: { end: current.end, repeat: current.repeat, start: current.start } };
+    return strip(replace(moved, !back));
+  },
+  restore: async (id) => {
+    await latency();
+    const current = find(id);
+    if (!current.cancelled) throw new Error("That booking isn't cancelled.");
+    const { cancelled, ...back } = current;
+    void cancelled;
+    replace(back);
+  },
+  setOccurrence: async (id, date, override) => {
+    await latency();
+    const current = find(id);
+    if (!current.repeat) throw new Error("Only a repeating booking has days to move one by one.");
+    if (current.cancelled) throw new Error("A cancelled booking can't change.");
+    const series = runs({ ...current, overrides: undefined }).map(([s]) => s);
+    if (!series.includes(date)) throw new Error("That day isn't part of the series.");
+    if (override !== null && override !== "skip" && !isDate(override)) throw new Error("Pick a day.");
+    const { [date]: old, ...rest } = current.overrides ?? {};
+    void old;
+    const overrides = override === null ? rest : { ...rest, [date]: override };
+    // Only a day moved somewhere new can run into another booking; skipping it or putting it back in step can't be refused.
+    if (override !== null && override !== "skip") {
+      const length = current.end ? diff(current.start, current.end) : 0;
+      const clash = findClash({ ...current, end: length ? addDays(override, length) : undefined, overrides: undefined, repeat: undefined, start: override }, bookings.read());
+      if (clash) throw new Error(clash.message);
+    }
+    replace({ ...current, overrides: Object.keys(overrides).length ? overrides : undefined });
+  },
+  unconfirm: async (id) => {
+    await latency();
+    const current = find(id);
+    if (current.kind === "maintenance") throw new Error("Works can't be tentative.");
+    replace({ ...current, tentative: true });
   },
 };

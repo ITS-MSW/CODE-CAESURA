@@ -5,7 +5,7 @@ import { BookingsScreen } from "@/features/bookings/bookings-screen";
 export const metadata: Metadata = { title: "Bookings" };
 
 export default function BookingsPage() {
-  // The screen reads ?view= on the client.
+  // The screen reads ?view= and ?month= on the client.
   return (
     <Suspense>
       <BookingsScreen />
