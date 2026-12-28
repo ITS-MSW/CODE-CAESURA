@@ -11,8 +11,8 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmen
 import { FinanceDashboard } from "@/components/screens/finance-dashboard";
 import { Payments } from "@/components/screens/payments";
 import { Receivables } from "@/components/screens/receivables";
-import { isTypingTarget } from "@/hooks/use-theme-hotkey";
 import { ScreenState } from "@/features/shell/screen-state";
+import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
 import { InvoicesMenu } from "./invoices-menu";
 import { billingService } from "./service";
@@ -32,6 +32,11 @@ const isView = (value: string | null): value is View => VIEWS.some((v) => v.id =
 const OPEN = { payments: "payment", receivables: "invoice" } as const;
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
+
+/** A letter typed inside an open menu or list picks from it, not from billing. */
+const unlessPicking = (run: () => void) => () => {
+  if (!document.activeElement?.closest("[role=menu], [role=listbox]")) run();
+};
 
 const loadPayments = () => billingService.payments();
 const loadReceivables = () => billingService.receivables();
@@ -110,30 +115,10 @@ export function BillingScreen() {
     window.history.replaceState(null, "", url);
   }, []);
 
-  // G then a letter belongs to the app frame, so a letter right after G is not ours.
-  const lastG = React.useRef(0);
-  const onKey = React.useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
-    if (e.target instanceof HTMLElement && e.target.closest("[role='dialog'], [role='menu'], [role='listbox']")) return;
-    const key = e.key.toLowerCase();
-    if (key === "g") {
-      lastG.current = e.timeStamp;
-      return;
-    }
-    const target = VIEWS.find((v) => v.key === key);
-    if (target) {
-      e.preventDefault();
-      if (target.id !== view) show(target.id);
-    } else if (key === "n" && e.timeStamp - lastG.current > 1200) {
-      e.preventDefault();
-      router.push(NEW_INVOICE);
-    }
+  useKeys({
+    ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
+    n: unlessPicking(() => router.push(NEW_INVOICE)),
   });
-  React.useEffect(() => {
-    const handler = (e: KeyboardEvent) => onKey(e);
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
 
   return (
     <div className="flex h-full flex-col">

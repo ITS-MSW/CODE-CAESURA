@@ -87,7 +87,9 @@ export interface BillingService {
   sendInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
   /** Takes the last send back, receivables included. */
   undoSend(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
-  /** Keeps it to go out at the day and time in its status. */
+  /** Records that the member opened a sent invoice. */
+  markViewed(id: string): Promise<StoredInvoice>;
+  /** Keeps it to go out at the day and time in its status; every read sends the ones whose time has come. */
   scheduleInvoice(invoice: InvoiceDocument, id?: string): Promise<StoredInvoice>;
   /** Makes a scheduled invoice a draft again. */
   cancelSchedule(id: string, invoice: InvoiceDocument): Promise<StoredInvoice>;
@@ -112,6 +114,21 @@ const receivablesStore = createMockStore<ReceivablesState>("billing:receivables"
 const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
 const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => invoiceEditor);
 const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () => []);
+/**
+ * The demo's clock: the real one, moved so the first visit lands on the
+ * editor demo's day. Kept once, so time then runs on and a scheduled
+ * invoice goes out when its day and time come round.
+ */
+const clockStore = createMockStore<number>("billing:clock", () => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  return Date.parse(`${invoiceEditor.today}T00:00:00`) - start.getTime();
+});
+const demoNow = () => Date.now() + clockStore.read();
+const localDay = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const refundedOf = (p: Payment) => (p.refunds ?? []).reduce((n, r) => n + r.amount, 0);
@@ -220,6 +237,7 @@ function editorData(except?: string): InvoiceDraftData {
   const used = usedNumbers(except);
   return {
     ...draft,
+    today: localDay(demoNow()),
     creditSequence: { ...draft.creditSequence, next: nextInRun(draft.creditSequence, used) },
     members: membersNow(),
     sequence: { ...draft.sequence, next: nextInRun(draft.sequence, used) },
@@ -291,6 +309,36 @@ function applyReceivables(changes: { id: string; next: Receivable | null }[]) {
   });
 }
 
+/** Sends a kept invoice: what is owed moves in receivables, and the send is remembered for undo. */
+function deliver(kept: StoredInvoice, invoice: InvoiceDocument, again: boolean) {
+  const changes = receivablesForSend(kept, invoice, again);
+  applyReceivables(changes.map(({ next }) => ({ id: next.id, next })));
+  const sends = [...(kept.sends ?? []), changes.map(({ next, was }) => ({ id: next.id, was }))].slice(-SENDS_KEPT);
+  return keep({ ...kept, sends });
+}
+
+/** When a scheduled invoice goes out, in the demo's time. */
+const dueAt = (status: InvoiceStatus) => (status.kind === "scheduled" ? Date.parse(`${status.day}T${status.time}:00`) : Number.NaN);
+
+/**
+ * What a backend's job would do on its own: sends every scheduled invoice
+ * whose time has come. One that can no longer go out, say its number was
+ * taken since, goes back to a draft rather than failing every read.
+ */
+function sendDue() {
+  const now = demoNow();
+  const due = keptStore.read().filter((k) => dueAt(k.invoice.status) <= now);
+  for (const kept of due) {
+    const problem = problemToSend(kept.invoice, kept.id);
+    if (problem) {
+      keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "draft" } }, updated: stamp() });
+      continue;
+    }
+    const sent = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: false } }, updated: stamp() });
+    deliver(sent, sent.invoice, false);
+  }
+}
+
 export const billingService: BillingService = {
   cancelSchedule: async (id, invoice) => {
     await latency();
@@ -312,10 +360,12 @@ export const billingService: BillingService = {
   },
   invoiceDraft: async () => {
     await latency();
+    sendDue();
     return editorData();
   },
   invoices: async () => {
     await latency();
+    sendDue();
     const members = invoiceStore.read().members;
     return keptStore.read().map(({ id, invoice, updated }) => ({
       currency: invoice.currency,
@@ -329,8 +379,23 @@ export const billingService: BillingService = {
       version: invoice.version,
     }));
   },
+  markViewed: async (id) => {
+    await latency();
+    const kept = findKept(id);
+    if (!isSent(kept)) throw new Error(`${kept.invoice.number} has not gone out`);
+    if (kept.invoice.status.kind === "sent" && kept.invoice.status.viewed) return kept;
+    const rid = receivableIdOf(kept);
+    const { today } = receivablesStore.read();
+    // The member's open shows in what receivables tell about the invoice.
+    receivablesStore.update((data) => ({
+      ...data,
+      invoices: data.invoices.map((r) => (r.id === rid ? { ...r, history: [...(r.history ?? []), { text: "Opened", when: shortDate(today) }] } : r)),
+    }));
+    return keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
+  },
   openInvoice: async (id) => {
     await latency();
+    sendDue();
     const kept = findKept(id);
     return { ...editorData(id), id, initialInvoice: kept.invoice, lines: kept.invoice.lines, memberId: kept.invoice.memberId };
   },
@@ -363,6 +428,7 @@ export const billingService: BillingService = {
   },
   receivables: async () => {
     await latency();
+    sendDue();
     const { plans: _, ...shown } = receivablesStore.read();
     return shown;
   },
@@ -468,10 +534,7 @@ export const billingService: BillingService = {
     const current = id ? findKept(id) : undefined;
     const again = Boolean(current && isSent(current));
     const kept = put({ ...invoice, status: again ? (current?.invoice.status ?? invoice.status) : { kind: "sent", viewed: false } }, id, () => null);
-    const changes = receivablesForSend(kept, invoice, again);
-    applyReceivables(changes.map(({ next }) => ({ id: next.id, next })));
-    const sends = [...(kept.sends ?? []), changes.map(({ next, was }) => ({ id: next.id, was }))].slice(-SENDS_KEPT);
-    return keep({ ...kept, sends });
+    return deliver(kept, invoice, again);
   },
   sendReceipts: async (ids) => {
     await latency();

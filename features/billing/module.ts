@@ -8,4 +8,10 @@ export const billingModule: AppModule = {
   key: "i",
   keywords: ["payments", "refunds", "receivables", "invoices", "revenue", "mrr", "money"],
   label: "Billing",
+  shortcuts: [
+    { keys: ["1"], label: "Payments" },
+    { keys: ["2"], label: "Receivables" },
+    { keys: ["3"], label: "Revenue" },
+    { keys: ["N"], label: "New invoice" },
+  ],
 };

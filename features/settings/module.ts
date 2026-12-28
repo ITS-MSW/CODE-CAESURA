@@ -8,4 +8,9 @@ export const settingsModule: AppModule = {
   key: "s",
   keywords: ["account", "profile", "preferences", "notifications", "security", "workspace", "members", "team", "invite"],
   label: "Settings",
+  shortcuts: [
+    { keys: ["/"], label: "Find a setting" },
+    { keys: ["⌘", "S"], label: "Save changes" },
+    { keys: ["Esc"], label: "Discard changes" },
+  ],
 };

@@ -109,6 +109,7 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
           onSchedule={(doc) => run(() => billingService.scheduleInvoice(doc, keptRef.current))}
           onSend={(doc) => run(() => billingService.sendInvoice(doc, keptRef.current))}
           onSendUndo={(doc) => run(() => billingService.undoSend(need(), doc))}
+          onViewed={() => run(() => billingService.markViewed(need()))}
         />
       </div>
     </div>
