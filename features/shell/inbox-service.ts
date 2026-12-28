@@ -76,18 +76,18 @@ type Seed = Omit<InboxItem, "at"> & { minutesAgo: number };
 
 // Each item points at a record the other modules really have.
 const SEED: Seed[] = [
-  { href: "/billing?payment=py_3Qh8", id: "n1", minutesAgo: 34, module: "billing", text: "Fjord Robotics' €980 payment failed", workspace: "canal" },
+  { href: "/finance?view=payments&payment=py_3Qh8", id: "n1", minutesAgo: 34, module: "finance", text: "Fjord Robotics' €980 payment failed", workspace: "canal" },
   { href: "/members/m2?tab=activity", id: "n2", mention: true, minutesAgo: 52, module: "members", text: "mentioned you on Bosphorus Systems", who: "Noah Berger", workspace: "riverside" },
   { href: "/dashboard", id: "n3", minutesAgo: 96, module: "dashboard", text: "OPS-482 is high priority and nobody has it", workspace: "atlas" },
   { href: "/bookings?month=2026-12", id: "n4", minutesAgo: 140, module: "bookings", text: "held Board meeting for Halden Health, tentative", who: "Inès Laurent", workspace: "atlas" },
-  { href: "/billing?view=receivables&invoice=i6", id: "n5", minutesAgo: 310, module: "billing", read: true, text: "MW-2377 is 38 days late", workspace: "canal" },
+  { href: "/finance?view=receivables&invoice=i6", id: "n5", minutesAgo: 310, module: "finance", read: true, text: "MW-2377 is 38 days late", workspace: "canal" },
   { href: "/dashboard", id: "n6", mention: true, minutesAgo: 1300, module: "dashboard", text: "assigned you Heating off in office 3.2", who: "Karim Haddad", workspace: "riverside" },
   { href: "/settings?section=members", id: "n7", minutesAgo: 1460, module: "settings", read: true, text: "accepted your invite to the Community team", who: "Lena Fischer" },
   { href: "/members/m2", id: "n8", minutesAgo: 2900, module: "members", read: true, text: "Bosphorus Systems ends on Jan 15", workspace: "riverside" },
   { href: "/bookings?month=2026-12", id: "n9", minutesAgo: 4400, module: "bookings", read: true, text: "booked an office tour for Tidewater Analytics", who: "Salma Idrissi", workspace: "atlas" },
 ];
 // The live payment the Payments view shows arriving, told here too.
-const LIVE: Omit<InboxItem, "at"> = { href: "/billing?payment=py_3Qk9", id: "n10", module: "billing", text: "Lotus Commerce paid €1,180", workspace: "atlas" };
+const LIVE: Omit<InboxItem, "at"> = { href: "/finance?view=payments&payment=py_3Qk9", id: "n10", module: "finance", text: "Lotus Commerce paid €1,180", workspace: "atlas" };
 
 interface Stored {
   items: InboxItem[];

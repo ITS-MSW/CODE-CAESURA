@@ -5,7 +5,7 @@ import type { Receivable } from "@/components/screens/receivables";
  * The mock's first kept invoices: every open receivable as the invoice
  * that was sent for it, with lines that add up to what is owed there, plus
  * a January draft and a scheduled one, numbered next in the run. Only the
- * billing mock reads this; a real backend has its own invoices.
+ * finance mock reads this; a real backend has its own invoices.
  */
 
 /** Members the receivables bill whom the editor demo doesn't list, so every kept invoice has someone to open with. */

@@ -27,17 +27,17 @@ A module tells the inbox about an event from its own service: `inboxService.post
 - An `at` later than now holds the item until then, kept across reloads, the way a member accepting an invite a little later would arrive.
 - `icon` picks one of `INBOX_ICONS` when the module's own icon says too little.
 
-What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), billing (a scheduled invoice sent or turned back to a draft, an invoice opened, a refund, a retried charge, a dispute accepted), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
+What posts today: members (an invite accepted, a member removed), bookings (one made for a member, one moved to the next free day after a clash), finance (a scheduled invoice sent or turned back to a draft, an invoice opened, a refund, a retried charge, a dispute accepted), dashboard (an issue taken or resolved), settings (people invited or removed, workspace deletion scheduled or cancelled).
 
 A real backend posts from the server instead, and `subscribe` becomes its push (a socket or server-sent events).
 
-## Billing's first invoices
+## Finance's first invoices
 
-On fresh data the Invoices view already holds what Receivables is owed for: each open receivable's invoice as sent, under its number and member, issued 30 days before it fell due, with lines that add up to the amount owed (`features/billing/seed-invoices.ts`). A late or chased one shows as opened. A January draft (MW-2436) and one scheduled for the next morning (MW-2437) follow on from the editor's run, so a new invoice starts at MW-2438. A seeded invoice keeps the id of its receivable, so a correction, a credit note or an undo changes that row rather than adding one. Members the receivables bill but the editor demo lacks are added to billing's member list.
+On fresh data the Invoices view already holds what Receivables is owed for: each open receivable's invoice as sent, under its number and member, issued 30 days before it fell due, with lines that add up to the amount owed (`features/finance/seed-invoices.ts`). A late or chased one shows as opened. A January draft (MW-2436) and one scheduled for the next morning (MW-2437) follow on from the editor's run, so a new invoice starts at MW-2438. A seeded invoice keeps the id of its receivable, so a correction, a credit note or an undo changes that row rather than adding one. Members the receivables bill but the editor demo lacks are added to finance's member list.
 
 ## The demo clock
 
-Billing keeps a demo clock that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come and posts it to the inbox at the time it was due; one that can no longer go out returns to a draft and says so there.
+Finance keeps a demo clock (`features/finance/clock.ts`) that starts on the editor demo's day the first time it is used, then runs in real time. Every read sends the scheduled invoices whose time has come and posts it to the inbox at the time it was due; one that can no longer go out returns to a draft and says so there.
 
 ## Known gaps
 

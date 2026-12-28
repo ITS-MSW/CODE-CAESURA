@@ -9,6 +9,7 @@ import { memberDirectory } from "@/demo/screens/member-directory";
 import { receivables as receivablesDemo } from "@/demo/screens/receivables";
 import { type InboxPost, inboxService, workspaceAt } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
+import { demoNow, localDay, realAt } from "./clock";
 import { MORE_MEMBERS, seedInvoices } from "./seed-invoices";
 
 /** What a screen is drawn from: its props without callbacks, initial view state and styling. */
@@ -21,7 +22,7 @@ export type InvoiceDraftData = ScreenData<InvoiceEditorProps>;
 /** A kept invoice reopened in the editor: the editor's data plus the invoice itself. */
 export type InvoiceEditorData = InvoiceDraftData & { id: string; initialInvoice: InvoiceDocument };
 
-/** An invoice or credit note kept by billing, from its first draft on. */
+/** An invoice or credit note kept by finance, from its first draft on. */
 export interface StoredInvoice {
   id: string;
   invoice: InvoiceDocument;
@@ -29,7 +30,7 @@ export interface StoredInvoice {
   updated: string;
   /** How the receivables each recent send touched stood before it, last send last, so sends undo in turn. */
   sends?: { id: string; was: Receivable | null }[][];
-  /** The receivable it is owed under, for one sent before billing kept invoices; others are `r-` and their id. */
+  /** The receivable it is owed under, for one sent before finance kept invoices; others are `r-` and their id. */
   receivable?: string;
 }
 
@@ -46,8 +47,8 @@ export interface InvoiceSummary {
   updated: string;
 }
 
-/** What billing needs from a backend. Swap `billingService` for a real one. */
-export interface BillingService {
+/** What finance needs from a backend. Swap `financeService` for a real one. */
+export interface FinanceService {
   /** Payments, newest first. A payment still arriving comes as `incoming`. */
   payments(): Promise<PaymentsData>;
   payment(id: string): Promise<Payment>;
@@ -115,7 +116,7 @@ export interface BillingService {
 /** Receipts now live on each payment; an older copy kept them here, by payment, until its next read. */
 type PaymentsState = PaymentsData & { receipts?: Record<string, string[]> };
 
-const paymentsStore = createMockStore<PaymentsState>("billing:payments", () => paymentsDemo);
+const paymentsStore = createMockStore<PaymentsState>("finance:payments", () => paymentsDemo);
 /** Payments as stored, with receipts kept by an older copy moved onto their payments once. */
 function readPayments(): PaymentsData & Pick<PaymentsState, "incoming"> {
   const { receipts, ...data } = paymentsStore.read();
@@ -127,16 +128,16 @@ function readPayments(): PaymentsData & Pick<PaymentsState, "incoming"> {
 /** Payment plans, by invoice, beside what the screen shows. */
 type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallment[]> };
 
-const receivablesStore = createMockStore<ReceivablesState>("billing:receivables", () => receivablesDemo);
-const revenueStore = createMockStore<RevenueData>("billing:revenue", () => financeDashboard);
-const invoiceStore = createMockStore<InvoiceDraftData>("billing:invoice-draft", () => ({ ...invoiceEditor, members: [...invoiceEditor.members, ...MORE_MEMBERS] }));
-/** Everyone billing invoices, with the members the seeded invoices need even when the editor's data was kept before them. */
+const receivablesStore = createMockStore<ReceivablesState>("finance:receivables", () => receivablesDemo);
+const revenueStore = createMockStore<RevenueData>("finance:revenue", () => financeDashboard);
+const invoiceStore = createMockStore<InvoiceDraftData>("finance:invoice-draft", () => ({ ...invoiceEditor, members: [...invoiceEditor.members, ...MORE_MEMBERS] }));
+/** Everyone finance invoices, with the members the seeded invoices need even when the editor's data was kept before them. */
 function billedMembers() {
   const stored = invoiceStore.read().members;
   return [...stored, ...MORE_MEMBERS.filter((m) => !stored.some((x) => x.id === m.id))];
 }
 /** Starts with the invoices behind every open receivable, a draft and a scheduled one, numbered on from the editor's run. */
-const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () =>
+const keptStore = createMockStore<StoredInvoice[]>("finance:invoices", () =>
   seedInvoices({
     home: invoiceEditor.seller.country,
     members: billedMembers(),
@@ -146,22 +147,6 @@ const keptStore = createMockStore<StoredInvoice[]>("billing:invoices", () =>
     today: invoiceEditor.today,
   }),
 );
-/**
- * The demo's clock: the real one, moved so the first visit lands on the
- * editor demo's day. Kept once, so time then runs on and a scheduled
- * invoice goes out when its day and time come round.
- */
-const clockStore = createMockStore<number>("billing:clock", () => {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  return Date.parse(`${invoiceEditor.today}T00:00:00`) - start.getTime();
-});
-const demoNow = () => Date.now() + clockStore.read();
-const localDay = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 const cents = (n: number) => Math.round(n * 100) / 100;
 const refundedOf = (p: Payment) => (p.refunds ?? []).reduce((n, r) => n + r.amount, 0);
 const euros = (currency: string, n: number) => new Intl.NumberFormat("en-IE", { currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, style: "currency" }).format(n);
@@ -176,8 +161,8 @@ function nextInRun(run: { prefix: string; next: number }, used: string[]) {
 }
 
 /** Where an invoice opens in the app. */
-const invoiceHref = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;
-/** The workspace a member belongs to, by the location billing or the directory knows for it. */
+const invoiceHref = (id: string) => `/finance/invoices/${encodeURIComponent(id)}`;
+/** The workspace a member belongs to, by the location finance or the directory knows for it. */
 function workspaceOf(member: string) {
   const location = billedMembers().find((m) => m.name === member)?.location ?? memberDirectory.members.find((m) => m.name === member)?.location;
   return workspaceAt(location);
@@ -257,7 +242,7 @@ function usedNumbers(except?: string) {
 function membersNow(): InvoiceMember[] {
   const sent = keptStore.read().filter((k) => isSent(k) && k.invoice.kind === "invoice");
   const billed = new Set(sent.flatMap((k) => k.invoice.lines.map((l) => l.usageId).filter(Boolean)));
-  // A number billing keeps an invoice for is told by that invoice, not by the demo's own past list.
+  // A number finance keeps an invoice for is told by that invoice, not by the demo's own past list.
   const keptNumbers = new Set(keptStore.read().map((k) => k.invoice.number));
   return billedMembers().map((m) => {
     const theirs = sent.filter((k) => k.invoice.memberId === m.id);
@@ -377,8 +362,8 @@ async function sendDue() {
   for (const kept of due) {
     const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
     // Told at the time it was due, in real time, even when the read comes long after.
-    const at = new Date(Math.min(Date.now(), dueAt(kept.invoice.status) - clockStore.read())).toISOString();
-    const told = { at, href: invoiceHref(kept.id), key: `billing:sent:${kept.id}`, module: "billing", workspace: workspaceAt(member?.location) };
+    const at = new Date(Math.min(Date.now(), realAt(dueAt(kept.invoice.status)))).toISOString();
+    const told = { at, href: invoiceHref(kept.id), key: `finance:sent:${kept.id}`, module: "finance", workspace: workspaceAt(member?.location) };
     const problem = problemToSend(kept.invoice, kept.id);
     if (problem) {
       keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "draft" } }, updated: stamp() });
@@ -392,7 +377,7 @@ async function sendDue() {
   await Promise.all(posts.map((post) => inboxService.post(post)));
 }
 
-export const billingService: BillingService = {
+export const financeService: FinanceService = {
   cancelSchedule: async (id, invoice) => {
     await latency();
     return put({ ...invoice, status: { kind: "draft" } }, id, (current) => (current?.invoice.status.kind === "scheduled" ? null : "That invoice is not scheduled"));
@@ -458,7 +443,7 @@ export const billingService: BillingService = {
     }));
     const opened = keep({ ...kept, invoice: { ...kept.invoice, status: { kind: "sent", viewed: true } }, updated: stamp() });
     const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
-    await inboxService.post({ href: invoiceHref(id), icon: "opened", key: `billing:opened:${id}`, module: "billing", text: `opened ${kept.invoice.number}`, who: member?.contact || member?.name, workspace: workspaceAt(member?.location) });
+    await inboxService.post({ href: invoiceHref(id), icon: "opened", key: `finance:opened:${id}`, module: "finance", text: `opened ${kept.invoice.number}`, who: member?.contact || member?.name, workspace: workspaceAt(member?.location) });
     return opened;
   },
   openInvoice: async (id) => {
@@ -526,7 +511,7 @@ export const billingService: BillingService = {
       return { ...payment, refunds: [...(payment.refunds ?? []), { ...refund, amount: cents(amount), reason: reason.trim() }] };
     });
     // Keyed by its place among the payment's refunds, so undoing that one takes it back.
-    await inboxService.post({ href: `/billing?payment=${id}`, icon: "refund", key: `billing:refund:${id}:${next.refunds?.length ?? 1}`, module: "billing", read: true, text: `You refunded ${euros(currency, cents(amount))} to ${next.member}`, workspace: workspaceOf(next.member) });
+    await inboxService.post({ href: `/finance?view=payments&payment=${id}`, icon: "refund", key: `finance:refund:${id}:${next.refunds?.length ?? 1}`, module: "finance", read: true, text: `You refunded ${euros(currency, cents(amount))} to ${next.member}`, workspace: workspaceOf(next.member) });
     return next;
   },
   remind: async (ids, tone) => {
@@ -577,10 +562,10 @@ export const billingService: BillingService = {
     // One note per charge: a later retry replaces the last one's.
     const amount = euros(readPayments().currency, next.amount);
     await inboxService.post({
-      href: `/billing?payment=${encodeURIComponent(id)}`,
+      href: `/finance?view=payments&payment=${encodeURIComponent(id)}`,
       icon: result.ok ? undefined : "failed",
-      key: `billing:retry:${id}`,
-      module: "billing",
+      key: `finance:retry:${id}`,
+      module: "finance",
       read: true,
       text: result.ok ? `You retried ${possessive(next.member)} ${amount}; it went through` : `You retried ${possessive(next.member)} ${amount}; it failed again`,
       workspace: workspaceOf(next.member),
@@ -657,7 +642,7 @@ export const billingService: BillingService = {
       const left = refunds.filter((_, i) => i !== at);
       return { ...p, refunds: left.length ? left : undefined };
     });
-    await inboxService.withdraw(`billing:refund:${id}:${place}`);
+    await inboxService.withdraw(`finance:refund:${id}:${place}`);
     return next;
   },
   undoSend: async (id, invoice) => {
@@ -678,13 +663,13 @@ export const billingService: BillingService = {
       return { ...p, dispute };
     });
     // Accepting loses the dispute and the money goes back; undoing the accept takes the note back too.
-    const key = `billing:dispute-lost:${id}`;
+    const key = `finance:dispute-lost:${id}`;
     if (dispute.lost && !wasLost) {
       await inboxService.post({
-        href: `/billing?payment=${encodeURIComponent(id)}`,
+        href: `/finance?view=payments&payment=${encodeURIComponent(id)}`,
         icon: "failed",
         key,
-        module: "billing",
+        module: "finance",
         read: true,
         text: `You accepted ${possessive(next.member)} dispute; ${euros(readPayments().currency, next.amount)} went back`,
         workspace: workspaceOf(next.member),

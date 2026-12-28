@@ -1,4 +1,4 @@
-import { billingService } from "@/features/billing/service";
+import { financeService } from "@/features/finance/service";
 import { bookingsService } from "@/features/bookings/service";
 import { membersService } from "@/features/members/service";
 
@@ -39,14 +39,14 @@ export function recordKeyOf(href: string): string | null {
   const url = new URL(href, "http://local");
   const [, area, sub, id] = url.pathname.split("/");
   if (area === "members" && sub) return `member:${decodeURIComponent(sub)}`;
-  if (area === "billing" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
-  if (area === "billing" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
+  if (area === "finance" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
+  if (area === "finance" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
   return null;
 }
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, bookings, receivables, kept] = await Promise.all([membersService.list(), bookingsService.list(), billingService.receivables(), billingService.invoices()]);
+  const [members, bookings, receivables, kept] = await Promise.all([membersService.list(), bookingsService.list(), financeService.receivables(), financeService.invoices()]);
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
   return [
     ...members.members.map((m) => ({
@@ -69,7 +69,7 @@ async function build(): Promise<SearchRecord[]> {
       })),
     ...receivables.invoices.map((r) => ({
       detail: `${r.customer} · ${receivables.currency}${money.format(r.amount)}`,
-      href: `/billing?view=receivables&invoice=${encodeURIComponent(r.id)}`,
+      href: `/finance?view=receivables&invoice=${encodeURIComponent(r.id)}`,
       key: `invoice:${r.id}`,
       keywords: [r.customer, r.location, r.late > 0 ? "late overdue" : "open"],
       kind: "invoice" as const,
@@ -80,7 +80,7 @@ async function build(): Promise<SearchRecord[]> {
       .filter((k) => !sentNumbers.has(k.number))
       .map((k) => ({
         detail: [k.member, k.status.kind === "draft" ? "Draft" : k.status.kind === "scheduled" ? "Scheduled" : "Sent"].filter(Boolean).join(" · "),
-        href: `/billing/invoices/${encodeURIComponent(k.id)}`,
+        href: `/finance/invoices/${encodeURIComponent(k.id)}`,
         key: `invoice:kept:${k.id}`,
         keywords: [k.member, k.kind === "credit" ? "credit note" : "invoice", k.status.kind],
         kind: "invoice" as const,

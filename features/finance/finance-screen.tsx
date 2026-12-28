@@ -15,7 +15,7 @@ import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
 import { InvoicesView, NEW_INVOICE } from "./invoices-view";
-import { billingService } from "./service";
+import { financeService } from "./service";
 import { setParam, useSaver } from "@/lib/use-saver";
 
 const VIEWS = [
@@ -33,14 +33,14 @@ const OPEN = { invoices: "show", payments: "payment", receivables: "invoice" } a
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
 
-/** A letter typed inside an open menu or list picks from it, not from billing. */
+/** A letter typed inside an open menu or list picks from it, not from finance. */
 const unlessPicking = (run: () => void) => () => {
   if (!document.activeElement?.closest("[role=menu], [role=listbox]")) run();
 };
 
-const loadPayments = () => billingService.payments();
-const loadReceivables = () => billingService.receivables();
-const loadRevenue = () => billingService.revenue();
+const loadPayments = () => financeService.payments();
+const loadReceivables = () => financeService.receivables();
+const loadRevenue = () => financeService.revenue();
 
 function PaymentsView({ openId }: { openId?: string }) {
   const resource = useResource(loadPayments);
@@ -52,13 +52,13 @@ function PaymentsView({ openId }: { openId?: string }) {
           {...data}
           className={FILL}
           initialPaymentId={openId}
-          onDisputeChange={(id, dispute) => save(() => billingService.updateDispute(id, dispute))}
-          onRefund={(id, refund) => save(() => billingService.refund(id, refund))}
-          onRefundUndo={(id, refund) => save(() => billingService.undoRefund(id, refund))}
-          onRetry={(id, result) => save(() => billingService.retry(id, result))}
+          onDisputeChange={(id, dispute) => save(() => financeService.updateDispute(id, dispute))}
+          onRefund={(id, refund) => save(() => financeService.refund(id, refund))}
+          onRefundUndo={(id, refund) => save(() => financeService.undoRefund(id, refund))}
+          onRetry={(id, result) => save(() => financeService.retry(id, result))}
           onSelect={(id) => setParam(OPEN.payments, id)}
-          onSendCardLink={(id) => save(() => billingService.sendCardLink(id))}
-          onSendReceipts={(ids, at) => save(() => billingService.sendReceipts(ids, at))}
+          onSendCardLink={(id) => save(() => financeService.sendCardLink(id))}
+          onSendReceipts={(ids, at) => save(() => financeService.sendReceipts(ids, at))}
         />
       )}
     </ScreenState>
@@ -75,14 +75,14 @@ function ReceivablesView({ openId }: { openId?: string }) {
           {...data}
           className={FILL}
           initialInvoiceId={openId}
-          onDispute={(id, reason) => save(() => billingService.dispute(id, reason))}
-          onPlan={(id, installments) => save(() => billingService.plan(id, installments))}
-          onRecordPayment={(id, amount) => save(() => billingService.recordPayment(id, amount))}
-          onRemind={(ids, tone) => save(() => billingService.remind(ids, tone))}
-          onResolveDispute={(id) => save(() => billingService.resolveDispute(id))}
+          onDispute={(id, reason) => save(() => financeService.dispute(id, reason))}
+          onPlan={(id, installments) => save(() => financeService.plan(id, installments))}
+          onRecordPayment={(id, amount) => save(() => financeService.recordPayment(id, amount))}
+          onRemind={(ids, tone) => save(() => financeService.remind(ids, tone))}
+          onResolveDispute={(id) => save(() => financeService.resolveDispute(id))}
           onSelect={(id) => setParam(OPEN.receivables, id)}
-          onUndo={(invoices) => save(() => billingService.restore(invoices))}
-          onWriteOff={(id, amount) => save(() => billingService.writeOff(id, amount))}
+          onUndo={(invoices) => save(() => financeService.restore(invoices))}
+          onWriteOff={(id, amount) => save(() => financeService.writeOff(id, amount))}
         />
       )}
     </ScreenState>
@@ -100,7 +100,7 @@ function RevenueView() {
  * The view lives in `?view=` so a link or a reload keeps it; 1 to 4
  * switch, N starts an invoice.
  */
-export function BillingScreen() {
+export function FinanceScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const asked = params.get("view");
@@ -124,7 +124,7 @@ export function BillingScreen() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <SegmentedControl aria-label="Billing view" onValueChange={(v) => isView(v) && show(v)} value={view}>
+        <SegmentedControl aria-label="Finance view" onValueChange={(v) => isView(v) && show(v)} value={view}>
           {VIEWS.map((v) => (
             <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
               {v.label}

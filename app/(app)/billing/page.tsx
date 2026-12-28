@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { BillingScreen } from "@/features/billing/billing-screen";
+import { toFinance } from "@/features/finance/billing-redirect";
 
-export const metadata: Metadata = { title: "Billing" };
-
-// The view comes from the query string, which is only known in the browser.
-export default function BillingPage() {
-  return (
-    <Suspense>
-      <BillingScreen />
-    </Suspense>
-  );
+export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  toFinance("/finance", await searchParams);
 }

@@ -42,3 +42,7 @@ Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](
 - **Saving.** The list sends bulk actions and board moves through `change`, all or none; undo sends the old values the same way. Filters, sort, columns and layout are remembered 600 ms after they settle. The record sends every callback through `useSave`, undo included.
 - **Inbox.** A new client, a reminder for a late invoice and a card request post read; an invited contact accepts 90 seconds later, unread, and removing them before then withdraws it.
 - **Other modules.** Only addresses cross over (`links.ts`): a new invoice opens `/finance/invoices/new?member=<name>`, an invoice billing keeps opens `/finance/invoices/<id>` and any other one the invoice list, a booking opens `/bookings?new=1&member=<name>`, and the bar links the member profile.
+
+## Finance
+
+`features/finance/` holds money in: payments, receivables, revenue and invoices, behind one service (`financeService`) and the views of `/finance`, switched with number keys and kept in `?view=`. The editor lives at `/finance/invoices/new` and `/finance/invoices/<id>`. The old `/billing` addresses redirect there, query and all (`app/(app)/billing/`, through `features/finance/billing-redirect.ts`); removing Finance removes that folder too.

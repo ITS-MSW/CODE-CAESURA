@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
 import { setParam, useSaver } from "@/lib/use-saver";
-import { billingService, type InvoiceSummary, type StoredInvoice } from "./service";
+import { financeService, type InvoiceSummary, type StoredInvoice } from "./service";
 
 type Show = "draft" | "scheduled" | "sent" | "credit";
 const SHOWS: { value: Show; label: string }[] = [
@@ -30,10 +30,10 @@ const SHOWS: { value: Show; label: string }[] = [
 const isShow = (value: string | null): value is Show => SHOWS.some((s) => s.value === value);
 const fits = (show: Show | null) => (k: InvoiceSummary) => !show || (show === "credit" ? k.kind === "credit" : k.status.kind === show);
 
-export const NEW_INVOICE = "/billing/invoices/new";
-export const invoicePath = (id: string) => `/billing/invoices/${encodeURIComponent(id)}`;
+export const NEW_INVOICE = "/finance/invoices/new";
+export const invoicePath = (id: string) => `/finance/invoices/${encodeURIComponent(id)}`;
 
-const load = () => billingService.invoices();
+const load = () => financeService.invoices();
 const money = (currency: string, n: number) => new Intl.NumberFormat("en-IE", { currency, minimumFractionDigits: 2, style: "currency" }).format(n).replace("-", "−");
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -60,7 +60,7 @@ function look(status: InvoiceSummary["status"]): { label: string; tone: StatusTo
 }
 
 /**
- * Every invoice and credit note billing keeps, from first draft to sent:
+ * Every invoice and credit note finance keeps, from first draft to sent:
  * filter by where it stands, find by number or member, open, duplicate or
  * discard a draft with undo. J and K move, Enter opens, / finds.
  */
@@ -101,7 +101,7 @@ function InvoiceList({ rows: loaded, initialShow, reload }: { rows: InvoiceSumma
 
   const duplicate = (row: InvoiceSummary) =>
     save(async () => {
-      const copy = await billingService.duplicateInvoice(row.id);
+      const copy = await financeService.duplicateInvoice(row.id);
       router.push(invoicePath(copy.id));
     });
   const discard = (row: InvoiceSummary) => {
@@ -112,7 +112,7 @@ function InvoiceList({ rows: loaded, initialShow, reload }: { rows: InvoiceSumma
     // The discard hands back the stored draft, so undo puts back exactly what went; the queue keeps them in order.
     let stored: StoredInvoice | undefined;
     save(async () => {
-      stored = await billingService.deleteDraft(row.id);
+      stored = await financeService.deleteDraft(row.id);
     });
     toast(row.number ? `${row.number} discarded` : "Draft discarded", {
       action: {
@@ -121,7 +121,7 @@ function InvoiceList({ rows: loaded, initialShow, reload }: { rows: InvoiceSumma
           setRows((all) => [...all, row].toSorted((a, b) => b.updated.localeCompare(a.updated)));
           save(async () => {
             if (!stored) throw new Error("That draft can no longer come back");
-            await billingService.restoreDraft(stored);
+            await financeService.restoreDraft(stored);
           });
         },
       },

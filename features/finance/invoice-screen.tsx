@@ -9,11 +9,11 @@ import { ArrowLeftIcon, Trash2Icon } from "@/components/base/icons";
 import { InvoiceEditor, type InvoiceDocument, type InvoiceStatus } from "@/components/screens/invoice-editor";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
-import { billingService, type InvoiceDraftData, type InvoiceEditorData, type StoredInvoice } from "./service";
+import { financeService, type InvoiceDraftData, type InvoiceEditorData, type StoredInvoice } from "./service";
 import { useSaver } from "@/lib/use-saver";
 import { invoicePath } from "./invoices-view";
 
-const BACK = "/billing?view=invoices";
+const BACK = "/finance?view=invoices";
 
 /**
  * One invoice or credit note in the editor. A new one is kept from its first
@@ -23,7 +23,7 @@ const BACK = "/billing?view=invoices";
 export function InvoiceScreen({ id }: { id?: string }) {
   // The kept id, once there is one: a reload after a refused save opens it, not a fresh draft.
   const keptRef = React.useRef(id);
-  const load = React.useCallback((): Promise<InvoiceDraftData | InvoiceEditorData> => (keptRef.current ? billingService.openInvoice(keptRef.current) : billingService.invoiceDraft()), []);
+  const load = React.useCallback((): Promise<InvoiceDraftData | InvoiceEditorData> => (keptRef.current ? financeService.openInvoice(keptRef.current) : financeService.invoiceDraft()), []);
   const resource = useResource(load);
   return (
     <ScreenState resource={resource}>
@@ -71,12 +71,12 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
     [save, track],
   );
   // Stable, since the editor's autosave timer restarts whenever this changes.
-  const saveDraft = React.useCallback((doc: InvoiceDocument) => run(() => billingService.saveInvoice(doc, keptRef.current)), [keptRef, run]);
+  const saveDraft = React.useCallback((doc: InvoiceDocument) => run(() => financeService.saveInvoice(doc, keptRef.current)), [keptRef, run]);
 
   const discard = async () => {
     if (!(await confirm({ cancelLabel: "Keep", confirmLabel: "Discard", title: "Discard this draft?" }))) return;
     save(async () => {
-      await billingService.deleteDraft(need());
+      await financeService.deleteDraft(need());
       discarded.current = true;
       router.push(BACK);
     });
@@ -101,15 +101,15 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
           {...editor}
           className="min-h-0 flex-1 rounded-none border-0"
           initialInvoice={initial}
-          onCancelSchedule={(doc) => run(() => billingService.cancelSchedule(need(), doc))}
-          onCorrect={(doc) => run(() => billingService.correctInvoice(need(), doc))}
+          onCancelSchedule={(doc) => run(() => financeService.cancelSchedule(need(), doc))}
+          onCorrect={(doc) => run(() => financeService.correctInvoice(need(), doc))}
           onSaveDraft={saveDraft}
-          onSaveSnippet={(text) => save(() => billingService.saveSnippet(text))}
-          onSaveVatNumber={(memberId, vat) => save(() => billingService.saveVatNumber(memberId, vat))}
-          onSchedule={(doc) => run(() => billingService.scheduleInvoice(doc, keptRef.current))}
-          onSend={(doc) => run(() => billingService.sendInvoice(doc, keptRef.current))}
-          onSendUndo={(doc) => run(() => billingService.undoSend(need(), doc))}
-          onViewed={() => run(() => billingService.markViewed(need()))}
+          onSaveSnippet={(text) => save(() => financeService.saveSnippet(text))}
+          onSaveVatNumber={(memberId, vat) => save(() => financeService.saveVatNumber(memberId, vat))}
+          onSchedule={(doc) => run(() => financeService.scheduleInvoice(doc, keptRef.current))}
+          onSend={(doc) => run(() => financeService.sendInvoice(doc, keptRef.current))}
+          onSendUndo={(doc) => run(() => financeService.undoSend(need(), doc))}
+          onViewed={() => run(() => financeService.markViewed(need()))}
         />
       </div>
     </div>

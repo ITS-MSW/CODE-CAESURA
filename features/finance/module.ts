@@ -1,14 +1,14 @@
 import { WalletIcon } from "@/components/base/icons";
 import type { AppModule } from "@/features/types";
 
-export const billingModule: AppModule = {
-  href: "/billing",
-  icon: WalletIcon,
+export const financeModule: AppModule = {
   group: "Finance",
-  id: "billing",
+  href: "/finance",
+  icon: WalletIcon,
+  id: "finance",
   key: "i",
-  keywords: ["payments", "refunds", "receivables", "invoices", "drafts", "credit notes", "revenue", "mrr", "money"],
-  label: "Billing",
+  keywords: ["billing", "payments", "refunds", "receivables", "invoices", "drafts", "credit notes", "revenue", "mrr", "money"],
+  label: "Finance",
   shortcuts: [
     { keys: ["1"], label: "Payments" },
     { keys: ["2"], label: "Receivables" },

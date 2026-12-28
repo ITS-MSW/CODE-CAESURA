@@ -13,7 +13,7 @@ const word = (v: string) => v.charAt(0).toUpperCase() + v.slice(1).replaceAll("-
 /**
  * The page on screen as a Place: a record (a member, an invoice) under its
  * own name once the search index knows it, or a module view such as
- * "Billing · Receivables". Records also go to the top of Recent.
+ * "Finance · Receivables". Records also go to the top of Recent.
  */
 export function useCurrentPlace(): Place | null {
   const pathname = usePathname();

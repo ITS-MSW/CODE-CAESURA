@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import { InvoiceScreen } from "@/features/billing/invoice-screen";
+import { toFinance } from "@/features/finance/billing-redirect";
 
-export const metadata: Metadata = { title: "New invoice" };
-
-export default function NewInvoicePage() {
-  return <InvoiceScreen />;
+export default async function BillingNewInvoicePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  toFinance("/finance/invoices/new", await searchParams);
 }

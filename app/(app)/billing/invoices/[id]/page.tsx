@@ -1,18 +1,6 @@
-import type { Metadata } from "next";
-import { InvoiceScreen } from "@/features/billing/invoice-screen";
+import { toFinance } from "@/features/finance/billing-redirect";
 
-export const metadata: Metadata = { title: "Invoice" };
-
-const decode = (raw: string) => {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-};
-
-export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BillingInvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
-  // Keyed, so moving from one kept invoice to another opens it fresh.
-  return <InvoiceScreen id={decode(id)} key={id} />;
+  toFinance(`/finance/invoices/${id}`, await searchParams);
 }
