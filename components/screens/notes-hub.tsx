@@ -7,6 +7,7 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 import { ContentSwap } from "@/components/base/content-swap";
 import { FilterChips } from "@/components/base/filter-chips";
 import { GradientAvatar } from "@/components/base/gradient-avatar";
+import { Highlight } from "@/components/base/highlight";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -119,7 +120,15 @@ export interface NotesHubProps {
   onUpdate?: (id: string, patch: NotePatch) => void | Promise<void>;
   /** A record chip was pressed. */
   onOpenRecord?: (record: NoteRecord) => void;
+  /** Lets a host's own New button start a note. */
+  ref?: React.Ref<NotesHubHandle>;
   className?: string;
+}
+
+/** What a host can do in the hub from outside it. */
+export interface NotesHubHandle {
+  /** Opens a new note in the editor, as N does. Without options it follows the filters, like N. */
+  newNote: (options?: { recordId?: string; kind?: NoteKind; title?: string }) => void;
 }
 
 export const NOTE_KINDS: { id: NoteKind; label: string; icon: typeof UserIcon; tone: StatusTone }[] = [
@@ -215,6 +224,7 @@ export function NotesHub({
   onFiltersChange,
   onUpdate,
   onOpenRecord,
+  ref,
   className,
 }: NotesHubProps) {
   const reduce = useReducedMotion();
@@ -313,11 +323,11 @@ export function NotesHub({
       onOpenNote?.(n.id);
     }
   };
-  const newNote = () => {
+  const newNote = (options: { recordId?: string; kind?: NoteKind; title?: string } = {}) => {
     flush();
-    const one = filters.records.length === 1 ? linkedById(filters.records[0]) : null;
-    const kind = filters.kinds.length === 1 ? (filters.kinds[0] as NoteKind) : "meeting";
-    setDraft({ body: "", id: `n-${crypto.randomUUID().slice(0, 8)}`, kind, pinned: false, record: one, title: "" });
+    const one = options.recordId ? linkedById(options.recordId) : filters.records.length === 1 ? linkedById(filters.records[0]) : null;
+    const kind = options.kind ?? (filters.kinds.length === 1 ? (filters.kinds[0] as NoteKind) : "meeting");
+    setDraft({ body: "", id: `n-${crypto.randomUUID().slice(0, 8)}`, kind, pinned: false, record: one, title: options.title ?? "" });
     setStatus("idle");
     if (draft) onOpenNote?.(null);
   };
@@ -399,6 +409,13 @@ export function NotesHub({
   const cursorNote = notes.find((n) => n.id === cursor);
   const linkedById = (id: string | undefined) => records.find((r) => r.id === id) ?? notes.find((n) => n.record?.id === id)?.record ?? null;
 
+  // The handle reads the latest newNote, which depends on filters and the open draft.
+  const starter = React.useRef(newNote);
+  React.useLayoutEffect(() => {
+    starter.current = newNote;
+  });
+  React.useImperativeHandle(ref, () => ({ newNote: (options) => starter.current(options) }), []);
+
   const onKey = (e: React.KeyboardEvent) => {
     if (!(e.target instanceof Node) || !root.current?.contains(e.target)) return;
     if (e.key === "Escape") {
@@ -452,7 +469,7 @@ export function NotesHub({
       >
         <GradientAvatar name={r.name} shape="square" size="xs" />
         <span className="truncate">
-          <Highlight q={q} text={r.name} />
+          <Highlight query={q} text={r.name} />
         </span>
       </button>
     );
@@ -539,7 +556,7 @@ export function NotesHub({
               </motion.span>
             )}
           </AnimatePresence>
-          <Button onClick={newNote} size="sm">
+          <Button onClick={() => newNote()} size="sm">
             <PlusIcon variant="stroke" /> New note
           </Button>
           <SegmentedControl aria-label="View" onValueChange={(v) => v && pickView(v as NotesHubView)} value={view}>
@@ -614,11 +631,11 @@ export function NotesHub({
                           <KindIcon className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">
-                              <Highlight q={q} text={n.title} />
+                              <Highlight query={q} text={n.title} />
                             </span>
                             {hit && (
                               <span className="block truncate text-muted-foreground text-xs">
-                                <Highlight q={q} text={hit} />
+                                <Highlight query={q} text={hit} />
                               </span>
                             )}
                           </span>
@@ -669,12 +686,12 @@ export function NotesHub({
                       <span className="ml-auto">{pinButton(n, true)}</span>
                     </header>
                     <h3 className="line-clamp-2 text-balance font-semibold text-sm leading-snug">
-                      <Highlight q={q} text={n.title} />
+                      <Highlight query={q} text={n.title} />
                     </h3>
                     <div className="min-h-0 flex-1 overflow-hidden text-muted-foreground text-xs leading-relaxed mask-b-from-70%">
                       {hit ? (
                         <p className="line-clamp-5">
-                          <Highlight q={q} text={hit} />
+                          <Highlight query={q} text={hit} />
                         </p>
                       ) : (
                         <NoteBody body={n.body} />
@@ -1166,15 +1183,3 @@ function SortHead({ children, active, dir, onSort, align, className }: { childre
   );
 }
 
-function Highlight({ text, q }: { text: string; q: string }) {
-  if (!q) return <>{text}</>;
-  const parts: React.ReactNode[] = [];
-  const lower = text.toLowerCase();
-  let from = 0;
-  for (let i = lower.indexOf(q); i >= 0; i = lower.indexOf(q, i + q.length)) {
-    parts.push(text.slice(from, i), <mark className="rounded-sm bg-primary/20 text-foreground" key={i}>{text.slice(i, i + q.length)}</mark>);
-    from = i + q.length;
-  }
-  parts.push(text.slice(from));
-  return <>{parts}</>;
-}
