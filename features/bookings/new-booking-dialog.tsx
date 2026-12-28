@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/base/dialog";
+import { DatePicker } from "@/components/base/date-picker";
 import { Field, FieldError, FieldLabel } from "@/components/base/field";
 import { CircleAlertIcon, TriangleAlertIcon } from "@/components/base/icons";
 import { Input } from "@/components/base/input";
@@ -12,6 +13,7 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmen
 import { Select, SelectContent, SelectInput, SelectItem, SelectList, SelectTrigger, SelectValue } from "@/components/base/select";
 import { Spinner } from "@/components/base/spinner";
 import { Switch } from "@/components/base/switch";
+import { TimePicker } from "@/components/base/time-picker";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { bookingsService } from "./service";
@@ -182,7 +184,7 @@ function BookingForm({ options, initial, onCreated, onDone }: { options: Booking
           </Field>
           <Field>
             <FieldLabel>Day</FieldLabel>
-            <Input className="font-mono" name="start" onChange={(e) => e.target.value && change({ start: e.target.value })} required type="date" value={draft.start} />
+            <DatePicker name="start" onValueChange={(v) => v && change({ start: v })} required value={draft.start} />
           </Field>
           <Field>
             <FieldLabel>Days</FieldLabel>
@@ -198,9 +200,9 @@ function BookingForm({ options, initial, onCreated, onDone }: { options: Booking
             </Field>
             {!allDay && (
               <div className="flex items-center gap-1.5">
-                <Input aria-label="From" className="w-28 font-mono" onChange={(e) => change({ from: fromClock(e.target.value) ?? draft.from })} step={900} type="time" value={toClock(draft.from ?? 0)} />
+                <TimePicker aria-label="From" className="w-32" onValueChange={(v) => change({ from: (v ? fromClock(v) : null) ?? draft.from })} value={toClock(draft.from ?? 0)} />
                 <span className="text-muted-foreground text-sm">to</span>
-                <Input aria-label="To" className="w-28 font-mono" onChange={(e) => change({ to: fromClock(e.target.value) ?? draft.to })} step={900} type="time" value={toClock(draft.to ?? 0)} />
+                <TimePicker aria-label="To" className="w-32" durationFrom={toClock(draft.from ?? 0)} onValueChange={(v) => change({ to: (v ? fromClock(v) : null) ?? draft.to })} value={toClock(draft.to ?? 0)} />
               </div>
             )}
           </div>
