@@ -11,6 +11,7 @@ export const spacesModule: AppModule = {
   label: "Spaces",
   shortcuts: [
     { keys: ["1"], label: "Floor plan" },
+    { keys: ["2"], label: "Member portal" },
     { keys: ["F"], label: "Find desks for a member" },
     { keys: ["Shift", "drag"], label: "Pick desks with a lasso" },
     { keys: ["⌘", "Z"], label: "Undo a desk change" },
