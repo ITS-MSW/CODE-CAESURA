@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { ContentSwap } from "@/components/base/content-swap";
@@ -15,6 +15,7 @@ import { isTypingTarget } from "@/hooks/use-theme-hotkey";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { billingService } from "./service";
+import { setParam, useSaver } from "./use-saver";
 
 const VIEWS = [
   { id: "payments", key: "1", label: "Payments" },
@@ -26,6 +27,8 @@ type View = (typeof VIEWS)[number]["id"];
 const DEFAULT_VIEW: View = "payments";
 const NEW_INVOICE = "/billing/invoices/new";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
+/** The open record of each view, kept in the address so a reload lands on it. */
+const OPEN = { payments: "payment", receivables: "invoice" } as const;
 /** Library screens draw their own card; inside the app frame they fill the area instead. */
 const FILL = "min-h-0 flex-1 rounded-none border-0";
 
@@ -33,9 +36,27 @@ const loadPayments = () => billingService.payments();
 const loadReceivables = () => billingService.receivables();
 const loadRevenue = () => billingService.revenue();
 
-function PaymentsView() {
+function PaymentsView({ openId }: { openId?: string }) {
   const resource = useResource(loadPayments);
-  return <ScreenState resource={resource}>{(data) => <Payments {...data} className={FILL} />}</ScreenState>;
+  const save = useSaver(resource.reload);
+  return (
+    <ScreenState resource={resource}>
+      {(data) => (
+        <Payments
+          {...data}
+          className={FILL}
+          initialPaymentId={openId}
+          onDisputeChange={(id, dispute) => save(billingService.updateDispute(id, dispute))}
+          onRefund={(id, refund) => save(billingService.refund(id, refund))}
+          onRefundUndo={(id, refund) => save(billingService.undoRefund(id, refund))}
+          onRetry={(id, result) => save(billingService.retry(id, result))}
+          onSelect={(id) => setParam(OPEN.payments, id)}
+          onSendCardLink={(id) => save(billingService.sendCardLink(id))}
+          onSendReceipts={(ids) => save(billingService.sendReceipts(ids))}
+        />
+      )}
+    </ScreenState>
+  );
 }
 
 function ReceivablesView() {
@@ -55,21 +76,19 @@ function RevenueView() {
  */
 export function BillingScreen() {
   const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
   const asked = params.get("view");
   const view: View = isView(asked) ? asked : DEFAULT_VIEW;
 
-  const show = React.useCallback(
-    (next: View) => {
-      const query = new URLSearchParams(params);
-      if (next === DEFAULT_VIEW) query.delete("view");
-      else query.set("view", next);
-      const search = query.toString();
-      router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
-    },
-    [params, pathname, router],
-  );
+  // The native history API keeps useSearchParams in sync without a round trip.
+  // A record open in one view means nothing in another, so switching drops it.
+  const show = React.useCallback((next: View) => {
+    const url = new URL(window.location.href);
+    if (next === DEFAULT_VIEW) url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    for (const name of Object.values(OPEN)) url.searchParams.delete(name);
+    window.history.replaceState(null, "", url);
+  }, []);
 
   // G then a letter belongs to the app frame, so a letter right after G is not ours.
   const lastG = React.useRef(0);
@@ -113,7 +132,7 @@ export function BillingScreen() {
         </Button>
       </div>
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
-        {view === "payments" ? <PaymentsView /> : view === "receivables" ? <ReceivablesView /> : <RevenueView />}
+        {view === "payments" ? <PaymentsView openId={params.get(OPEN.payments) ?? undefined} /> : view === "receivables" ? <ReceivablesView /> : <RevenueView />}
       </ContentSwap>
     </div>
   );
