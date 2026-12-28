@@ -110,8 +110,8 @@ export interface FinanceService {
   restore(invoices: Receivable[]): Promise<void>;
   /** Recurring revenue month by month, and the biggest payers. */
   revenue(): Promise<RevenueData>;
-  /** What a new invoice starts from: members, catalog, and numbers that run on from every invoice issued. */
-  invoiceDraft(): Promise<InvoiceDraftData>;
+  /** What a new invoice starts from: members, catalog, and numbers that run on from every invoice issued. Name a member to start with them and no lines. */
+  invoiceDraft(member?: string): Promise<InvoiceDraftData>;
   /** Every kept invoice and credit note, last changed first. */
   invoices(): Promise<InvoiceSummary[]>;
   /** Every kept invoice as the invoice list shows it: paid and void ones included, with headline trends and the view as last left. */
@@ -174,10 +174,28 @@ type ReceivablesState = ReceivablesData & { plans?: Record<string, PlanInstallme
 const receivablesStore = createMockStore<ReceivablesState>("finance:receivables", () => receivablesDemo);
 const revenueStore = createMockStore<RevenueData>("finance:revenue", () => financeDashboard);
 const invoiceStore = createMockStore<InvoiceDraftData>("finance:invoice-draft", () => ({ ...invoiceEditor, members: [...invoiceEditor.members, ...MORE_MEMBERS] }));
-/** Everyone finance invoices, with the members the seeded invoices need even when the editor's data was kept before them. */
+/** A directory company finance has never billed, as far as the directory knows it. */
+const fromDirectory = (m: (typeof memberDirectory.members)[number]): InvoiceMember => ({
+  address: [m.location],
+  business: true,
+  contact: m.owner,
+  country: invoiceEditor.seller.country,
+  email: "",
+  id: `m-dir-${m.id}`,
+  location: m.location,
+  name: m.name,
+  plan: m.plan,
+});
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/**
+ * Everyone finance invoices: the editor's members, those the seeded
+ * invoices need even when the editor's data was kept before them, and
+ * every other company in the member directory, so any member can be billed.
+ */
 function billedMembers() {
   const stored = invoiceStore.read().members;
-  return [...stored, ...MORE_MEMBERS.filter((m) => !stored.some((x) => x.id === m.id))];
+  const known = [...stored, ...MORE_MEMBERS.filter((m) => !stored.some((x) => x.id === m.id))];
+  return [...known, ...memberDirectory.members.filter((d) => !known.some((m) => sameName(m.name, d.name))).map(fromDirectory)];
 }
 /** Starts with the invoices behind every open receivable, a draft and a scheduled one, numbered on from the editor's run. */
 const keptStore = createMockStore<StoredInvoice[]>("finance:invoices", () =>
@@ -604,10 +622,13 @@ export const financeService: FinanceService = {
     if (!reason.trim()) throw new Error("Pick why it is disputed");
     return changeReceivable(id, (r) => ({ ...r, note: reason.trim(), status: "disputed" }), () => `Disputed: ${reason.trim().toLowerCase()}`);
   },
-  invoiceDraft: async () => {
+  invoiceDraft: async (member) => {
     await latency();
     await sendDue();
-    return editorData();
+    const data = editorData();
+    const picked = member ? data.members.find((m) => sameName(m.name, member)) : undefined;
+    // Someone named starts with nobody else's lines.
+    return picked ? { ...data, lines: [], memberId: picked.id } : data;
   },
   invoiceFile: async (id) => {
     await latency();

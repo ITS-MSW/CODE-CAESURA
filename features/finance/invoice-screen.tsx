@@ -19,12 +19,13 @@ const BACK = "/finance?view=invoices";
 /**
  * One invoice or credit note in the editor. A new one is kept from its first
  * autosave on, and the address moves to its own page then, so a reload or a
- * link opens it again where it was: draft, scheduled, sent or void.
+ * link opens it again where it was: draft, scheduled, sent or void. A new
+ * one can start with a member picked, by name (`?member=` on its page).
  */
-export function InvoiceScreen({ id }: { id?: string }) {
+export function InvoiceScreen({ id, member }: { id?: string; member?: string }) {
   // The kept id, once there is one: a reload after a refused save opens it, not a fresh draft.
   const keptRef = React.useRef(id);
-  const load = React.useCallback((): Promise<InvoiceDraftData | InvoiceEditorData> => (keptRef.current ? financeService.openInvoice(keptRef.current) : financeService.invoiceDraft()), []);
+  const load = React.useCallback((): Promise<InvoiceDraftData | InvoiceEditorData> => (keptRef.current ? financeService.openInvoice(keptRef.current) : financeService.invoiceDraft(member)), [member]);
   const resource = useResource(load);
   return (
     <ScreenState resource={resource}>
