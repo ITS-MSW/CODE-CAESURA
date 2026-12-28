@@ -50,7 +50,7 @@ function dayOf(iso: string, now: number) {
 
 const inWorkspace = (workspace: string) => (n: InboxItem) => !n.workspace || n.workspace === workspace;
 
-/** An inbox item as the notification center shows it. The app's own notices carry their whole line as the name, so it reads in full weight while unread. */
+/** An inbox item as the notification center shows it. The app's own notices have no name, so their text reads alone. */
 function toNotification(n: InboxItem, now: number): AppNotification {
   const Icon = (n.icon && ICONS[n.icon]) ?? modules.find((m) => m.id === n.module)?.icon ?? BellIcon;
   return {
@@ -62,8 +62,8 @@ function toNotification(n: InboxItem, now: number): AppNotification {
     id: n.id,
     mention: n.mention,
     read: n.read,
-    text: n.who ? n.text : "",
-    who: n.who ?? n.text,
+    text: n.text,
+    who: n.who,
   };
 }
 
