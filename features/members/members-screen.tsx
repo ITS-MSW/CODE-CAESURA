@@ -15,6 +15,7 @@ import { setParam, useSave } from "@/lib/use-saver";
 import { InviteDialog } from "./invite-dialog";
 import { membersService } from "./service";
 import type { InviteOptions, MemberList } from "./types";
+import { PageActions } from "@/features/shell/page-actions";
 
 const load = () => Promise.all([membersService.list(), membersService.inviteOptions()]);
 
@@ -61,16 +62,16 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-end gap-1.5 border-b px-4">
+      <PageActions>
         <Tooltip>
-          <TooltipTrigger render={<Button aria-keyshortcuts="I" onClick={() => setInviting(true)} size="sm" />}>
-            <UserPlusIcon className="size-3.5" /> Invite
+          <TooltipTrigger render={<Button aria-keyshortcuts="I" aria-label="Invite" onClick={() => setInviting(true)} size="sm" />}>
+            <UserPlusIcon className="size-3.5" /> <span className="max-sm:sr-only">Invite</span>
           </TooltipTrigger>
           <TooltipContent>
             Invite a company <TooltipShortcut>I</TooltipShortcut>
           </TooltipContent>
         </Tooltip>
-      </div>
+      </PageActions>
       <MemberDirectory
         {...list}
         className="min-h-0 flex-1 rounded-none border-0"
