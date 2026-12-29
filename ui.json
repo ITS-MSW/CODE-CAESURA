@@ -394,7 +394,7 @@
     },
     "contact-network-screen": {
       "files": {
-        "components/screens/contact-network.tsx": "4a36e61fef111393"
+        "components/screens/contact-network.tsx": "3ddfdd95f7cc283b"
       }
     },
     "content-swap": {
@@ -424,7 +424,7 @@
     },
     "data-view-block": {
       "files": {
-        "components/blocks/data-view.tsx": "6298cdaa0f388354"
+        "components/blocks/data-view.tsx": "2c36810259090fff"
       }
     },
     "data-view-board-block": {
@@ -534,12 +534,17 @@
     },
     "icons": {
       "files": {
-        "components/base/icons.tsx": "96463d1c89a05b80"
+        "components/base/icons.tsx": "480cc43748e6f83f"
       }
     },
     "input": {
       "files": {
         "components/base/input.tsx": "079457b7c1b4667e"
+      }
+    },
+    "integrations-screen": {
+      "files": {
+        "components/screens/integrations.tsx": "ba85abd73b478c1c"
       }
     },
     "invoice-editor-demo": {
@@ -600,6 +605,11 @@
     "lead-wizard-demo": {
       "files": {
         "demo/lead-wizard.ts": "34acfb2c5604004c"
+      }
+    },
+    "mail-client-screen": {
+      "files": {
+        "components/screens/mail-client.tsx": "25781c5d358d9721"
       }
     },
     "media-library-demo": {
@@ -772,9 +782,14 @@
         "components/screens/price-list.tsx": "6c2ad8a184e84ead"
       }
     },
+    "progress": {
+      "files": {
+        "components/base/progress.tsx": "8f58cd63dc3208c3"
+      }
+    },
     "project-timeline-screen": {
       "files": {
-        "components/screens/project-timeline.tsx": "b622f01a30e58bd0"
+        "components/screens/project-timeline.tsx": "ecd5216e66e5c840"
       }
     },
     "property-list": {
@@ -930,6 +945,11 @@
     "tabs": {
       "files": {
         "components/base/tabs.tsx": "e34d7cc4b11230c9"
+      }
+    },
+    "tag": {
+      "files": {
+        "components/base/tag.tsx": "ac9e44644bec25f4"
       }
     },
     "tag-input": {
