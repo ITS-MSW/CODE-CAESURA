@@ -7,7 +7,7 @@ export const workModule: AppModule = {
   icon: ListChecksIcon,
   id: "work",
   key: "w",
-  keywords: ["tasks", "to-do", "todo", "notes", "meetings", "calendar", "week", "team", "documents", "docs", "files", "floor plans", "house rules", "onboarding", "media", "timeline", "projects", "fit-out", "gantt", "milestones", "schedule"],
+  keywords: ["tasks", "to-do", "todo", "notes", "meetings", "calendar", "week", "team", "documents", "docs", "files", "floor plans", "house rules", "onboarding", "media", "timeline", "projects", "fit-out", "gantt", "milestones", "schedule", "boards", "whiteboard", "brainstorm", "sticky notes"],
   label: "Work",
   shortcuts: [
     { keys: ["1"], label: "Tasks" },
@@ -15,6 +15,7 @@ export const workModule: AppModule = {
     { keys: ["3"], label: "Meetings" },
     { keys: ["4"], label: "Documents" },
     { keys: ["5"], label: "Timeline" },
+    { keys: ["6"], label: "Boards" },
     { keys: ["N"], label: "New task, note, meeting or document" },
     { keys: ["J", "K"], label: "Next or previous" },
     { keys: ["↵"], label: "Open" },

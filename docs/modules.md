@@ -189,6 +189,15 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 - **Inbox.** A task given to someone else posts read, like the board's; deleting it, or giving it back to you, takes the post back. Milestones post nothing.
 - **Search.** Timeline tasks are tasks in ⌘K, with their days, owner and project; they open the timeline on them.
 
+## Work: boards
+
+`?view=boards` (key 6) shows the team's boards on the library's Whiteboard: notes, shapes and arrows for layouts, openings and events. The screen's own New board is the view's one primary action, so the header shows no New there.
+
+- **Data.** `boards-seed.ts` holds three boards (Canal Studio's 3rd floor, the Riverside opening, Q1 member events). `boards.ts` holds the mock (`caesura:work-boards`, and the board left open in `caesura:work-boards-open`); `workService` spreads it in.
+- **Saving.** Edits are stored once they settle; new, renamed and deleted boards as they happen, through `useSaver`. A deleted board's undo puts it back in its place. The last board can't be deleted.
+- **Address and search.** The open board is kept in `?board=<id>`. Boards are documents in ⌘K and go to Recent and Pinned.
+- **Known gaps.** The Whiteboard has no prop to start a new board from outside, so N works only while the board has focus, and ⌘K has no New board action.
+
 ## Network
 
 `features/network/` holds everyone the business knows outside the team, behind one service (`networkService`) and the library's Contact Network at `/network` (G then N, in Sales after Leads): brokers, landlords, member companies' admins and suppliers, with a strength read from their touches.

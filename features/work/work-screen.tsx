@@ -10,6 +10,7 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmen
 import { toast } from "@/components/base/toast";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
+import { BoardsView } from "./boards-view";
 import { DocumentsView } from "./documents-view";
 import { docHref, isTimelineTask } from "./links";
 import { MeetingsView } from "./meetings-view";
@@ -26,13 +27,14 @@ const VIEWS = [
   { id: "meetings", key: "3", label: "Meetings", noun: "meeting" },
   { id: "docs", key: "4", label: "Documents", noun: "document" },
   { id: "timeline", key: "5", label: "Timeline", noun: "task" },
+  { id: "boards", key: "6", label: "Boards", noun: "board" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "tasks";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { docs: "show", meetings: "week", notes: "note", tasks: "task", timeline: "task" } as const;
+const OPEN = { boards: "board", docs: "show", meetings: "week", notes: "note", tasks: "task", timeline: "task" } as const;
 /** A link that names a task or a note but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
@@ -54,7 +56,7 @@ const zoomKey = (key: string) => ["1", "2", "3"].includes(key) && !!document.act
 /**
  * The team's own work, one view at a time: tasks, notes, the week's
  * meetings, the documents and files the locations run on, and the
- * building work on a timeline. The view lives in `?view=`; 1 to 5 switch
+ * building work on a timeline and the team's boards. The view lives in `?view=`; 1 to 6 switch
  * (inside the timeline 1 to 3 zoom it), N adds a task, note, meeting or
  * document (opened in the editor), and `?new=1` does the same once (from
  * ⌘K or another module). `?about=client:c01` starts a meeting about that record.
@@ -93,7 +95,7 @@ export function WorkScreen() {
     setFollowed(wantsNew);
     if (wantsNew) {
       if (view === "meetings") setMeeting(true);
-      else if (view !== "docs") setNewAsked(true);
+      else if (view !== "docs" && view !== "boards") setNewAsked(true);
     }
   }
   React.useEffect(() => {
@@ -122,13 +124,15 @@ export function WorkScreen() {
     window.history.replaceState(null, "", url);
   }, []);
   const selectTask = React.useCallback((id: string | null) => setParam(OPEN.timeline, id), []);
+  const openBoard = React.useCallback((id: string) => setParam(OPEN.boards, id), []);
   const toWeek = React.useCallback((monday: string) => setParam("week", monday || null), []);
   const create = () => {
     if (view === "meetings") setMeeting(true);
     else if (view === "docs") {
       if (!files && !making) newDoc();
     }
-    else setNewAsked(true);
+    // The boards carry their own New board, which answers N while they have focus.
+    else if (view !== "boards") setNewAsked(true);
   };
 
   const closeMeeting = React.useCallback((open: boolean) => {
@@ -177,8 +181,8 @@ export function WorkScreen() {
           )}
           {view === "meetings" && <div className="contents" ref={setSlot} />}
         </div>
-        {/* The hub and the timeline carry their own New, the one primary action there. */}
-        {noun && view !== "notes" && view !== "timeline" && (
+        {/* The hub, the timeline and the boards carry their own New, the one primary action there. */}
+        {noun && view !== "notes" && view !== "timeline" && view !== "boards" && (
           <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm">
             <PlusIcon className="size-3.5" />
             <span className="max-md:hidden">{`New ${noun}`}</span>
@@ -193,6 +197,8 @@ export function WorkScreen() {
           <MeetingsView monday={week} onNew={() => setMeeting(true)} onWeek={toWeek} slot={slot} version={version} />
         ) : view === "docs" ? (
           <DocumentsView files={files} onNew={newDoc} />
+        ) : view === "boards" ? (
+          <BoardsView boardId={params.get(OPEN.boards)} onOpen={openBoard} />
         ) : view === "timeline" ? (
           <TimelineView newAsked={newAsked} onNewTaken={takeNew} onSelect={selectTask} selectedId={params.get(OPEN.timeline)} />
         ) : (
