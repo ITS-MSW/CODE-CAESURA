@@ -44,10 +44,14 @@ function Timeline({ data, selectedId, onSelect, newAsked, onNewTaken, reload }: 
   React.useEffect(() => {
     if (document.activeElement === document.body) focusScreen(box.current);
   }, []);
+  const [creating, setCreating] = React.useState(false);
+  const [seenNew, setSeenNew] = React.useState(false);
+  if (newAsked !== seenNew) {
+    setSeenNew(newAsked);
+    if (newAsked) setCreating(true);
+  }
   React.useEffect(() => {
-    if (!newAsked) return;
-    onNewTaken();
-    box.current?.firstElementChild?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "n" }));
+    if (newAsked) onNewTaken();
   }, [newAsked, onNewTaken]);
 
   return (
@@ -55,9 +59,11 @@ function Timeline({ data, selectedId, onSelect, newAsked, onNewTaken, reload }: 
       <ProjectTimeline
         className="min-h-0 flex-1 rounded-none border-0"
         createId={createId}
+        creating={creating}
         initialCollapsed={data.prefs.collapsed}
         initialZoom={data.prefs.zoom}
         onCollapsedChange={(collapsed) => workService.setTimelinePrefs({ collapsed })}
+        onCreatingChange={setCreating}
         onSelect={onSelect}
         onTaskChange={(task) => save(() => workService.changeTimelineTask(task))}
         onTaskCreate={(task) => save(() => workService.createTimelineTask(task))}
