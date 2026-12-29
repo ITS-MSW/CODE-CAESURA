@@ -85,7 +85,8 @@ function checked(contact: NetworkContact): NetworkContact {
   const role = clean(contact.role);
   const knownBy = [...new Set(contact.knownBy)];
   if (knownBy.some((n) => !STAFF.includes(n))) throw new Error("Only the team can know a contact.");
-  const ids = new Set(contacts.read().map((c) => c.id));
+  // Someone just deleted still counts, so an undo finds every link to them.
+  const ids = new Set([...contacts.read().map((c) => c.id), ...deleted.keys()]);
   const connections = [...new Set(contact.connections ?? [])].filter((id) => id !== contact.id && ids.has(id));
   return {
     company,
@@ -122,7 +123,10 @@ export const networkService: NetworkService = {
   async changeContact(contact) {
     await latency();
     const was = find(contact.id);
-    const next = checked(contact);
+    const checkedContact = checked(contact);
+    // The screen never sees links to someone deleted, so it can't send them back: keep them for an undo.
+    const hidden = (was.connections ?? []).filter((id) => deleted.has(id) && !checkedContact.connections?.includes(id));
+    const next = hidden.length ? { ...checkedContact, connections: [...(checkedContact.connections ?? []), ...hidden] } : checkedContact;
     // The link to a client stays: the screen can't change the company.
     contacts.update((all) => all.map((c) => (c.id === next.id ? { ...next, ...(was.client && { client: was.client }) } : c)));
   },
