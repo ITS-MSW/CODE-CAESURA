@@ -1,16 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
+import { Button } from "@/components/base/button";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/base/empty";
 import { GradientAvatar } from "@/components/base/gradient-avatar";
-import { CirclePauseIcon, PlayIcon, WorkflowIcon } from "@/components/base/icons";
+import { CirclePauseIcon, PlayIcon, PlusIcon, Trash2Icon, WorkflowIcon } from "@/components/base/icons";
+import { Kbd } from "@/components/base/kbd";
 import { StatusPill } from "@/components/base/status-pill";
 import { toast } from "@/components/base/toast";
 import { type DataViewBulkAction, type DataViewColumn, DataView, DataViewHighlight, type DataViewState } from "@/components/blocks/data-view";
+import { type NewWorkflow, WorkflowWizard } from "@/components/blocks/workflow-wizard";
 import { ScreenState } from "@/features/shell/screen-state";
+import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
-import { useSaver } from "@/lib/use-saver";
+import { setParam, useSaver } from "@/lib/use-saver";
 import { workflowHref } from "./links";
 import { automationsService } from "./service";
 import type { WorkflowList, WorkflowRow } from "./types";
@@ -80,14 +84,40 @@ function columns(data: WorkflowList): DataViewColumn<WorkflowRow>[] {
 
 /**
  * Workflows as a table, list or board: filter, group, switch many on or
- * off with undo, or drag a card between On and Off. Enter opens one in
- * the replay at /automations/<id>. The list's view is kept on the device.
+ * off or delete them with undo, or drag a card between On and Off. N
+ * (or `?new=1`) opens the New workflow dialog, and the workflow made
+ * opens in its replay; Enter opens any one at /automations/<id>. The
+ * list's view is kept on the device.
  */
 function Workflows({ data, reload }: { data: WorkflowList; reload: () => void }) {
   const router = useRouter();
+  const params = useSearchParams();
   const save = useSaver(reload);
   const [rows, setRows] = React.useState(data.rows);
   const cols = React.useMemo(() => columns(data), [data]);
+
+  // `?new=1` (⌘K's New workflow) opens the dialog once, also when the list is already open.
+  const [creating, setCreating] = React.useState(() => params.get("new") === "1");
+  const [followed, setFollowed] = React.useState(() => params.toString());
+  if (params.toString() !== followed) {
+    setFollowed(params.toString());
+    if (params.get("new") === "1") setCreating(true);
+  }
+  React.useEffect(() => {
+    if (creating) setParam("new", null);
+  }, [creating]);
+  useKeys({ n: () => setCreating(true) }, creating);
+
+  const create = async (made: NewWorkflow) => {
+    try {
+      const row = await automationsService.create({ enabled: made.enabled, id: made.id, location: made.location, name: made.name, nodes: made.nodes, owner: made.owner, source: made.source });
+      setRows((all) => [row, ...all]);
+      router.push(workflowHref(row.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the workflow.");
+      throw error;
+    }
+  };
 
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const keep = (state: DataViewState) => {
@@ -108,10 +138,35 @@ function Workflows({ data, reload }: { data: WorkflowList; reload: () => void })
       save(() => automationsService.setEnabled(picked, !on));
     };
   };
+  /** Deletes the picked workflows, all or none; undo puts each back where it stood. */
+  const remove = async (ids: string[]) => {
+    const set = new Set(ids);
+    const leaving = rows.filter((r) => set.has(r.id));
+    try {
+      const gone = await automationsService.remove(ids);
+      setRows((all) => all.filter((r) => !set.has(r.id)));
+      return () => {
+        setRows((all) => [...leaving, ...all.filter((r) => !set.has(r.id))]);
+        save(() => automationsService.restore(gone));
+      };
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't delete them.");
+      reload();
+      return undefined;
+    }
+  };
   const bulk: DataViewBulkAction[] = [
     { icon: <PlayIcon className="size-3.5" />, id: "on", label: "Turn on", run: (ids) => toggle(ids, true) },
     { icon: <CirclePauseIcon className="size-3.5" />, id: "off", label: "Turn off", run: (ids) => toggle(ids, false) },
+    { icon: <Trash2Icon className="size-3.5" />, id: "delete", label: "Delete", run: remove, tone: "destructive" },
   ];
+  const newButton = (
+    <Button aria-keyshortcuts="N" aria-label="New workflow" className="shrink-0" onClick={() => setCreating(true)} size="sm">
+      <PlusIcon className="size-3.5" />
+      <span className="max-md:hidden">New workflow</span>
+      <Kbd className="max-md:hidden">N</Kbd>
+    </Button>
+  );
   const move = async (id: string, column: string, value: string) => {
     try {
       if (column !== "status" || !STATUSES.includes(value as "On")) throw new Error("Workflows move between On and Off.");
@@ -124,33 +179,42 @@ function Workflows({ data, reload }: { data: WorkflowList; reload: () => void })
   };
 
   return (
-    <DataView
-      bulkActions={bulk}
-      card={["source", "location", "runs", "lastRun"]}
-      className="min-h-0 flex-1 rounded-none border-0"
-      columns={cols}
-      defaultGroup="status"
-      defaultSort={[{ dir: "desc", id: "lastRun" }]}
-      empty={
-        <Empty className="h-full">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <WorkflowIcon />
-            </EmptyMedia>
-            <EmptyTitle>No workflows</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      }
-      exportName="workflows"
-      getId={(r) => r.id}
-      initialState={data.state ?? undefined}
-      list={{ meta: ["status", "lastRun"], secondary: ["source", "location", "owner"] }}
-      noun={{ one: "workflow", other: "workflows" }}
-      onMove={move}
-      onOpen={(row) => router.push(workflowHref(row.id))}
-      onStateChange={keep}
-      quickFilter="status"
-      rows={rows}
-    />
+    <>
+      <DataView
+        actions={newButton}
+        bulkActions={bulk}
+        card={["source", "location", "runs", "lastRun"]}
+        className="min-h-0 flex-1 rounded-none border-0"
+        columns={cols}
+        defaultGroup="status"
+        defaultSort={[{ dir: "desc", id: "lastRun" }]}
+        empty={
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <WorkflowIcon />
+              </EmptyMedia>
+              <EmptyTitle>No workflows</EmptyTitle>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button onClick={() => setCreating(true)} size="sm" variant="outline">
+                <PlusIcon className="size-3.5" /> New workflow <Kbd>N</Kbd>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        }
+        exportName="workflows"
+        getId={(r) => r.id}
+        initialState={data.state ?? undefined}
+        list={{ meta: ["status", "lastRun"], secondary: ["source", "location", "owner"] }}
+        noun={{ one: "workflow", other: "workflows" }}
+        onMove={move}
+        onOpen={(row) => router.push(workflowHref(row.id))}
+        onStateChange={keep}
+        quickFilter="status"
+        rows={rows}
+      />
+      <WorkflowWizard locations={data.options.locations} me={data.options.me} onCreate={create} onOpenChange={setCreating} open={creating} owners={data.options.owners} triggers={data.options.triggers} />
+    </>
   );
 }

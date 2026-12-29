@@ -11,12 +11,13 @@ import { toast } from "@/components/base/toast";
 import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
 import { DocumentsView } from "./documents-view";
-import { docHref } from "./links";
+import { docHref, isTimelineTask } from "./links";
 import { MeetingsView } from "./meetings-view";
 import { NewMeetingFlow } from "./new-meeting";
 import { NotesView } from "./notes-view";
 import { workService } from "./service";
 import { TasksView } from "./tasks-view";
+import { OWN_ZOOM_KEYS, TimelineView } from "./timeline-view";
 import type { Meeting } from "./types";
 
 const VIEWS = [
@@ -24,17 +25,19 @@ const VIEWS = [
   { id: "notes", key: "2", label: "Notes", noun: "note" },
   { id: "meetings", key: "3", label: "Meetings", noun: "meeting" },
   { id: "docs", key: "4", label: "Documents", noun: "document" },
+  { id: "timeline", key: "5", label: "Timeline", noun: "task" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 
 const DEFAULT_VIEW: View = "tasks";
 const isView = (value: string | null): value is View => VIEWS.some((v) => v.id === value);
 /** What each view keeps in the address so a reload lands on it. */
-const OPEN = { docs: "show", meetings: "week", notes: "note", tasks: "task" } as const;
+const OPEN = { docs: "show", meetings: "week", notes: "note", tasks: "task", timeline: "task" } as const;
 /** A link that names a task or a note but no view opens the view it lives in. */
 const viewOf = (params: URLSearchParams): View => {
   const asked = params.get("view");
   if (isView(asked)) return asked;
+  if (isTimelineTask(params.get("task") ?? "")) return "timeline";
   return (Object.entries(OPEN) as [View, string][]).find(([, name]) => params.has(name))?.[0] ?? DEFAULT_VIEW;
 };
 const isMonday = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T12:00:00Z`).getUTCDay() === 1;
@@ -45,11 +48,14 @@ const showFiles = (on: boolean) => setParam("show", on ? "files" : null);
 const unlessPicking = (run: () => void) => () => {
   if (!document.activeElement?.closest("[role=menu], [role=listbox]")) run();
 };
+/** Inside the timeline, 1 to 3 zoom it instead of switching views. */
+const zoomKey = (key: string) => ["1", "2", "3"].includes(key) && !!document.activeElement?.closest(OWN_ZOOM_KEYS);
 
 /**
  * The team's own work, one view at a time: tasks, notes, the week's
- * meetings and the documents and files the locations run on. The view
- * lives in `?view=`; 1 to 4 switch, N adds a task, note, meeting or
+ * meetings, the documents and files the locations run on, and the
+ * building work on a timeline. The view lives in `?view=`; 1 to 5 switch
+ * (inside the timeline 1 to 3 zoom it), N adds a task, note, meeting or
  * document (opened in the editor), and `?new=1` does the same once (from
  * ⌘K or another module). `?about=client:c01` starts a meeting about that record.
  */
@@ -138,7 +144,7 @@ export function WorkScreen() {
 
   useKeys(
     {
-      ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && show(v.id))])),
+      ...Object.fromEntries(VIEWS.map((v) => [v.key, unlessPicking(() => v.id !== view && !zoomKey(v.key) && show(v.id))])),
       f: unlessPicking(() => view === "docs" && showFiles(!files)),
       n: unlessPicking(create),
     },
@@ -170,7 +176,8 @@ export function WorkScreen() {
           )}
           {view === "meetings" && <div className="contents" ref={setSlot} />}
         </div>
-        {noun && view !== "notes" && (
+        {/* The hub and the timeline carry their own New, the one primary action there. */}
+        {noun && view !== "notes" && view !== "timeline" && (
           <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm">
             <PlusIcon className="size-3.5" />
             <span className="max-md:hidden">{`New ${noun}`}</span>
@@ -185,6 +192,9 @@ export function WorkScreen() {
           <MeetingsView monday={week} onNew={() => setMeeting(true)} onWeek={toWeek} slot={slot} version={version} />
         ) : view === "docs" ? (
           <DocumentsView files={files} onNew={newDoc} />
+        ) : view === "timeline" ? (
+          // A task named from outside (⌘K, the inbox) opens the timeline afresh on it.
+          <TimelineView key={params.get(OPEN.timeline) ?? ""} newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.timeline)} />
         ) : (
           <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
         )}

@@ -3,6 +3,7 @@ import type { MeetingKind, MeetingRecord, MeetingWizardProps, NewMeeting } from 
 import type { DocComment, DocStatus, DocVersion } from "@/components/screens/doc-editor";
 import type { MediaFile, MediaPlace, MediaSort, MediaView } from "@/components/screens/media-library";
 import type { HubNote, NotesHubFilters, NotesHubTab, NotesHubView } from "@/components/screens/notes-hub";
+import type { TimelineProject, TimelineTask, TimelineZoom } from "@/components/screens/project-timeline";
 import type { BoardTask, TaskBoardGroup, TaskBoardLayout, TaskBoardScope, TaskRecord } from "@/components/screens/task-board";
 import type { TeamWeekProps, WeekEventKind } from "@/components/screens/team-week";
 
@@ -29,6 +30,22 @@ export interface TasksData {
   today: string;
   records: WorkRecord[];
   prefs: TaskPrefs;
+}
+
+/** How the timeline was left. */
+export interface TimelinePrefs {
+  zoom: TimelineZoom;
+  /** Folded projects' ids. */
+  collapsed: string[];
+}
+
+/** The building work on one timeline: projects, their tasks and who can own them. */
+export interface TimelineData {
+  projects: TimelineProject[];
+  tasks: TimelineTask[];
+  people: string[];
+  today: string;
+  prefs: TimelinePrefs;
 }
 
 /** How the notes were left. */

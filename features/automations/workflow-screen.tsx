@@ -5,21 +5,28 @@ import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/base/button";
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/base/icons";
+import { toast } from "@/components/base/toast";
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@/components/base/tooltip";
 import { NotFound } from "@/components/blocks/not-found";
-import { type FlowRun, type FlowRunFilter, WorkflowReplay } from "@/components/screens/workflow-replay";
+import { type FlowRun, type FlowRunFilter, type Workflow, WorkflowReplay } from "@/components/screens/workflow-replay";
 import { ScreenState } from "@/features/shell/screen-state";
 import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
-import { setParam, useSave } from "@/lib/use-saver";
+import { setParam, useSaver } from "@/lib/use-saver";
 import { AUTOMATIONS_HREF, workflowHref } from "./links";
+import { pressIn } from "./screen-keys";
 import { automationsService } from "./service";
-import type { WorkflowDetail, WorkflowList } from "./types";
+import type { RemovedWorkflow, WorkflowDetail, WorkflowList } from "./types";
+
+/** The longest name a workflow may have, as the New workflow dialog allows. */
+const MAX_NAME = 80;
 
 /**
- * One workflow on the library's Workflow Replay. The switch, renamed and
- * moved steps, retries, test runs and the run filter are stored; the run
- * replayed lives in `?run=`. [ and ] step to the previous or next
+ * One workflow on the library's Workflow Replay. The switch, renamed,
+ * moved, added and removed steps, retries, test runs and the run filter
+ * are stored; the run replayed lives in `?run=`. New workflow (N) and
+ * Duplicate make one and open it; Delete goes back to the list with an
+ * undo that brings it back. [ and ] step to the previous or next
  * workflow, Esc goes back to the list.
  */
 export function WorkflowScreen({ id }: { id: string }) {
@@ -35,14 +42,53 @@ export function WorkflowScreen({ id }: { id: string }) {
 function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void }) {
   const router = useRouter();
   const params = useSearchParams();
-  const save = useSave(reload);
+  // One queue for every change, so a new workflow is stored before its first edit.
+  const run = useSaver(reload);
   const w = detail.workflow;
+  // The workflow on the canvas: a new one or a copy shows there before its own page opens.
+  const shown = React.useRef(w.id);
   const [start] = React.useState(() => {
     const asked = params.get("run");
     return w.runs.some((r) => r.id === asked) ? (asked as string) : undefined;
   });
+  const box = React.useRef<HTMLDivElement>(null);
   const go = (to: { id: string } | undefined) => to && router.push(workflowHref(to.id));
-  useKeys({ "[": () => go(detail.prev), "]": () => go(detail.next), escape: () => router.push(AUTOMATIONS_HREF) });
+  // N reaches the replay's New workflow from anywhere on the page, not only from inside it.
+  useKeys({ "[": () => go(detail.prev), "]": () => go(detail.next), escape: () => router.push(AUTOMATIONS_HREF), n: () => pressIn(box.current, "n") });
+
+  const create = (made: Workflow) => {
+    shown.current = made.id;
+    // A copy's name can run past what a name may hold.
+    const name = made.name.length > MAX_NAME ? `${made.name.slice(0, MAX_NAME - 1).trimEnd()}…` : made.name;
+    run(async () => {
+      const row = await automationsService.create({ enabled: made.enabled, id: made.id, location: made.location, name, nodes: made.nodes, owner: made.owner, source: made.source });
+      shown.current = row.id;
+      router.push(workflowHref(row.id));
+    });
+  };
+  const bringBack = (gone: RemovedWorkflow[], id: string) =>
+    automationsService.restore(gone).then(
+      () => router.push(workflowHref(id)),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't bring it back."),
+    );
+  // The list opens at once; the deletion is already stored when it reads.
+  const deleted = React.useRef<{ id: string; done: Promise<RemovedWorkflow[]> } | null>(null);
+  const remove = (id: string) => {
+    const done = automationsService.remove([id]);
+    deleted.current = { done, id };
+    router.push(AUTOMATIONS_HREF);
+    done.then(
+      (gone) => toast(`Deleted ${gone[0]?.workflow.name ?? "the workflow"}`, { action: { label: "Undo", onAction: () => bringBack(gone, id) } }),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't delete it."),
+    );
+  };
+  /** The replay's own undo, if it's pressed before the list opens. */
+  const restore = () => {
+    const last = deleted.current;
+    deleted.current = null;
+    // A refused deletion already said so.
+    last?.done.then((gone) => bringBack(gone, last.id)).catch(() => undefined);
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -59,22 +105,30 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
           </Step>
         </div>
       </div>
-      <WorkflowReplay
-        className="h-auto min-h-0 flex-1 rounded-none border-0"
-        enabled={w.enabled}
-        initialFilter={w.filter}
-        initialRunId={start}
-        name={w.name}
-        nodes={w.nodes}
-        onEnabledChange={save((enabled: boolean) => automationsService.setEnabled([w.id], enabled))}
-        onFilterChange={(filter: FlowRunFilter) => automationsService.setRunFilter(w.id, filter)}
-        onMove={save((nodeId: string, at: { x: number; y: number }) => automationsService.moveStep(w.id, nodeId, at))}
-        onRename={save((nodeId: string, title: string) => automationsService.renameStep(w.id, nodeId, title))}
-        onRetry={save((run: FlowRun) => automationsService.retryRun(w.id, run))}
-        onSelectRun={(runId: string) => setParam("run", runId)}
-        onTestRun={save((run: FlowRun) => automationsService.addTestRun(w.id, run))}
-        runs={w.runs}
-      />
+      <div className="flex min-h-0 flex-1 flex-col" ref={box}>
+        <WorkflowReplay
+          className="h-auto min-h-0 flex-1 rounded-none border-0"
+          createOptions={detail.options}
+          enabled={w.enabled}
+          id={w.id}
+          initialFilter={w.filter}
+          initialRunId={start}
+          name={w.name}
+          nodes={w.nodes}
+          onChange={(next: Workflow) => run(() => automationsService.setSteps(next.id, next.nodes))}
+          onCreate={create}
+          onDelete={remove}
+          onEnabledChange={(enabled: boolean) => run(() => automationsService.setEnabled([shown.current], enabled))}
+          onFilterChange={(filter: FlowRunFilter) => run(() => automationsService.setRunFilter(shown.current, filter))}
+          onMove={(nodeId: string, at: { x: number; y: number }) => run(() => automationsService.moveStep(shown.current, nodeId, at))}
+          onRename={(nodeId: string, title: string) => run(() => automationsService.renameStep(shown.current, nodeId, title))}
+          onRestore={restore}
+          onRetry={(r: FlowRun) => run(() => automationsService.retryRun(shown.current, r))}
+          onSelectRun={(runId: string) => setParam("run", runId)}
+          onTestRun={(r: FlowRun) => run(() => automationsService.addTestRun(shown.current, r))}
+          runs={w.runs}
+        />
+      </div>
     </div>
   );
 }

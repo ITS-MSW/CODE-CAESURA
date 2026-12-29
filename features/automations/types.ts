@@ -1,7 +1,7 @@
 import type { DataViewState } from "@/components/blocks/data-view";
 import type { AgentApprovalsProps, AgentApprovalsView, AgentDecision, AgentProposal, AgentRule } from "@/components/screens/agent-approvals";
 import type { Agent, AgentRun, AgentRunsProps } from "@/components/screens/agent-runs";
-import type { FlowNode, FlowRun, FlowRunFilter } from "@/components/screens/workflow-replay";
+import type { FlowNode, FlowRun, FlowRunFilter, WorkflowCreateOptions } from "@/components/screens/workflow-replay";
 
 export type { AgentApprovalsView, AgentDecision, AgentProposal, AgentRule, Agent, AgentRun, FlowNode, FlowRun, FlowRunFilter };
 
@@ -44,6 +44,8 @@ export interface WorkflowRow {
 
 export interface WorkflowList {
   rows: WorkflowRow[];
+  /** What the New workflow dialog offers. */
+  options: WorkflowCreateOptions;
   staff: string[];
   locations: string[];
   sources: string[];
@@ -55,6 +57,26 @@ export interface WorkflowDetail {
   workflow: Omit<Workflow, "runs"> & { runs: FlowRun[] };
   prev?: { id: string; name: string };
   next?: { id: string; name: string };
+  /** What the New workflow dialog offers. */
+  options: WorkflowCreateOptions;
+}
+
+/** A workflow to make, from the New workflow dialog or a duplicate. Left out, it's off, for all locations, owned by you. */
+export interface NewWorkflowInput {
+  /** Kept when it's free. */
+  id?: string;
+  name: string;
+  nodes: FlowNode[];
+  enabled?: boolean;
+  source?: string;
+  location?: string;
+  owner?: string;
+}
+
+/** A deleted workflow and where it stood in the list, for undo. */
+export interface RemovedWorkflow {
+  at: number;
+  workflow: Workflow;
 }
 
 export interface RunsPrefs {

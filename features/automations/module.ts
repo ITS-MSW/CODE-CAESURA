@@ -14,6 +14,7 @@ export const automationsModule: AppModule = {
     { keys: ["1"], label: "Workflows" },
     { keys: ["2"], label: "Agent runs" },
     { keys: ["3"], label: "Approvals" },
+    { keys: ["N"], label: "New workflow" },
     { keys: ["↵"], label: "Open a workflow" },
     { keys: ["[", "]"], label: "Previous or next workflow" },
     { keys: ["←", "→"], label: "Step through a run" },

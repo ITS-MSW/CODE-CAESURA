@@ -1,13 +1,13 @@
 import type { DataViewState } from "@/components/blocks/data-view";
 import type { AgentApprovalsView, AgentDecision, AgentProposal, AgentRule } from "@/components/screens/agent-approvals";
 import type { AgentRun, Draft } from "@/components/screens/agent-runs";
-import type { FlowRun, FlowRunFilter } from "@/components/screens/workflow-replay";
+import type { FlowRun, FlowRunFilter, WorkflowCreateOptions } from "@/components/screens/workflow-replay";
 import { authService } from "@/features/auth/service";
 import { inboxService } from "@/features/shell/inbox-service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import { approvalsHref, runHref, workflowHref } from "./links";
 import { AGENTS, ALL_LOCATIONS, INCOMING_PROPOSALS, INCOMING_RUNS, LOCATIONS, SEED_DECIDED, SEED_RULES, seedProposals, seedRuns, seedWorkflows, STAFF, YOU } from "./mock-seed";
-import type { ApprovalsData, RunsData, StoredRun, Workflow, WorkflowDetail, WorkflowList, WorkflowRow } from "./types";
+import type { ApprovalsData, NewWorkflowInput, RemovedWorkflow, RunsData, StoredRun, Workflow, WorkflowDetail, WorkflowList, WorkflowRow } from "./types";
 
 /** One workflow ⌘K can find. */
 export interface AutomationRecord {
@@ -38,6 +38,14 @@ export interface AutomationsService {
   retryRun(id: string, run: FlowRun): Promise<void>;
   /** Keeps a test run, first in the list. */
   addTestRun(id: string, run: FlowRun): Promise<void>;
+  /** Makes a workflow from the New workflow dialog or a duplicate, first in the list. Says so in the inbox. */
+  create(input: NewWorkflowInput): Promise<WorkflowRow>;
+  /** Keeps the steps as the canvas left them after one was added or removed, names and spots included. */
+  setSteps(id: string, nodes: Workflow["nodes"]): Promise<void>;
+  /** Deletes workflows, all or none, from the moment it's called, and hands back what undo needs to put them back. */
+  remove(ids: string[]): Promise<RemovedWorkflow[]>;
+  /** Puts deleted workflows back where they were. */
+  restore(removed: RemovedWorkflow[]): Promise<void>;
 
   // Agent runs
   /** The agents, their runs and which are paused. Live runs arrive once. */
@@ -150,6 +158,23 @@ function rowOf(w: Workflow): WorkflowRow {
   };
 }
 
+/** What the New workflow dialog offers: the locations, the team, and you as owner. */
+const createOptions = (): WorkflowCreateOptions => {
+  const me = you();
+  return { locations: LOCATIONS, me: STAFF.includes(me) ? me : YOU, owners: STAFF };
+};
+
+function checkSteps(nodes: Workflow["nodes"]) {
+  if (!Array.isArray(nodes) || !nodes.some((n) => n.kind === "trigger")) throw new Error("A workflow starts with a trigger.");
+  const ids = new Set(nodes.map((n) => n.id));
+  if (ids.size !== nodes.length) throw new Error("Two steps share an id.");
+  const named = nodes.map((n) => n.title.trim());
+  if (named.some((t) => !t)) throw new Error("Give every step a name.");
+  if (named.some((t) => t.length > MAX_TITLE)) throw new Error(`Keep step names under ${MAX_TITLE} characters.`);
+  // A link to a step that's gone would draw nowhere.
+  return nodes.map((n) => ({ ...n, title: n.title.trim(), to: n.to?.filter((t) => ids.has(t.node)) }));
+}
+
 const near = (x: Workflow | undefined) => (x ? { id: x.id, name: x.name } : undefined);
 
 function changeWorkflow(id: string, change: (w: Workflow) => Workflow) {
@@ -190,6 +215,7 @@ export const automationsService: AutomationsService = {
     return {
       locations: [ALL_LOCATIONS, ...LOCATIONS],
       rows: s.workflows.map(rowOf),
+      options: createOptions(),
       sources: [...new Set(s.workflows.map((w) => w.source))],
       staff: STAFF,
       state: s.view,
@@ -203,6 +229,7 @@ export const automationsService: AutomationsService = {
     if (!w) return null;
     return {
       next: near(list[at + 1]),
+      options: createOptions(),
       prev: near(list[at - 1]),
       workflow: { ...w, runs: w.runs.toSorted((a, b) => b.ranAt.localeCompare(a.ranAt)).map(toRun) },
     };
@@ -248,6 +275,49 @@ export const automationsService: AutomationsService = {
   async addTestRun(id, run) {
     await latency();
     changeWorkflow(id, (w) => ({ ...w, runs: [fromRun({ ...run, test: true }), ...w.runs.filter((r) => r.id !== run.id)] }));
+  },
+
+  async create(input) {
+    await latency();
+    const name = input.name.trim();
+    if (!name) throw new Error("Give the workflow a name.");
+    if (name.length > MAX_TITLE) throw new Error(`Keep workflow names under ${MAX_TITLE} characters.`);
+    const nodes = checkSteps(input.nodes);
+    const location = input.location && input.location !== ALL_LOCATIONS ? input.location : ALL_LOCATIONS;
+    if (location !== ALL_LOCATIONS && !LOCATIONS.includes(location)) throw new Error(`There's no ${location} location.`);
+    const owner = input.owner && STAFF.includes(input.owner) ? input.owner : you();
+    const taken = new Set(workflowsStore.read().workflows.map((w) => w.id));
+    // The dialog's own id is kept when it's free, so the canvas and the store name it alike.
+    const id = input.id && /^[\w-]{1,40}$/.test(input.id) && !taken.has(input.id) ? input.id : `wf-${crypto.randomUUID().slice(0, 8)}`;
+    const w: Workflow = { enabled: input.enabled ?? false, filter: "all", id, location, name, nodes, owner, runs: [], source: input.source?.trim() || "Manual", updatedAt: new Date().toISOString() };
+    workflowsStore.update((s) => ({ ...s, workflows: [w, ...s.workflows] }));
+    void inboxService.post({ href: workflowHref(id), icon: "kept", key: `automations:created:${id}`, module: "automations", read: true, text: `You created ${name}${w.enabled ? "" : ", off"}`, workspace: null });
+    return rowOf(w);
+  },
+  async setSteps(id, nodes) {
+    await latency();
+    const kept = checkSteps(nodes);
+    changeWorkflow(id, (w) => touched({ ...w, nodes: kept }));
+  },
+  async remove(ids) {
+    // Gone at once, so a page that opens next already reads the list without them.
+    const list = workflowsStore.read().workflows;
+    const gone = ids.map((id) => ({ at: list.findIndex((w) => w.id === id), id }));
+    if (gone.some((g) => g.at < 0)) throw new Error("One of those workflows was already deleted.");
+    const removed = gone.toSorted((a, b) => a.at - b.at).map(({ at }) => ({ at, workflow: list[at] as Workflow }));
+    const set = new Set(ids);
+    workflowsStore.update((s) => ({ ...s, workflows: s.workflows.filter((w) => !set.has(w.id)) }));
+    await latency();
+    return removed;
+  },
+  async restore(removed) {
+    await latency();
+    workflowsStore.update((s) => {
+      const back = s.workflows.filter((w) => !removed.some((r) => r.workflow.id === w.id));
+      // In the order they were, so each lands at the place it left.
+      for (const r of removed.toSorted((a, b) => a.at - b.at)) back.splice(Math.min(r.at, back.length), 0, r.workflow);
+      return { ...s, workflows: back };
+    });
   },
 
   // Agent runs
