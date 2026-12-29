@@ -32,7 +32,6 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
   const [state, setState] = React.useState(data);
   // A scheduled send that goes out while the mailbox is open: read again and show it under Sent.
   const [round, setRound] = React.useState(0);
-  const root = React.useRef<HTMLDivElement>(null);
   const asked = params.get("folder");
   const threadId = params.get("thread");
   const [initial] = React.useState(() => ({ folder: isFolder(asked) ? asked : "inbox", thread: threadId && data.threads.some((t) => t.id === threadId) ? threadId : null }));
@@ -54,21 +53,22 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
     return () => clearTimeout(timer);
   }, [state, reload]);
 
-  // ⌘K's Compose lands here: press the mailbox's own C once it's on screen.
+  // ⌘K's Compose lands here, on arrival or while the mailbox is open: the composer opens through state.
+  const [composing, setComposing] = React.useState(false);
+  const [seenCompose, setSeenCompose] = React.useState(false);
+  if (compose !== seenCompose) {
+    setSeenCompose(compose);
+    if (compose) setComposing(true);
+  }
   React.useEffect(() => {
-    if (!compose) return;
-    setParam("compose", null);
-    const box = root.current?.firstElementChild;
-    if (box instanceof HTMLElement) {
-      box.focus();
-      box.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "c" }));
-    }
+    if (compose) setParam("compose", null);
   }, [compose]);
 
   return (
-    <div className="h-full" ref={root}>
+    <div className="h-full">
       <MailClient
         className="h-full rounded-none border-0"
+        composing={composing}
         initialFolder={round ? (isFolder(params.get("folder")) ? (params.get("folder") as MailFolder) : "inbox") : initial.folder}
         initialThreadId={round ? params.get("thread") : initial.thread}
         key={round}
@@ -78,6 +78,7 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
         now={state.now}
         onArchive={save((ids: string[]) => mailService.move(ids, "archive"))}
         onAssign={save((id: string, who: string | null) => mailService.assign(id, who))}
+        onComposingChange={setComposing}
         onDelete={save((ids: string[]) => mailService.move(ids, "trash"))}
         onDraftChange={save((id: string, draft) => mailService.keepDraft(id, draft))}
         onFolderChange={(folder) => setParam("folder", folder === "inbox" ? null : folder)}
