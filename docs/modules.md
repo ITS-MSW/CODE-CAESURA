@@ -149,16 +149,16 @@ N adds an issue or an article in those views, and `?new=1` does it once. A link 
 
 | View | `?view=` | Library piece | In the address |
 | --- | --- | --- | --- |
-| Workflows | (none) | Data View block | |
+| Workflows | (none) | Data View block | `new=1` opens New workflow once |
 | Agent runs | `runs` | Agent Runs screen | `agent=<id>`, `run=<id>` |
 | Approvals | `approvals` | Agent Approvals screen | `tab=snoozed` or `decided` |
 
-A workflow opens in the library's Workflow Replay at `/automations/<id>` (`?run=<id>` replays that run); [ and ] step through workflows, Esc goes back.
+A workflow opens in the library's Workflow Replay at `/automations/<id>` (`?run=<id>` replays that run); [ and ] step through workflows, Esc goes back. N opens the library's Workflow Wizard from the list or a workflow (⌘K has New workflow too); the workflow made, or a duplicate, opens on its own page.
 
 - **Data.** `mock-seed.ts` holds six workflows (the badge one from the replay demo, and five of its own: late invoices, room no-shows, guests, cold offices, signed contracts) whose runs name the invoices Finance has open, the clients' contacts and the issues Support has. The agents are Ledger, Concierge, Keeper and Quill in both runs and approvals; Ledger's runs and reminders are built from the open receivables. Everything lives under `caesura:automations-*`.
-- **Saving.** The list switches workflows on or off in bulk or by board move, undo included, and keeps its view. The replay stores the switch, renamed and moved steps, retries, test runs and the run filter. Agent runs store each run started and moved on, paused agents and the email approved. Approvals store every decision (a rule's too), snooze, rule and undo. Live runs and the arriving proposal come once, then stay.
-- **Count.** The Approvals tab shows how many proposals wait, read every few seconds. The shell has no badge for a module yet; `automationsService.waiting()` is ready for one.
-- **Inbox.** A retried run, an approved email and approved proposals post read; undoing a decision takes its post back.
+- **Saving.** The list switches workflows on or off in bulk or by board move, deletes them in bulk (Delete too), undo included, and keeps its view. A new workflow is stored first in the list, under the dialog's id when it's free. The replay stores the switch, renamed, moved, added and removed steps, retries, test runs and the run filter; its Delete goes back to the list with an undo that puts the workflow back where it stood and opens it. Agent runs store each run started and moved on, paused agents and the email approved. Approvals store every decision (a rule's too), snooze, rule and undo. Live runs and the arriving proposal come once, then stay.
+- **Count.** The Approvals tab and the sidebar badge show how many proposals wait (`automationsService.waiting()`), the tab read every few seconds.
+- **Inbox.** A new workflow, a retried run, an approved email and approved proposals post read; undoing a decision takes its post back.
 - **Known gaps.** Approving a proposal or an email changes nothing in another module: a reminder isn't logged on the client, a credit isn't applied in Finance.
 
 ## Spaces

@@ -34,21 +34,26 @@ const fjord = invoice("Fjord Robotics");
 const vistula = invoice("Vistula Software");
 const synergy = invoice("Synergy Tech");
 
+/** The replay demo's badge workflow, which this module tells for its own members. */
+const badgeDemo = workflowReplay.workflows?.find((w) => w.id === "wf-badge") ?? workflowReplay.workflows?.[0];
+if (!badgeDemo) throw new Error("The workflow demo has no workflows.");
+const badgeRuns = badgeDemo.runs;
+
 const WORKFLOWS: WorkflowSeed[] = [
   {
     enabled: true,
     id: "wf-badge",
     location: ALL_LOCATIONS,
-    name: workflowReplay.name,
-    nodes: workflowReplay.nodes,
+    name: badgeDemo.name,
+    nodes: badgeDemo.nodes,
     owner: "Karim Haddad",
     // The demo's runs, told for the members and staff the other modules have.
     runs: [
-      { ...run(workflowReplay.runs[0]), label: "Amina Benali, Atlas House 4th floor", minutes: 40, path: workflowReplay.runs[0]?.path.map((s) => (s.node === "active" ? { ...s, note: "Quantum Innovations, active" } : s)) ?? [] },
-      { ...run(workflowReplay.runs[1]), minutes: 78 },
-      { ...run(workflowReplay.runs[2]), label: "Sanne Smit, Canal Studio side door", minutes: 144 },
-      { ...run(workflowReplay.runs[3]), minutes: 23 * H },
-      { ...run(workflowReplay.runs[4]), minutes: 6 * D },
+      { ...run(badgeRuns[0]), label: "Amina Benali, Atlas House 4th floor", minutes: 40, path: badgeRuns[0]?.path.map((s) => (s.node === "active" ? { ...s, note: "Quantum Innovations, active" } : s)) ?? [] },
+      { ...run(badgeRuns[1]), minutes: 78 },
+      { ...run(badgeRuns[2]), label: "Sanne Smit, Canal Studio side door", minutes: 144 },
+      { ...run(badgeRuns[3]), minutes: 23 * H },
+      { ...run(badgeRuns[4]), minutes: 6 * D },
     ],
     source: "Door system",
     updated: 9 * D,
@@ -317,7 +322,7 @@ const WORKFLOWS: WorkflowSeed[] = [
   },
 ];
 
-function run(r: (typeof workflowReplay.runs)[number] | undefined) {
+function run(r: (typeof badgeRuns)[number] | undefined) {
   if (!r) throw new Error("The workflow demo has fewer runs than expected.");
   const { at, ...rest } = r;
   void at;
