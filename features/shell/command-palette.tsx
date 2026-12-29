@@ -192,6 +192,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
               <LibraryIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New article</CommandItemText>
             </CommandItem>
+            <CommandItem keywords={["add workflow", "automation", "rule", "trigger"]} label="New workflow" value="/automations?new=1">
+              <WorkflowIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New workflow</CommandItemText>
+            </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
                 <PinIcon className="size-4 text-muted-foreground" />
