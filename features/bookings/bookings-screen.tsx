@@ -18,6 +18,7 @@ import { setParam, useSave } from "@/lib/use-saver";
 import { type BookingDraft, NewBookingDialog } from "./new-booking-dialog";
 import { bookingsService } from "./service";
 import type { Booking, BookingOptions, RoomBooking } from "./types";
+import { PageBar } from "@/features/shell/page-actions";
 
 type View = "calendar" | "rooms";
 
@@ -98,31 +99,35 @@ function Bookings({ options }: { options: BookingOptions }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
-        <Tooltip>
-          <TooltipTrigger render={<span className="flex" />}>
-            <SegmentedControl aria-keyshortcuts="V" aria-label="View" onValueChange={(v) => v && show(v as View)} value={view}>
-              <SegmentedControlItem size="sm" value="calendar">
-                Calendar
-              </SegmentedControlItem>
-              <SegmentedControlItem size="sm" value="rooms">
-                Rooms
-              </SegmentedControlItem>
-            </SegmentedControl>
-          </TooltipTrigger>
-          <TooltipContent>
-            Switch view <TooltipShortcut>V</TooltipShortcut>
-          </TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button aria-keyshortcuts="B" onClick={add} size="sm" />}>
-            <PlusIcon className="size-3.5" variant="stroke" /> <span className="max-sm:sr-only">New booking</span>
-          </TooltipTrigger>
-          <TooltipContent>
-            New booking <TooltipShortcut>B</TooltipShortcut>
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <PageBar
+        actions={
+          <Tooltip>
+            <TooltipTrigger render={<Button aria-keyshortcuts="B" aria-label="New booking" onClick={add} size="sm" />}>
+              <PlusIcon className="size-3.5" variant="stroke" /> <span className="max-lg:hidden">New booking</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              New booking <TooltipShortcut>B</TooltipShortcut>
+            </TooltipContent>
+          </Tooltip>
+        }
+        nav={
+          <Tooltip>
+            <TooltipTrigger render={<span className="flex" />}>
+              <SegmentedControl aria-keyshortcuts="V" aria-label="View" onValueChange={(v) => v && show(v as View)} value={view}>
+                <SegmentedControlItem size="sm" value="calendar">
+                  Calendar
+                </SegmentedControlItem>
+                <SegmentedControlItem size="sm" value="rooms">
+                  Rooms
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </TooltipTrigger>
+            <TooltipContent>
+              Switch view <TooltipShortcut>V</TooltipShortcut>
+            </TooltipContent>
+          </Tooltip>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "rooms" ? <RoomsView location={location} onLocationChange={setLocation} /> : <CalendarView key={version} month={month} onMonthChange={setMonth} />}
       </ContentSwap>

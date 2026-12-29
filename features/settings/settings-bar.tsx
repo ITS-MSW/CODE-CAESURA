@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
+import { PageBar } from "@/features/shell/page-actions";
 
 const PAGES = [
   { href: "/settings", id: "account", label: "Account" },
@@ -16,15 +17,17 @@ export function SettingsFrame({ page, children }: { page: SettingsPage; children
   const router = useRouter();
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center border-b px-3 py-2">
-        <SegmentedControl aria-label="Settings page" onValueChange={(v) => v && v !== page && router.push(PAGES.find((p) => p.id === v)?.href ?? "/settings")} value={page}>
-          {PAGES.map((p) => (
-            <SegmentedControlItem key={p.id} size="sm" value={p.id}>
-              {p.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-      </div>
+      <PageBar
+        nav={
+          <SegmentedControl aria-label="Settings page" onValueChange={(v) => v && v !== page && router.push(PAGES.find((p) => p.id === v)?.href ?? "/settings")} value={page}>
+            {PAGES.map((p) => (
+              <SegmentedControlItem key={p.id} size="sm" value={p.id}>
+                {p.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+        }
+      />
       <div className="min-h-0 flex-1">{children}</div>
     </div>
   );

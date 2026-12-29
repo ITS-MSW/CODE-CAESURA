@@ -9,6 +9,7 @@ import { useKeys } from "@/lib/use-keys";
 import { setParam } from "@/lib/use-saver";
 import { FloorView } from "./floor-view";
 import { isSection, PortalView } from "./portal-view";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "floor", key: "1", label: "Floor plan" },
@@ -56,8 +57,9 @@ export function SpacesScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <div className="scrollbar-none -my-1 flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
+      <PageBar
+        actions={view === "portal" ? <div className="flex min-w-0 items-center" ref={setSlot} /> : null}
+        nav={
           <SegmentedControl aria-label="Spaces view" onValueChange={(v) => isView(v) && show(v)} value={view}>
             {VIEWS.map((v) => (
               <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
@@ -65,9 +67,8 @@ export function SpacesScreen() {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-        </div>
-        {view === "portal" && <div className="ml-auto flex min-w-0 items-center" ref={setSlot} />}
-      </div>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "portal" ? (
           <div className="flex min-h-0 flex-1 flex-col" data-own-digits>

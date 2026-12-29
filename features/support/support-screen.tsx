@@ -14,6 +14,7 @@ import { ChatView } from "./chat-view";
 import { HELP_MODES, HelpView } from "./help-view";
 import { IssuesView } from "./issues-view";
 import { RequestsView } from "./requests-view";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "requests", key: "1", label: "Requests", noun: null },
@@ -116,8 +117,17 @@ export function SupportScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <div className="scrollbar-none -my-1 flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
+      <PageBar
+        actions={
+          current?.noun && view !== "issues" ? (
+            <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="shrink-0" onClick={create} size="sm" variant={view === "help" && mode === "edit" ? "outline" : "default"}>
+              <PlusIcon className="size-3.5" />
+              <span className="max-lg:hidden">{`New ${current.noun}`}</span>
+              <Kbd className="max-lg:hidden">N</Kbd>
+            </Button>
+          ) : null
+        }
+        nav={
           <SegmentedControl aria-label="Support view" onValueChange={(v) => isView(v) && show(v)} value={view}>
             {VIEWS.map((v) => (
               <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
@@ -125,15 +135,8 @@ export function SupportScreen() {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-        </div>
-        {current?.noun && view !== "issues" && (
-          <Button aria-keyshortcuts="N" aria-label={`New ${current.noun}`} className="ml-auto shrink-0" onClick={create} size="sm" variant={view === "help" && mode === "edit" ? "outline" : "default"}>
-            <PlusIcon className="size-3.5" />
-            <span className="max-md:hidden">{`New ${current.noun}`}</span>
-            <Kbd className="max-md:hidden">N</Kbd>
-          </Button>
-        )}
-      </div>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "issues" ? (
           <IssuesView key={round} newAsked={newAsked} onNewTaken={takeNew} onOpen={onIssue} openId={asked} />

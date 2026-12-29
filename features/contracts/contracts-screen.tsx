@@ -12,6 +12,7 @@ import { useKeys } from "@/lib/use-keys";
 import { ContractsView } from "./contracts-view";
 import { newContractHref, newQuoteHref } from "./links";
 import { QuotesView } from "./quotes-view";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "quotes", key: "1", label: "Quotes", new: "New quote", href: newQuoteHref() },
@@ -53,20 +54,24 @@ export function ContractsScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <SegmentedControl aria-label="Contracts view" onValueChange={(v) => isView(v) && show(v)} value={view}>
-          {VIEWS.map((v) => (
-            <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
-              {v.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-        <Button aria-keyshortcuts="N" aria-label={current.new} className="ml-auto shrink-0" render={<Link href={current.href} />} size="sm">
-          <PlusIcon className="size-3.5" />
-          <span className="max-md:hidden">{current.new}</span>
-          <Kbd className="max-md:hidden">N</Kbd>
-        </Button>
-      </div>
+      <PageBar
+        actions={
+          <Button aria-keyshortcuts="N" aria-label={current.new} className="shrink-0" render={<Link href={current.href} />} size="sm">
+            <PlusIcon className="size-3.5" />
+            <span className="max-lg:hidden">{current.new}</span>
+            <Kbd className="max-lg:hidden">N</Kbd>
+          </Button>
+        }
+        nav={
+          <SegmentedControl aria-label="Contracts view" onValueChange={(v) => isView(v) && show(v)} value={view}>
+            {VIEWS.map((v) => (
+              <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
+                {v.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col overflow-y-auto" id={view}>
         {view === "contracts" ? <ContractsView /> : <QuotesView />}
       </ContentSwap>

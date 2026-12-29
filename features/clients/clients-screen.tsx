@@ -20,6 +20,7 @@ import { NewClient } from "./new-client";
 import { type PickRequest, PickDialog } from "./pick-dialog";
 import { clientsService } from "./service";
 import { CLIENT_STATUSES, type ClientList, type ClientPatch, type ClientRow, type ClientStatus, type ClientWizardOptions } from "./types";
+import { PageBar } from "@/features/shell/page-actions";
 
 const load = () => Promise.all([clientsService.list(), clientsService.wizardOptions()]);
 const LAYOUTS = new Set<string>(["table", "list", "board"] satisfies DataViewLayout[]);
@@ -231,24 +232,28 @@ function Clients({ list, options, reload }: { list: ClientList; options: ClientW
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b px-4">
-        <SegmentedControl aria-label="Which clients" onValueChange={(v) => v && showArchived(v === "archived")} value={archived ? "archived" : "active"}>
-          <SegmentedControlItem value="active">
-            Active <span className="text-muted-foreground tabular-nums">{counts.active}</span>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="archived">
-            Archived <span className="text-muted-foreground tabular-nums">{counts.archived}</span>
-          </SegmentedControlItem>
-        </SegmentedControl>
-        <Tooltip>
-          <TooltipTrigger render={<Button aria-keyshortcuts="N" className="ms-auto" onClick={() => setCreating(true)} size="sm" />}>
-            <PlusIcon className="size-3.5" /> <span className="max-sm:sr-only">New client</span>
-          </TooltipTrigger>
-          <TooltipContent>
-            New client <TooltipShortcut>N</TooltipShortcut>
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <PageBar
+        actions={
+          <Tooltip>
+            <TooltipTrigger render={<Button aria-keyshortcuts="N" aria-label="New client" onClick={() => setCreating(true)} size="sm" />}>
+              <PlusIcon className="size-3.5" /> <span className="max-lg:hidden">New client</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              New client <TooltipShortcut>N</TooltipShortcut>
+            </TooltipContent>
+          </Tooltip>
+        }
+        nav={
+          <SegmentedControl aria-label="Which clients" onValueChange={(v) => v && showArchived(v === "archived")} value={archived ? "archived" : "active"}>
+            <SegmentedControlItem size="sm" value="active">
+              Active <span className="text-muted-foreground tabular-nums">{counts.active}</span>
+            </SegmentedControlItem>
+            <SegmentedControlItem size="sm" value="archived">
+              Archived <span className="text-muted-foreground tabular-nums">{counts.archived}</span>
+            </SegmentedControlItem>
+          </SegmentedControl>
+        }
+      />
       <DataView
         bulkActions={bulk}
         card={["owner", "mrr", "renews"]}

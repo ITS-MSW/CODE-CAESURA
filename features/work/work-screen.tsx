@@ -20,6 +20,7 @@ import { workService } from "./service";
 import { TasksView } from "./tasks-view";
 import { OWN_ZOOM_KEYS, TimelineView } from "./timeline-view";
 import type { Meeting } from "./types";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "tasks", key: "1", label: "Tasks", noun: "task" },
@@ -160,36 +161,40 @@ export function WorkScreen() {
   const noun = files ? null : current?.noun;
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <div className="scrollbar-none -my-1 flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
-          <SegmentedControl aria-label="Work view" onValueChange={(v) => isView(v) && show(v)} value={view}>
-            {VIEWS.map((v) => (
-              <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
-                {v.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-          {view === "docs" && (
-            <SegmentedControl aria-label="Documents or files" onValueChange={(v) => showFiles(v === "files")} value={files ? "files" : "docs"}>
-              <SegmentedControlItem size="sm" value="docs">
-                Docs
-              </SegmentedControlItem>
-              <SegmentedControlItem aria-keyshortcuts="F" size="sm" value="files">
-                Files
-              </SegmentedControlItem>
+      <PageBar
+        actions={
+          // The hub, the timeline and the boards carry their own New, the one primary action there.
+          noun && view !== "notes" && view !== "timeline" && view !== "boards" ? (
+            <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="shrink-0" disabled={making} onClick={create} size="sm">
+              <PlusIcon className="size-3.5" />
+              <span className="max-lg:hidden">{`New ${noun}`}</span>
+              <Kbd className="max-lg:hidden">N</Kbd>
+            </Button>
+          ) : null
+        }
+        nav={
+          <>
+            <SegmentedControl aria-label="Work view" onValueChange={(v) => isView(v) && show(v)} value={view}>
+              {VIEWS.map((v) => (
+                <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
+                  {v.label}
+                </SegmentedControlItem>
+              ))}
             </SegmentedControl>
-          )}
-          {view === "meetings" && <div className="contents" ref={setSlot} />}
-        </div>
-        {/* The hub, the timeline and the boards carry their own New, the one primary action there. */}
-        {noun && view !== "notes" && view !== "timeline" && view !== "boards" && (
-          <Button aria-keyshortcuts="N" aria-label={`New ${noun}`} className="ml-auto shrink-0" disabled={making} onClick={create} size="sm">
-            <PlusIcon className="size-3.5" />
-            <span className="max-md:hidden">{`New ${noun}`}</span>
-            <Kbd className="max-md:hidden">N</Kbd>
-          </Button>
-        )}
-      </div>
+            {view === "docs" && (
+              <SegmentedControl aria-label="Documents or files" onValueChange={(v) => showFiles(v === "files")} value={files ? "files" : "docs"}>
+                <SegmentedControlItem size="sm" value="docs">
+                  Docs
+                </SegmentedControlItem>
+                <SegmentedControlItem aria-keyshortcuts="F" size="sm" value="files">
+                  Files
+                </SegmentedControlItem>
+              </SegmentedControl>
+            )}
+            {view === "meetings" && <div className="contents" ref={setSlot} />}
+          </>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={files ? "files" : view}>
         {view === "notes" ? (
           <NotesView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.notes)} />

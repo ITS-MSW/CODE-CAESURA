@@ -16,6 +16,7 @@ import { leadHref } from "./links";
 import { NewLead } from "./new-lead";
 import { PipelineView } from "./pipeline-view";
 import { leadsService } from "./service";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "leads", key: "1", label: "Leads" },
@@ -78,23 +79,27 @@ export function LeadsScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <div className="scrollbar-none -my-1 flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
-          <SegmentedControl aria-label="Leads view" onValueChange={(v) => VIEWS.some((x) => x.id === v) && show(v as View)} value={view}>
-            {VIEWS.map((v) => (
-              <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
-                {v.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-          {view === "leads" && <div className="contents" ref={setSlot} />}
-        </div>
-        <Button aria-keyshortcuts="N" className="ml-auto shrink-0" onClick={() => setCreating(true)} size="sm" variant={view === "pipeline" ? "outline" : "default"}>
-          <PlusIcon className="size-3.5" />
-          <span className="max-md:hidden">New lead</span>
-          <Kbd className="max-md:hidden">N</Kbd>
-        </Button>
-      </div>
+      <PageBar
+        actions={
+          <Button aria-keyshortcuts="N" aria-label="New lead" className="shrink-0" onClick={() => setCreating(true)} size="sm" variant={view === "pipeline" ? "outline" : "default"}>
+            <PlusIcon className="size-3.5" />
+            <span className="max-lg:hidden">New lead</span>
+            <Kbd className="max-lg:hidden">N</Kbd>
+          </Button>
+        }
+        nav={
+          <>
+            <SegmentedControl aria-label="Leads view" onValueChange={(v) => VIEWS.some((x) => x.id === v) && show(v as View)} value={view}>
+              {VIEWS.map((v) => (
+                <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
+                  {v.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+            {view === "leads" && <div className="contents" ref={setSlot} />}
+          </>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "pipeline" ? (
           <PipelineView />

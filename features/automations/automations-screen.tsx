@@ -11,6 +11,7 @@ import { ApprovalsView } from "./approvals-view";
 import { RunsView } from "./runs-view";
 import { automationsService } from "./service";
 import { WorkflowsView } from "./workflows-view";
+import { PageBar } from "@/features/shell/page-actions";
 
 const VIEWS = [
   { id: "workflows", key: "1", label: "Workflows" },
@@ -92,8 +93,8 @@ export function AutomationsScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <div className="scrollbar-none -my-1 flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden py-1">
+      <PageBar
+        nav={
           <SegmentedControl aria-label="Automations view" onValueChange={(v) => isView(v) && show(v)} value={view}>
             {VIEWS.map((v) => (
               <SegmentedControlItem aria-keyshortcuts={v.key} key={v.id} size="sm" value={v.id}>
@@ -106,8 +107,8 @@ export function AutomationsScreen() {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-        </div>
-      </div>
+        }
+      />
       <ContentSwap className="flex min-h-0 flex-1 flex-col" id={view}>
         {view === "runs" ? (
           <RunsView agentId={params.get("agent")} key={round} onAgent={onAgent} onRun={onRun} runId={runParam} />
