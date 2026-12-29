@@ -14,7 +14,6 @@ import { useKeys } from "@/lib/use-keys";
 import { useResource } from "@/lib/use-resource";
 import { setParam, useSaver } from "@/lib/use-saver";
 import { AUTOMATIONS_HREF, workflowHref } from "./links";
-import { pressIn } from "./screen-keys";
 import { automationsService } from "./service";
 import type { RemovedWorkflow, WorkflowDetail, WorkflowList } from "./types";
 
@@ -51,10 +50,10 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
     const asked = params.get("run");
     return w.runs.some((r) => r.id === asked) ? (asked as string) : undefined;
   });
-  const box = React.useRef<HTMLDivElement>(null);
+  // The New workflow dialog: N opens it from anywhere on the page, not only from inside the replay.
+  const [creating, setCreating] = React.useState(false);
   const go = (to: { id: string } | undefined) => to && router.push(workflowHref(to.id));
-  // N reaches the replay's New workflow from anywhere on the page, not only from inside it.
-  useKeys({ "[": () => go(detail.prev), "]": () => go(detail.next), escape: () => router.push(AUTOMATIONS_HREF), n: () => pressIn(box.current, "n") });
+  useKeys({ "[": () => go(detail.prev), "]": () => go(detail.next), escape: () => router.push(AUTOMATIONS_HREF), n: () => setCreating(true) });
 
   const create = (made: Workflow) => {
     shown.current = made.id;
@@ -105,10 +104,11 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
           </Step>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col" ref={box}>
+      <div className="flex min-h-0 flex-1 flex-col">
         <WorkflowReplay
           className="h-auto min-h-0 flex-1 rounded-none border-0"
           createOptions={detail.options}
+          creating={creating}
           enabled={w.enabled}
           id={w.id}
           initialFilter={w.filter}
@@ -117,6 +117,7 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
           nodes={w.nodes}
           onChange={(next: Workflow) => run(() => automationsService.setSteps(next.id, next.nodes))}
           onCreate={create}
+          onCreatingChange={setCreating}
           onDelete={remove}
           onEnabledChange={(enabled: boolean) => run(() => automationsService.setEnabled([shown.current], enabled))}
           onFilterChange={(filter: FlowRunFilter) => run(() => automationsService.setRunFilter(shown.current, filter))}
