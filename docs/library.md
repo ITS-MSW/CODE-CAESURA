@@ -7,6 +7,10 @@ Everything visual comes from CODE-STILL (https://code-still.vercel.app) through 
 - `bun run ui check`: fails if a pulled file differs from what was pulled.
 - `CODE_STILL_REGISTRY=http://localhost:3000/r/{name}.json bun run ui …` reads from a local library checkout.
 
-The shadcn CLI and its MCP server read the same registry: `bunx shadcn add @code-still/<name>` works too, and `bunx shadcn mcp init --client claude` lets an agent search and add items by name.
+The shadcn CLI reads the same registry: `bunx shadcn add @code-still/<name>` works too.
+
+## For agents (shadcn MCP)
+
+`.mcp.json` starts the shadcn MCP server for Claude Code (`bunx shadcn mcp`, from the pinned dev dependency). It reads the registries in `components.json`, so an agent can list, search and view `@code-still` items and get their add command. Add them with `bun run ui add`, so `ui.json` keeps track.
 
 Never edit a pulled file. Compose it inside `features/`, or change it in CODE-STILL and sync.
