@@ -42,6 +42,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
   const [actionSlot, setActionSlot] = React.useState<HTMLDivElement | null>(null);
+  const [navSlot, setNavSlot] = React.useState<HTMLDivElement | null>(null);
   const [shortcuts, setShortcuts] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const inbox = useInbox(state.status === "in" ? state.session.workspace.id : undefined);
@@ -153,24 +154,27 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <MenuIcon />
           </Button>
           <h1 className="min-w-0 truncate font-semibold text-sm">{current?.label}</h1>
-          <span className="flex-1">
+          <span className="flex shrink-0">
             {canPin && place && (
               <Button aria-label={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} aria-pressed={isPinned} className="text-muted-foreground" onClick={togglePin} size="icon-xs" title={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} variant="ghost">
                 <PinIcon className={cn("size-3.5", isPinned && "text-foreground")} variant={isPinned ? "fill" : "stroke"} />
               </Button>
             )}
           </span>
+          {/* A page's views (beside the title) and its actions (beside search); see page-actions.tsx. */}
+          <div className="scrollbar-none -my-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden py-1 max-md:hidden" ref={setNavSlot} />
+          <span className="flex-1 md:hidden" />
           <div className="flex shrink-0 items-center gap-1.5 empty:hidden" ref={setActionSlot} />
           <button
             aria-label="Search or jump to"
             aria-keyshortcuts="Meta+K Control+K"
-            className="focus-ring flex h-7 w-52 cursor-pointer items-center gap-2 rounded-md border bg-sunken px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground max-sm:w-7 max-sm:justify-center max-sm:px-0"
+            className="focus-ring flex h-7 w-52 shrink-0 cursor-pointer items-center gap-2 rounded-md border bg-sunken px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground max-xl:w-7 max-xl:justify-center max-xl:px-0"
             onClick={() => setPalette(true)}
             type="button"
           >
             <SearchIcon className="size-3.5 shrink-0" />
-            <span className="flex-1 text-start max-sm:hidden">Search…</span>
-            <KbdGroup className="max-sm:hidden">
+            <span className="flex-1 text-start max-xl:hidden">Search…</span>
+            <KbdGroup className="max-xl:hidden">
               <Kbd>⌘</Kbd>
               <Kbd>K</Kbd>
             </KbdGroup>
@@ -178,7 +182,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <InboxButton inbox={inbox} workspace={session.workspace.id} />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <PageActionsProvider slot={actionSlot}>{children}</PageActionsProvider>
+          <PageActionsProvider actions={actionSlot} nav={navSlot}>
+            {children}
+          </PageActionsProvider>
         </main>
       </div>
 
