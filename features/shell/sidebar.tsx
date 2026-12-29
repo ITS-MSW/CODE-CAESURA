@@ -9,24 +9,29 @@ import { type AppModule, moduleIdOf } from "@/features/types";
 import { duration, ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { type Place, places, usePlaces } from "./places";
+import { arrange, useSidebarLayout } from "./sidebar-service";
 
 const RECENT_SHOWN = 4;
 const row =
   "focus-ring relative flex items-center gap-2.5 rounded-md px-2 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground";
 
-/** The modules, with a pill that glides to the open one. */
-export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; current?: AppModule; onNavigate: () => void }) {
+/** The modules as the workspace arranged them (Settings, Sidebar), with a pill that glides to the open one. */
+export function ModuleNav({ compact, current, onNavigate, workspace }: { compact: boolean; current?: AppModule; onNavigate: () => void; workspace?: string }) {
   const reduce = useReducedMotion();
   const badges = useBadges();
+  const layout = useSidebarLayout(workspace);
+  const sections = React.useMemo(() => arrange(layout), [layout]);
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5">
-      {grouped().map(([group, list]) => (
-        <div className="flex flex-col gap-0.5" key={group || "top"} role="group" aria-label={group || undefined}>
+      {sections.map(({ id, label: group, modules: list }, index) => (
+        <div className="flex flex-col gap-0.5" key={id} role="group" aria-label={group || undefined}>
           {group &&
             (compact ? (
-              <span aria-hidden className="mx-2 my-1.5 h-px bg-border" />
+              index > 0 && <span aria-hidden className="mx-2 my-1.5 h-px bg-border" />
             ) : (
-              <span className="px-2 pt-3 pb-1 text-muted-foreground text-xs">{group}</span>
+              <span className="truncate px-2 pt-3 pb-1 text-muted-foreground text-xs" title={group}>
+                {group}
+              </span>
             ))}
       {list.map((m) => {
         const active = m.id === current?.id;
@@ -56,13 +61,6 @@ export function ModuleNav({ compact, current, onNavigate }: { compact: boolean; 
       ))}
     </nav>
   );
-}
-
-/** Modules under their sidebar headings, in the order the headings first appear. */
-function grouped() {
-  const groups = new Map<string, AppModule[]>();
-  for (const m of modules) groups.set(m.group ?? "", [...(groups.get(m.group ?? "") ?? []), m]);
-  return [...groups.entries()];
 }
 
 function PlaceRow({ place, active, action, onNavigate }: { place: Place; active: boolean; action: React.ReactNode; onNavigate: () => void }) {

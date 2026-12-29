@@ -107,7 +107,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const closeDrawer = () => setDrawer(false);
   const sidebar = (compact: boolean) => (
     <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-      <ModuleNav compact={compact} current={current} onNavigate={closeDrawer} />
+      <ModuleNav compact={compact} current={current} onNavigate={closeDrawer} workspace={session.workspace.id} />
       {!compact && <PlaceLists currentHref={place?.href} onNavigate={closeDrawer} />}
     </div>
   );
