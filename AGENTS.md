@@ -14,7 +14,7 @@ Next.js 16 (App Router), React 19, Tailwind CSS 4, UI SDK, Motion, Keyline Icons
 - **Screens never import a mock store or demo data.** They call their feature's service.
 - **No native form controls.** No `<input>`, `<select>` or `<textarea>` in `features/` or `app/`: use the library's Input, Select, Textarea, Date Picker, Time Picker, Date Range Picker, Number Input, File Trigger, Checkbox and Radio Group. When the library lacks one, build it in CODE-STILL, then `bun run ui add` it. `bun run lint` refuses them.
 - **One primary action per view.** Each view's main action (New, Create, Save, Send, a wizard's last step) uses the Button's default (primary) variant; everything else is outline, secondary or ghost.
-- **No row for a lone action.** A page whose only top-of-page item is a button (Invite, say) puts it in the top bar with `PageActions` from `features/shell/page-actions.tsx`; a full-width bar is for view switches and the actions beside them.
+- **No bar for views and one button.** A page's view switch and main action go in the top bar with `PageBar` (or `PageActions` for actions alone) from `features/shell/page-actions.tsx`; never a full-width bar under it that holds only those.
 - **bun only, oxlint only.** Tokens only from `app/global.css`. Icons only through `components/base/icons.tsx`. Never Base UI.
 - **Commits:** one per coherent change, authored as the repo owner, no co-author lines. Push in batches.
 
