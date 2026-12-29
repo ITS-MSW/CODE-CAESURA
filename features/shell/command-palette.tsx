@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HandshakeIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MailIcon, PencilIcon, LayoutGridIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HandshakeIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, ListOrderedIcon, LockIcon, LogOutIcon, MailIcon, PencilIcon, LayoutGridIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -214,6 +214,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["apps", "connect", "integrations", "sync", "accounting", "door access"]} label="Integrations" value="/settings/integrations">
               <LayoutGridIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">Integrations</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["sidebar", "navigation", "menu", "reorder", "hide", "rename", "headings"]} label="Customise sidebar" value="/settings/sidebar">
+              <ListOrderedIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">Customise sidebar</CommandItemText>
             </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
