@@ -489,7 +489,7 @@
     },
     "filter-chips": {
       "files": {
-        "components/base/filter-chips.tsx": "34ad3169f728efe4"
+        "components/base/filter-chips.tsx": "fd493bf07daf674e"
       }
     },
     "finance-dashboard-demo": {
@@ -1039,7 +1039,7 @@
     },
     "workflow-wizard-block": {
       "files": {
-        "components/blocks/workflow-wizard.tsx": "6e9337d9e7c9a36a"
+        "components/blocks/workflow-wizard.tsx": "5073a4a4ded2e58a"
       }
     },
     "worst-demo": {
