@@ -21,6 +21,7 @@ import { type PickRequest, PickDialog } from "./pick-dialog";
 import { clientsService } from "./service";
 import { CLIENT_STATUSES, type ClientList, type ClientPatch, type ClientRow, type ClientStatus, type ClientWizardOptions } from "./types";
 import { PageBar } from "@/features/shell/page-actions";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 const load = () => Promise.all([clientsService.list(), clientsService.wizardOptions()]);
 const LAYOUTS = new Set<string>(["table", "list", "board"] satisfies DataViewLayout[]);
@@ -230,6 +231,7 @@ function Clients({ list, options, reload }: { list: ClientList; options: ClientW
     </Empty>
   );
 
+  const sheetSize = usePeekSize("clients");
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageBar
@@ -255,6 +257,7 @@ function Clients({ list, options, reload }: { list: ClientList; options: ClientW
         }
       />
       <DataView
+        {...sheetSize}
         bulkActions={bulk}
         card={["owner", "mrr", "renews"]}
         className="min-h-0 flex-1 rounded-none border-0"

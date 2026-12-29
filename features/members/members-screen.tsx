@@ -16,6 +16,7 @@ import { InviteDialog } from "./invite-dialog";
 import { membersService } from "./service";
 import type { InviteOptions, MemberList } from "./types";
 import { PageActions } from "@/features/shell/page-actions";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 const load = () => Promise.all([membersService.list(), membersService.inviteOptions()]);
 
@@ -30,6 +31,7 @@ export function MembersScreen() {
  * Finding a member by name is ⌘K's job, and `/` searches the table.
  */
 function Members({ list, options, reload }: { list: MemberList; options: InviteOptions; reload: () => void }) {
+  const sheetSize = usePeekSize("members");
   const router = useRouter();
   const params = useSearchParams();
   const save = useSave(reload);
@@ -73,6 +75,7 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
         </Tooltip>
       </PageActions>
       <MemberDirectory
+        {...sheetSize}
         {...list}
         className="min-h-0 flex-1 rounded-none border-0"
         initialViewId={params.get("view") ?? undefined}

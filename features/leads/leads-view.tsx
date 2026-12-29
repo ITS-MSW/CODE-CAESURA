@@ -16,6 +16,7 @@ import { leadHref } from "./links";
 import { type PickRequest, PickDialog } from "./pick-dialog";
 import { leadsService } from "./service";
 import type { LeadList, LeadPatch, LeadRow, LeadStage } from "./types";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 const LAYOUTS = new Set<string>(["table", "list", "board"] satisfies DataViewLayout[]);
 const isLayout = (v: string | null | undefined): v is DataViewLayout => !!v && LAYOUTS.has(v);
@@ -267,10 +268,12 @@ export function LeadsView({ list, reload, slot, onNew }: { list: LeadList; reloa
       </Empty>
     );
 
+  const sheetSize = usePeekSize("leads");
   return (
     <>
       {slot && createPortal(buckets, slot)}
       <DataView
+        {...sheetSize}
         bulkActions={bulk}
         card={["value", "temperature", "next"]}
         className="min-h-0 flex-1 rounded-none border-0"

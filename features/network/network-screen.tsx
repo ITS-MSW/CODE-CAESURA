@@ -14,6 +14,7 @@ import { setParam, useSaver } from "@/lib/use-saver";
 import { clientHref } from "./links";
 import { CONTACT_ID, networkService } from "./service";
 import type { NetworkContact, NetworkData } from "./types";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 /** How long the list waits after the last change before it remembers where it was. */
 const REMEMBER_AFTER_MS = 600;
@@ -98,9 +99,11 @@ function Network({ data, openId, newAsked, reload }: { data: NetworkData; openId
     );
   };
 
+  const sheetSize = usePeekSize("network");
   return (
     <div className="flex h-full min-h-0 flex-col" ref={box}>
       <ContactNetwork
+        {...sheetSize}
         adding={adding}
         className="min-h-0 flex-1 rounded-none border-0"
         contactAction={contactAction}

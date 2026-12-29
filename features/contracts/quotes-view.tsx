@@ -19,6 +19,7 @@ import { contractsService } from "./service";
 import { isOpen, quoteStatusFrom } from "./status";
 import type { QuoteList, QuoteRow } from "./types";
 import { useKeptList, weekly } from "./use-kept-list";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 const load = () => contractsService.quotes();
 const NOUN = { one: "quote", other: "quotes" };
@@ -182,10 +183,12 @@ function Loaded({ data, reload }: { data: QuoteList; reload: () => void }) {
     return `${money.format(inView.reduce((n, r) => n + r.monthly, 0))} a month · ${seats} ${seats === 1 ? "seat" : "seats"}`;
   };
 
+  const sheetSize = usePeekSize("quotes");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <KpiStrip items={kpis} />
       <DataView
+        {...sheetSize}
         {...kept}
         bulkActions={bulk}
         card={["customer", "monthly", "expires"]}

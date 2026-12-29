@@ -20,6 +20,7 @@ import { contractsService } from "./service";
 import { contractStatusFrom, isLive } from "./status";
 import type { ContractList, ContractPatch, ContractRow } from "./types";
 import { useKeptList, weekly } from "./use-kept-list";
+import { usePeekSize } from "@/features/shell/peek-size";
 
 const load = () => contractsService.contracts();
 const NOUN = { one: "contract", other: "contracts" };
@@ -152,10 +153,12 @@ function Loaded({ data, reload }: { data: ContractList; reload: () => void }) {
     return `${money.format(month)} a month · ${money.format(month * 12)} a year`;
   };
 
+  const sheetSize = usePeekSize("contracts");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <KpiStrip items={kpis} />
       <DataView
+        {...sheetSize}
         {...kept}
         bulkActions={bulk}
         card={["client", "monthly", "renews"]}
