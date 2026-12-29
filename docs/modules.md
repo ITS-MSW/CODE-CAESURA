@@ -201,3 +201,22 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 - **Inbox.** A new contact posts read.
 - **Search.** Contacts are their own kind in ⌘K, with company, type and location, and they go to Recent and Pinned like other records.
 - **Known gaps.** The Contact Network keeps its open peek and its company link to itself: the module reads the peek from the page (its name) to keep `?contact=` and to add the client button inside it, and opens an arrival by pressing its row. Props for both (`openId`/`onOpenChange`, a company link) belong in CODE-STILL.
+
+## Mail
+
+`features/mail/` is the team's shared mailbox (hello@meridian.works) behind `mailService`, on the library's Mail Client at `/mail` (G then E, in Work after Work). The sidebar badge counts unread conversations in the inbox.
+
+- **Data.** `mock-seed.ts` holds thirteen conversations with clients, leads and contracts the other modules know, by their ids (`ml-…`), timed back from the first visit; everything lives in `caesura:mail-threads`. A contract conversation names its client in the seed; the service points it at that client's live contract (or the client when there is none).
+- **Saving.** Sends, drafts, schedules, archive, delete and moves (undo included), stars, labels, owners and read state go through `useSaver`. Attachments keep their name and size, never the file.
+- **Scheduled mail.** Goes out when its time passes: on the next read, or while the mailbox is open (it reads again and remounts on the same folder and conversation). Scheduling posts an inbox item that arrives at that time; unscheduling withdraws it. A send posts read.
+- **Address.** `?folder=` (inbox left out) and `?thread=`. `?compose=1` (⌘K, Compose) opens a new message once.
+- **Search.** Conversations are kind `mail` in ⌘K and go to Recent and Pinned.
+- **Known gaps.** The Mail Client has no prop to open the composer, so `?compose=1` presses its own C; an `initialCompose` prop belongs in CODE-STILL.
+
+## Integrations
+
+`features/integrations/` holds the made-up apps a workspace operator plugs in (door access, accounting, calendar, payments, chat, Wi-Fi, CRM, sensors) behind `integrationsService`, on the library's Integrations screen at `/settings/integrations`. The library Settings screen has fixed sections, so a row over both settings pages (`features/settings/settings-bar.tsx`) switches between Account and Integrations; ⌘K has Integrations and each app.
+
+- **Data.** `caesura:integrations-apps`; view and category in `caesura:integrations-view`. Connecting keeps a masked hint of a secret (`••••1a2b`), never the secret.
+- **Sync.** Sync now waits like a real call. Daybook starts in error: its first sync fails, the retry clears it.
+- **Address.** `?app=<id>` opens that app's sheet once (⌘K); the sheet itself isn't kept in the address.

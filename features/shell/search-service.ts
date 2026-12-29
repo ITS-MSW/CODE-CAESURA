@@ -4,12 +4,14 @@ import { automationsService } from "@/features/automations/service";
 import { clientsService } from "@/features/clients/service";
 import { supportService } from "@/features/support/service";
 import { contractsService } from "@/features/contracts/service";
+import { integrationsService } from "@/features/integrations/service";
 import { leadsService } from "@/features/leads/service";
+import { mailService } from "@/features/mail/service";
 import { membersService } from "@/features/members/service";
 import { networkService } from "@/features/network/service";
 import { workService } from "@/features/work/service";
 
-export type RecordKind = "member" | "client" | "lead" | "booking" | "invoice" | "quote" | "contract" | "task" | "note" | "document" | "request" | "issue" | "article" | "workflow" | "contact";
+export type RecordKind = "member" | "client" | "lead" | "booking" | "invoice" | "quote" | "contract" | "task" | "note" | "document" | "request" | "issue" | "article" | "workflow" | "contact" | "mail" | "integration";
 
 /** One thing ⌘K can open, with the address that opens it. */
 export interface SearchRecord {
@@ -60,12 +62,13 @@ export function recordKeyOf(href: string): string | null {
   if (area === "support" && !sub && url.searchParams.get("article")) return `article:${url.searchParams.get("article")}`;
   if (area === "automations" && sub) return `workflow:${decodeURIComponent(sub)}`;
   if (area === "network" && !sub && url.searchParams.get("contact")) return `contact:${url.searchParams.get("contact")}`;
+  if (area === "mail" && !sub && url.searchParams.get("thread")) return `mail:${url.searchParams.get("thread")}`;
   return null;
 }
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, timeline, support, automations, network] = await Promise.all([
+  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, timeline, support, automations, network, mail, integrations] = await Promise.all([
     membersService.list(),
     clientsService.list(),
     leadsService.list(),
@@ -81,6 +84,8 @@ async function build(): Promise<SearchRecord[]> {
     supportService.index(),
     automationsService.index(),
     networkService.index(),
+    mailService.index(),
+    integrationsService.index(),
   ]);
   const projects = new Map(timeline.projects.map((p) => [p.id, p]));
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
@@ -189,6 +194,8 @@ async function build(): Promise<SearchRecord[]> {
     ...support,
     ...automations,
     ...network,
+    ...mail,
+    ...integrations,
   ];
 }
 

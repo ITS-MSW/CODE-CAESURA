@@ -229,3 +229,5 @@ _Avoid_: member app, customer portal
 - A **Proposal** is decided once, by a person or an **Agent rule**; undo takes the decision back.
 - A **Timeline task** belongs to one **Project**; one that waits on another moves later with it, and deleting a task frees what waited on it.
 - A **Contact** who is a member company's admin links to that **Client**, under the client's current name.
+- A **Conversation** in **Mail** may belong to one **Client**, **Lead** or **Contract**; its chip opens that record.
+- An **Integration** is a made-up outside app; connecting it keeps only a masked hint of its key.

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HandshakeIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HandshakeIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MailIcon, PencilIcon, LayoutGridIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -43,6 +43,8 @@ const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: WrenchIcon, kind: "issue", label: "Issues" },
   { icon: LibraryIcon, kind: "article", label: "Help articles" },
   { icon: WorkflowIcon, kind: "workflow", label: "Workflows" },
+  { icon: MailIcon, kind: "mail", label: "Mail" },
+  { icon: LayoutGridIcon, kind: "integration", label: "Integrations" },
 ];
 // One letter matches half the list; records join in from the second.
 const MIN_QUERY = 2;
@@ -204,6 +206,14 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add workflow", "automation", "rule", "trigger"]} label="New workflow" value="/automations?new=1">
               <WorkflowIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New workflow</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["new mail", "email", "write", "message", "send"]} label="Compose" value="/mail?compose=1">
+              <PencilIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">Compose</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["apps", "connect", "integrations", "sync", "accounting", "door access"]} label="Integrations" value="/settings/integrations">
+              <LayoutGridIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">Integrations</CommandItemText>
             </CommandItem>
             {onTogglePin && (
               <CommandItem keywords={["favorite", "bookmark", "sidebar"]} label={pinned ? "Unpin this page" : "Pin this page"} value={ACTIONS.pin}>
