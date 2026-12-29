@@ -138,6 +138,19 @@ _Avoid_: related item, reference
 A page the team writes for a location, like house rules or the onboarding guide: draft, in review, then published. Files (plans, photos, PDFs) live beside documents, not in them; each document also shows among the files, so moving, starring or trashing it there does the same to the document.
 _Avoid_: doc page, article, wiki
 
+**Project**:
+Building work at a location, or across them, like a fit-out, an opening or the winter upkeep, planned as **Timeline tasks** on one timeline.
+_Avoid_: job, programme, initiative
+
+**Timeline task**:
+One step of a **Project**, with an owner, a first and last day, a status, progress and the steps it waits on. A **Milestone** is one with a single day. It lives on the timeline, not on the board of **Tasks**.
+_Avoid_: work item, phase, gantt bar
+
+**Milestone**:
+A **Timeline task** that marks a day, like a handover or doors opening; it has no length and no progress of its own.
+_Avoid_: deadline, checkpoint
+
+
 **Version**:
 What a **Document** said at one point, newest first. One person's edits within half an hour are one version; restoring an older one starts a version of its own.
 _Avoid_: revision, snapshot, history entry
@@ -203,3 +216,4 @@ _Avoid_: member app, customer portal
 - A room booked in the **Member portal** is a booking in Bookings, under the client's name; a booking made in Bookings for the client shows in its portal.
 - A **Desk ask** is for one **Client** at one location; every desk on the floor plan belongs to a client or to nobody.
 - A **Proposal** is decided once, by a person or an **Agent rule**; undo takes the decision back.
+- A **Timeline task** belongs to one **Project**; one that waits on another moves later with it, and deleting a task frees what waited on it.

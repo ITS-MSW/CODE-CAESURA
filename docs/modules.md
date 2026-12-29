@@ -179,3 +179,13 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 - **Inbox.** Letting an office and placing every desk of an ask post read; a desk asked for from the portal posts unread, and its undo takes it back. Bookings made in the portal are posted by Bookings.
 - **Known gaps.** A portal booking keeps its room only here: Bookings has no rooms on its calendar, so a booking made there gets a room picked for it. The planner reports no "open member", so a desk's company can't open its client.
 
+
+## Work: timeline
+
+`?view=timeline` (key 5) shows the building work on the library's Project Timeline: fit-outs, openings and upkeep at the three locations, each **Project** a group of **Timeline tasks** owned by the team. Inside it 1 to 3 zoom, so the view keys work from outside it. The header shows no New button there: the timeline's own New task is the view's one primary action, and N or `?new=1` (⌘K's New timeline task) opens it from anywhere on `/work`. `?task=<id>` opens the timeline on that task; a `tl-` id alone (`/work?task=tl-r4`) opens the timeline view too.
+
+- **Data.** `timeline-seed.ts` plans five projects on the demo day: the Riverside 3rd floor the Vistula renewal needs, the Atlas House 5th floor Westbrook's broker asked for by April, the Canal Studio badge readers, Bosphorus Systems' move-out and the winter upkeep. `timeline.ts` holds the mock (`caesura:work-timeline`, `caesura:work-timeline-prefs`); `workService` spreads it in, so the timeline is part of the work service.
+- **Saving.** Every move, resize, edit, new task, delete and undo goes through `useSaver`, one task at a time as the screen reports them (a move that pushes later tasks reports each). The screen names new tasks `new-0`; `kept-ids.ts` swaps each for a `tl-…` id, in the tasks it waits on too. A deleted task keeps its place, so undo brings it back where it was; a dependency on a deleted task stops counting. The zoom and the folded projects are kept for the next visit (Winter upkeep starts folded).
+- **Inbox.** A task given to someone else posts read, like the board's; deleting it, or giving it back to you, takes the post back. Milestones post nothing.
+- **Search.** Timeline tasks are tasks in ⌘K, with their days, owner and project; they open the timeline on them.
+- **Known gaps.** The Project Timeline doesn't report which task is selected, so `?task=` stays the task it opened on.

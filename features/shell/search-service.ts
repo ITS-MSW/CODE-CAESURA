@@ -63,7 +63,7 @@ export function recordKeyOf(href: string): string | null {
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, support, automations] = await Promise.all([
+  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, timeline, support, automations] = await Promise.all([
     membersService.list(),
     clientsService.list(),
     leadsService.list(),
@@ -75,9 +75,11 @@ async function build(): Promise<SearchRecord[]> {
     workService.tasks(),
     workService.notes(),
     workService.docs(),
+    workService.timeline(),
     supportService.index(),
     automationsService.index(),
   ]);
+  const projects = new Map(timeline.projects.map((p) => [p.id, p]));
   const sentNumbers = new Set(receivables.invoices.map((r) => r.number));
   return [
     ...members.members.map((m) => ({
@@ -154,6 +156,14 @@ async function build(): Promise<SearchRecord[]> {
       href: `/work?task=${encodeURIComponent(t.id)}`,
       key: `task:${t.id}`,
       keywords: [t.owner, t.priority, t.record?.name ?? "", "task", "to-do"],
+      kind: "task" as const,
+      title: t.title,
+    })),
+    ...timeline.tasks.map((t) => ({
+      detail: [t.status === "done" ? "Done" : t.milestone ? dateOf(t.start) : `${dateOf(t.start)} to ${dateOf(t.end)}`, t.owner, projects.get(t.project)?.name].filter(Boolean).join(" · "),
+      href: `/work?view=timeline&task=${encodeURIComponent(t.id)}`,
+      key: `task:${t.id}`,
+      keywords: [t.owner, t.status, projects.get(t.project)?.name ?? "", projects.get(t.project)?.location ?? "", t.milestone ? "milestone" : "", "timeline", "project", "task"],
       kind: "task" as const,
       title: t.title,
     })),

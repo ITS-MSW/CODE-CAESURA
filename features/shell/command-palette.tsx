@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -183,6 +183,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add document", "write", "guide", "page", "doc"]} label="New document" value="/work?view=docs&new=1">
               <FileTextIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New document</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["timeline", "project", "fit-out", "milestone", "schedule"]} label="New timeline task" value="/work?view=timeline&new=1">
+              <HammerIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New timeline task</CommandItemText>
             </CommandItem>
             <CommandItem keywords={["report", "broken", "maintenance", "facilities", "ops"]} label="New issue" value="/support?view=issues&new=1">
               <WrenchIcon className="size-4 text-muted-foreground" />
