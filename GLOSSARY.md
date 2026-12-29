@@ -150,6 +150,17 @@ _Avoid_: work item, phase, gantt bar
 A **Timeline task** that marks a day, like a handover or doors opening; it has no length and no progress of its own.
 _Avoid_: deadline, checkpoint
 
+**Contact**:
+Someone outside the team the business knows: a broker, a landlord, a member company's admin or a supplier, with who on the team knows them and every **Touch**.
+_Avoid_: lead, person, connection
+
+**Touch**:
+A meeting, call, email or note with a **Contact**, logged by whoever on the team was in touch, on its day.
+_Avoid_: interaction, activity, log entry
+
+**Strength**:
+How warm a relationship with a **Contact** is (strong, warm or cold), read from how recent and how many its **Touches** are; it is never set by hand.
+_Avoid_: score, rating, temperature
 
 **Version**:
 What a **Document** said at one point, newest first. One person's edits within half an hour are one version; restoring an older one starts a version of its own.
@@ -217,3 +228,4 @@ _Avoid_: member app, customer portal
 - A **Desk ask** is for one **Client** at one location; every desk on the floor plan belongs to a client or to nobody.
 - A **Proposal** is decided once, by a person or an **Agent rule**; undo takes the decision back.
 - A **Timeline task** belongs to one **Project**; one that waits on another moves later with it, and deleting a task frees what waited on it.
+- A **Contact** who is a member company's admin links to that **Client**, under the client's current name.

@@ -189,3 +189,15 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 - **Inbox.** A task given to someone else posts read, like the board's; deleting it, or giving it back to you, takes the post back. Milestones post nothing.
 - **Search.** Timeline tasks are tasks in ⌘K, with their days, owner and project; they open the timeline on them.
 - **Known gaps.** The Project Timeline doesn't report which task is selected, so `?task=` stays the task it opened on.
+
+## Network
+
+`features/network/` holds everyone the business knows outside the team, behind one service (`networkService`) and the library's Contact Network at `/network` (G then N, in Sales after Leads): brokers, landlords, member companies' admins and suppliers, with a strength read from their touches.
+
+- **Data.** `mock-seed.ts` holds 25 contacts on the demo day: four brokers (one brought Westbrook), the three landlords, eleven admins under the contact names Clients has, each linked to that client, and the suppliers on the timeline's fit-outs and the upkeep. Touches count back from today, so strength reads the same on every first visit. Everything lives in `caesura:network-contacts`; the list's filters, sort, columns and layout in `caesura:network-view`, 600 ms after they settle.
+- **Saving.** New contacts, logged touches and every change and undo go through `useSaver`. The screen names what it adds (`new-0`, `log-0`, `first-<day>`); the module keeps each under an `nw-…` or `tch-…` id of its own while mounted.
+- **Clients.** An admin's company is the client's current name. A contact added at a company that is a client is linked to it by name. The peek of a linked contact ends with the client: the button, or O, opens `/clients/<id>`.
+- **Address.** The open peek is kept in `?contact=<id>`; a contact named from outside (⌘K, the inbox, a pinned place) opens afresh, with the filters cleared so its row shows. `?new=1` (⌘K's New contact) opens the new contact form once; N does from anywhere on the page.
+- **Inbox.** A new contact posts read.
+- **Search.** Contacts are their own kind in ⌘K, with company, type and location, and they go to Recent and Pinned like other records.
+- **Known gaps.** The Contact Network keeps its open peek and its company link to itself: the module reads the peek from the page (its name) to keep `?contact=` and to add the client button inside it, and opens an arrival by pressing its row. Props for both (`openId`/`onOpenChange`, a company link) belong in CODE-STILL.

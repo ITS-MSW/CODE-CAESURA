@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandItemText, CommandList } from "@/components/base/command";
-import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
+import { ArrowRightIcon, BookOpenIcon, BuildingIcon, CalendarClockIcon, CalendarDaysIcon, FileTextIcon, FlameIcon, HammerIcon, HandshakeIcon, HistoryIcon, KeyRoundIcon, LibraryIcon, ListChecksIcon, LockIcon, LogOutIcon, MessageSquareDotIcon, MoonIcon, NotebookPenIcon, PanelsTopLeftIcon, PinIcon, ReceiptIcon, ScrollTextIcon, UsersIcon, WorkflowIcon, WrenchIcon } from "@/components/base/icons";
 import { Kbd, KbdGroup } from "@/components/base/kbd";
 import type { Session } from "@/features/auth/types";
 import { modules } from "@/features/modules";
@@ -30,6 +30,7 @@ const SWITCH = "workspace:";
 const KINDS: { kind: RecordKind; label: string; icon: typeof UsersIcon }[] = [
   { icon: BuildingIcon, kind: "client", label: "Clients" },
   { icon: FlameIcon, kind: "lead", label: "Leads" },
+  { icon: HandshakeIcon, kind: "contact", label: "Contacts" },
   { icon: UsersIcon, kind: "member", label: "Members" },
   { icon: FileTextIcon, kind: "quote", label: "Quotes" },
   { icon: ScrollTextIcon, kind: "contract", label: "Contracts" },
@@ -159,6 +160,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
             <CommandItem keywords={["add lead", "prospect", "enquiry", "sales"]} label="New lead" value="/leads?new=1">
               <FlameIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New lead</CommandItemText>
+            </CommandItem>
+            <CommandItem keywords={["add contact", "broker", "landlord", "supplier", "network"]} label="New contact" value="/network?new=1">
+              <HandshakeIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New contact</CommandItemText>
             </CommandItem>
             <CommandItem keywords={["add quote", "proposal", "offer", "price"]} label="New quote" value="/contracts/quotes/new">
               <FileTextIcon className="size-4 text-muted-foreground" />
