@@ -13,7 +13,7 @@ features/<module>/
 app/(app)/<module>/page.tsx     metadata + the screen (sub-routes as needed)
 ```
 
-`features/modules.ts` lists the modules in navigation order. The shell builds the sidebar, the ⌘K list and the G-then-letter jumps from it, so a module needs nothing else to appear.
+`features/modules.ts` lists the modules in navigation order. The shell builds the sidebar, the ⌘K list and the G-then-letter jumps from it, so a module needs nothing else to appear. Its `group` is its default heading; each workspace can reorder, hide and rename headings under Settings, Sidebar (see below).
 
 ## Adding one
 
@@ -214,8 +214,16 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 
 ## Integrations
 
-`features/integrations/` holds the made-up apps a workspace operator plugs in (door access, accounting, calendar, payments, chat, Wi-Fi, CRM, sensors) behind `integrationsService`, on the library's Integrations screen at `/settings/integrations`. The library Settings screen has fixed sections, so a row over both settings pages (`features/settings/settings-bar.tsx`) switches between Account and Integrations; ⌘K has Integrations and each app.
+`features/integrations/` holds the made-up apps a workspace operator plugs in (door access, accounting, calendar, payments, chat, Wi-Fi, CRM, sensors) behind `integrationsService`, on the library's Integrations screen at `/settings/integrations`. The library Settings screen has fixed sections, so a row over both settings pages (`features/settings/settings-bar.tsx`) switches between Account, Integrations and Sidebar; ⌘K has Integrations and each app.
 
 - **Data.** `caesura:integrations-apps`; view and category in `caesura:integrations-view`. Connecting keeps a masked hint of a secret (`••••1a2b`), never the secret.
 - **Sync.** Sync now waits like a real call. Daybook starts in error: its first sync fails, the retry clears it.
-- **Address.** `?app=<id>` opens that app's sheet once (⌘K); the sheet itself isn't kept in the address.
+- **Address.** `?app=<id>` opens that app's sheet (⌘K), on arrival or while the list is open; the sheet itself isn't kept in the address.
+
+## Settings: sidebar
+
+`/settings/sidebar` arranges the sidebar per workspace on the library's Sidebar Editor: order, hidden areas and renamed headings. Its items come from `features/modules.ts` (`sidebarGroups`, `sidebarItems` in `features/shell/sidebar-service.ts`); Settings can't be hidden. ⌘K has Customise sidebar.
+
+- **Data.** `caesura:sidebar-layout`, one layout per workspace id. Save keeps it and the shell's sidebar follows at once (`useSidebarLayout`, `arrange`).
+- **New modules.** A module added after a save joins its default heading at the end; ids that are gone are skipped.
+- **Hidden.** A hidden area still opens by address, ⌘K and its G key. The top group (Dashboard) shows a heading only once renamed.

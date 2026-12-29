@@ -7,10 +7,11 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmen
 const PAGES = [
   { href: "/settings", id: "account", label: "Account" },
   { href: "/settings/integrations", id: "integrations", label: "Integrations" },
+  { href: "/settings/sidebar", id: "sidebar", label: "Sidebar" },
 ] as const;
 export type SettingsPage = (typeof PAGES)[number]["id"];
 
-/** The row over every settings page: account settings or connected apps. */
+/** The row over every settings page: account settings, connected apps or the sidebar's layout. */
 export function SettingsFrame({ page, children }: { page: SettingsPage; children: React.ReactNode }) {
   const router = useRouter();
   return (
