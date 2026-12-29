@@ -30,19 +30,26 @@ function Loaded({ data, reload }: { data: IntegrationsData; reload: () => void }
   const params = useSearchParams();
   const save = useSave(reload);
   const asked = params.get("app");
-  const [initialApp] = React.useState(() => (asked && data.apps.some((a) => a.id === asked) ? asked : undefined));
-  // ⌘K opens an app's sheet once; the sheet itself isn't kept in the address.
-  React.useEffect(() => setParam("app", null), []);
+  // The open sheet is the page's: `?app=` (⌘K) opens one on arrival or while the list is here; the sheet isn't kept in the address.
+  const [openApp, setOpenApp] = React.useState<string | null>(null);
+  const [seenAsked, setSeenAsked] = React.useState<string | null>(null);
+  if (asked !== seenAsked) {
+    setSeenAsked(asked);
+    if (asked) setOpenApp(asked);
+  }
+  React.useEffect(() => {
+    if (asked) setParam("app", null);
+  }, [asked]);
   const name = (id: string) => data.apps.find((a) => a.id === id)?.name ?? "The app";
 
   return (
     <Integrations
       apps={data.apps}
       className="h-full rounded-none border-0"
-      initialAppId={initialApp}
       initialCategory={data.category}
       initialView={data.view}
       now={data.now}
+      openAppId={openApp}
       // The screen keeps the button busy and the app unconnected until this settles.
       onConnect={async (id, connection) => {
         try {
@@ -53,6 +60,7 @@ function Loaded({ data, reload }: { data: IntegrationsData; reload: () => void }
         }
       }}
       onDisconnect={save((id: string) => integrationsService.disconnect(id))}
+      onOpenAppChange={setOpenApp}
       onSettingsChange={save((id: string, syncs: Record<string, boolean>) => integrationsService.settings(id, syncs))}
       // A failed sync shows on the app itself; the screen marks it and offers Retry.
       onSync={(id) => integrationsService.sync(id)}
