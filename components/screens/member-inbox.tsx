@@ -90,6 +90,10 @@ export interface MemberInboxProps {
   onTopicChange?: (messageId: string, topic: InboxTopic) => void;
   /** Opens the member's page in the host. When set, the company in the side panel becomes a link. */
   onOpenMember?: (message: InboxMessage) => void;
+  /** Requests that arrive after the inbox opened. Pass a new array to push more: ids it doesn't have yet slide in at the top; ones it has are left as they are. */
+  incoming?: InboxMessage[];
+  /** Show passing notices (closed, snoozed, Undo) in the Notch at the top. Off, they show as a small pill at the bottom of the inbox. Defaults to on. */
+  notch?: boolean;
   className?: string;
 }
 
@@ -143,9 +147,27 @@ function Inbox({
   onAssign,
   onTopicChange,
   onOpenMember,
+  incoming,
+  notch: showNotch = true,
   className,
 }: MemberInboxProps) {
-  const [items, setItems] = React.useState(() => messages.map(toItem));
+  const [items, setItems] = React.useState(() => [...(incoming ?? []).filter((m) => !messages.some((x) => x.id === m.id)), ...messages].map(toItem));
+  // Requests pushed in after mount join at the top and glow for a moment.
+  const [seenIncoming, setSeenIncoming] = React.useState(incoming);
+  const [fresh, setFresh] = React.useState<ReadonlySet<string>>(() => new Set());
+  if (incoming !== seenIncoming) {
+    setSeenIncoming(incoming);
+    const added = (incoming ?? []).filter((m) => !items.some((x) => x.id === m.id));
+    if (added.length) {
+      setItems((all) => [...added.map(toItem), ...all]);
+      setFresh(new Set(added.map((m) => m.id)));
+    }
+  }
+  React.useEffect(() => {
+    if (!fresh.size) return;
+    const t = setTimeout(() => setFresh(new Set()), 2400);
+    return () => clearTimeout(t);
+  }, [fresh]);
   const [folder, setFolderState] = React.useState<Folder>(() => initialFolder ?? messages.find((m) => m.id === initialMessageId)?.folder ?? "open");
   const [active, setActive] = React.useState<string | null>(initialMessageId ?? messages[0]?.id ?? null);
   const [topic, setTopic] = React.useState<InboxTopic | null>(null);
@@ -154,7 +176,20 @@ function Inbox({
   const [composer, setComposer] = React.useState<{ mode: "reply" | "note"; text: string } | null>(null);
   const [snoozing, setSnoozing] = React.useState(false);
   const [context, setContext] = React.useState(true);
-  const notch = useNotch();
+  const notchApi = useNotch();
+  // A notice in the Notch, or in a pill at the bottom when the host turns the Notch off.
+  const [pill, setPill] = React.useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  React.useEffect(() => {
+    if (!pill) return;
+    const t = setTimeout(() => setPill(null), 5000);
+    return () => clearTimeout(t);
+  }, [pill]);
+  const notch = {
+    show: (item: { kind: "message"; title: string; action?: { label: string; onAction: () => void } }) => {
+      if (showNotch) notchApi.show(item);
+      else setPill({ id: Date.now(), text: item.title, undo: item.action?.onAction });
+    },
+  };
   const reduce = useReducedMotion();
   const list = React.useRef<HTMLUListElement>(null);
   // The composer opens with the caret after the ready-made text.
@@ -288,7 +323,7 @@ function Inbox({
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        <Notch className="-top-px" position="absolute" />
+        {showNotch && <Notch className="-top-px" position="absolute" />}
           <button
             aria-pressed={mine}
             className={cn("focus-ring ml-auto flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm transition-colors", mine ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}
@@ -344,9 +379,9 @@ function Inbox({
             <AnimatePresence initial={false}>
               {shown.map((m) => (
                 <motion.li
-                  animate={{ opacity: 1 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: reduce ? 0 : 24 }}
-                  initial={reduce ? false : { opacity: 0 }}
+                  initial={reduce ? false : { opacity: 0, y: fresh.has(m.id) ? -8 : 0 }}
                   key={m.id}
                   layout={reduce ? false : "position"}
                   transition={{ duration: duration.base, ease: ease.out }}
@@ -355,7 +390,7 @@ function Inbox({
                     aria-current={open?.id === m.id}
                     className={cn(
                       "focus-ring group flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-left transition-colors duration-75",
-                      open?.id === m.id ? "bg-selected/60" : "hover:bg-accent/50",
+                      open?.id === m.id ? "bg-selected/60" : fresh.has(m.id) ? "bg-primary/8 duration-(--duration-slow)" : "hover:bg-accent/50",
                     )}
                     data-id={m.id}
                     onClick={() => select(m.id, false)}
@@ -669,6 +704,36 @@ function Inbox({
           </aside>
         )}
       </div>
+      <AnimatePresence>
+        {pill && (
+          <motion.div
+            animate={{ opacity: 1, y: 0 }}
+            className="absolute bottom-4 left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border bg-popover px-3 py-1.5 text-sm shadow-md"
+            exit={{ opacity: 0, transition: { duration: duration.fast }, y: 6 }}
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            key={pill.id}
+            role="status"
+            transition={{ duration: duration.base, ease: ease.out }}
+          >
+            <span className="min-w-0 truncate">{pill.text}</span>
+            {pill.undo && (
+              <button
+                className="shrink-0 font-medium text-primary hover:underline"
+                onClick={() => {
+                  pill.undo?.();
+                  setPill(null);
+                }}
+                type="button"
+              >
+                Undo
+              </button>
+            )}
+            <button aria-label="Dismiss" className="shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setPill(null)} type="button">
+              <XIcon className="size-3" variant="stroke" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
