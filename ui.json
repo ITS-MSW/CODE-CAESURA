@@ -394,7 +394,7 @@
     },
     "contact-network-screen": {
       "files": {
-        "components/screens/contact-network.tsx": "80bfe1ef340242db"
+        "components/screens/contact-network.tsx": "0a2c3d0e5979fa39"
       }
     },
     "content-swap": {
