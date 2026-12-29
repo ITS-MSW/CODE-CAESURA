@@ -394,7 +394,7 @@
     },
     "contact-network-screen": {
       "files": {
-        "components/screens/contact-network.tsx": "0dbcc7c23b279814"
+        "components/screens/contact-network.tsx": "80bfe1ef340242db"
       }
     },
     "content-swap": {
@@ -584,7 +584,7 @@
     },
     "kpi-strip-block": {
       "files": {
-        "components/blocks/kpi-strip.tsx": "580a166551093c5a"
+        "components/blocks/kpi-strip.tsx": "d93695bdcbb80d74"
       }
     },
     "lead-record-demo": {

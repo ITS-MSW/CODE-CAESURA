@@ -16,24 +16,24 @@ export interface Kpi {
 }
 
 /**
- * A row of headline numbers, each with its hint and a small trend. Under
- * 40rem of its container the figures sit two by two; a cell too narrow
- * for its trend drops the sparkline and keeps the number.
+ * A row of headline numbers, each with its hint and a small trend. It takes
+ * the full width it's given (`className` sizes it). Under 40rem the figures
+ * sit two by two; a cell too narrow for its trend drops the sparkline.
  */
 export function KpiStrip({ items, className }: { items: Kpi[]; className?: string }) {
   return (
-    <div className="@container min-w-0">
+    // The query box takes the full width it's given: a container sized by its content collapses to nothing.
+    <div className={cn("@container w-full min-w-0", className)}>
       <div
         className={cn(
           "grid grid-cols-2 overflow-hidden rounded-xl border bg-card @[40rem]:grid-cols-4 [&>*]:border-border",
           "@max-[40rem]:[&>*:nth-child(even)]:border-l @max-[40rem]:[&>*:nth-child(n+3)]:border-t @[40rem]:[&>*+*]:border-l",
-          className,
         )}
       >
         {items.map((item) => (
           <Stat className="@container gap-3 p-4" key={item.label}>
             <StatLabel>{item.label}</StatLabel>
-            <div className="flex items-end justify-between gap-4">
+            <div className="flex items-end justify-between gap-3">
               <div className="grid min-w-0 gap-1">
                 <StatValue>
                   <NumberTicker options={item.format} value={item.value} />
@@ -41,7 +41,7 @@ export function KpiStrip({ items, className }: { items: Kpi[]; className?: strin
                 <StatHint tone={item.tone}>{item.hint}</StatHint>
               </div>
               {item.trend && (
-                <div className="w-20 shrink-0 @max-[13rem]:hidden">
+                <div className="w-20 shrink-0 @max-[12rem]:hidden">
                   <AreaSparkline data={item.trend.map((value, index) => ({ index, value }))} dataKey="value" height={32} />
                 </div>
               )}
