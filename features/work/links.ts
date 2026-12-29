@@ -15,6 +15,7 @@ export const TIMELINE_ID = "tl-";
 export const isTimelineTask = (id: string) => id.startsWith(TIMELINE_ID);
 /** The timeline, on one of its tasks. */
 export const timelineHref = (id?: string) => `/work?view=timeline${id ? `&task=${encodeURIComponent(id)}` : ""}`;
+export const boardHref = (id?: string) => `/work?view=boards${id ? `&board=${encodeURIComponent(id)}` : ""}`;
 export const docsHref = (show?: "files") => `/work?view=docs${show ? `&show=${show}` : ""}`;
 export const docHref = (id: string) => `/work/docs/${encodeURIComponent(id)}`;
 /** A written document shows in the media library as a file with this id prefix. */

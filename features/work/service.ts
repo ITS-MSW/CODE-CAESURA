@@ -13,6 +13,7 @@ import { createMockStore, latency } from "@/lib/mock/store";
 import { DOC_FILE, docHref, isDocFile, meetingsHref, noteHref, recordHref, taskHref } from "./links";
 import { BASE_FILES, LOCATIONS, ROLES, STAFF, seedAway, seedDocs, seedMeetings, seedNotes, seedTasks, TODAY, YOU } from "./mock-seed";
 import { contactsOf, readRecords } from "./records";
+import { type BoardsService, boardsMock } from "./boards";
 import { type TimelineService, timelineMock } from "./timeline";
 import type {
   AwayDay,
@@ -40,8 +41,8 @@ import type {
   WorkRecord,
 } from "./types";
 
-/** What the work area needs from a backend. Swap `workService` for a real one. The timeline's part is in `timeline.ts`. */
-export interface WorkService extends TimelineService {
+/** What the work area needs from a backend. Swap `workService` for a real one. The timeline's part is in `timeline.ts`, the boards' in `boards.ts`. */
+export interface WorkService extends TimelineService, BoardsService {
   /** Records tasks, notes and meetings can be about. */
   records(): Promise<WorkRecord[]>;
   /** The page a linked record opens; a booking opens its month. */
@@ -473,6 +474,7 @@ async function seedFiles(): Promise<MediaFile[]> {
 
 export const workService: WorkService = {
   ...timelineMock,
+  ...boardsMock,
   async addMeeting(input) {
     await latency();
     if (meetings.read().some((m) => m.id === input.id)) throw new Error("That meeting is already there.");
