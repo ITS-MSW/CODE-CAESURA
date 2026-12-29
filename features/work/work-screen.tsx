@@ -121,6 +121,7 @@ export function WorkScreen() {
     for (const name of [...Object.values(OPEN), "about"]) url.searchParams.delete(name);
     window.history.replaceState(null, "", url);
   }, []);
+  const selectTask = React.useCallback((id: string | null) => setParam(OPEN.timeline, id), []);
   const toWeek = React.useCallback((monday: string) => setParam("week", monday || null), []);
   const create = () => {
     if (view === "meetings") setMeeting(true);
@@ -193,8 +194,7 @@ export function WorkScreen() {
         ) : view === "docs" ? (
           <DocumentsView files={files} onNew={newDoc} />
         ) : view === "timeline" ? (
-          // A task named from outside (⌘K, the inbox) opens the timeline afresh on it.
-          <TimelineView key={params.get(OPEN.timeline) ?? ""} newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.timeline)} />
+          <TimelineView newAsked={newAsked} onNewTaken={takeNew} onSelect={selectTask} selectedId={params.get(OPEN.timeline)} />
         ) : (
           <TasksView newAsked={newAsked} onNewTaken={takeNew} openId={params.get(OPEN.tasks)} />
         )}
