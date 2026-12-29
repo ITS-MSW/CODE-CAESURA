@@ -96,7 +96,7 @@ export function WorkScreen() {
     setFollowed(wantsNew);
     if (wantsNew) {
       if (view === "meetings") setMeeting(true);
-      else if (view !== "docs" && view !== "boards") setNewAsked(true);
+      else if (view !== "docs") setNewAsked(true);
     }
   }
   React.useEffect(() => {
@@ -132,7 +132,7 @@ export function WorkScreen() {
     else if (view === "docs") {
       if (!files && !making) newDoc();
     }
-    // The boards carry their own New board, which answers N while they have focus.
+    // On the boards N picks the note tool, so a new board comes from their own button or ⌘K.
     else if (view !== "boards") setNewAsked(true);
   };
 
@@ -203,7 +203,7 @@ export function WorkScreen() {
         ) : view === "docs" ? (
           <DocumentsView files={files} onNew={newDoc} />
         ) : view === "boards" ? (
-          <BoardsView boardId={params.get(OPEN.boards)} onOpen={openBoard} />
+          <BoardsView boardId={params.get(OPEN.boards)} newAsked={newAsked} onNewTaken={takeNew} onOpen={openBoard} />
         ) : view === "timeline" ? (
           <TimelineView newAsked={newAsked} onNewTaken={takeNew} onSelect={selectTask} selectedId={params.get(OPEN.timeline)} />
         ) : (

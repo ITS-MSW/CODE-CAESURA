@@ -195,6 +195,10 @@ export function CommandPalette({ open, onOpenChange, onToggleTheme, onToggleRail
               <HammerIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New timeline task</CommandItemText>
             </CommandItem>
+            <CommandItem keywords={["whiteboard", "brainstorm", "sticky notes", "plan", "board"]} label="New board" value="/work?view=boards&new=1">
+              <LayoutGridIcon className="size-4 text-muted-foreground" />
+              <CommandItemText className="flex-1">New board</CommandItemText>
+            </CommandItem>
             <CommandItem keywords={["report", "broken", "maintenance", "facilities", "ops"]} label="New issue" value="/support?view=issues&new=1">
               <WrenchIcon className="size-4 text-muted-foreground" />
               <CommandItemText className="flex-1">New issue</CommandItemText>
