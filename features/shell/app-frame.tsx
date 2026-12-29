@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { InboxButton, useInbox } from "./inbox";
+import { PageActionsProvider } from "./page-actions";
 import { places, usePlaces } from "./places";
 import { Shortcuts } from "./shortcuts";
 import { ModuleNav, PlaceLists } from "./sidebar";
@@ -40,6 +41,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [rail, setRail] = useStoredFlag("caesura:rail");
   const [drawer, setDrawer] = React.useState(false);
   const [palette, setPalette] = React.useState(false);
+  const [actionSlot, setActionSlot] = React.useState<HTMLDivElement | null>(null);
   const [shortcuts, setShortcuts] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const inbox = useInbox(state.status === "in" ? state.session.workspace.id : undefined);
@@ -158,6 +160,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               </Button>
             )}
           </span>
+          <div className="flex shrink-0 items-center gap-1.5 empty:hidden" ref={setActionSlot} />
           <button
             aria-label="Search or jump to"
             aria-keyshortcuts="Meta+K Control+K"
@@ -174,7 +177,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </button>
           <InboxButton inbox={inbox} workspace={session.workspace.id} />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <PageActionsProvider slot={actionSlot}>{children}</PageActionsProvider>
+        </main>
       </div>
 
       {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} prefill={authService.prefill()} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
