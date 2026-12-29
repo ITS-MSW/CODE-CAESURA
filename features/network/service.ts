@@ -22,8 +22,10 @@ export interface NetworkRecord {
 export interface NetworkService {
   /** Every contact, the team, the locations, which contacts work at a client and how the list was left. */
   network(): Promise<NetworkData>;
-  /** Keeps a new contact. One at a client's company is linked to it by name. Says so in the inbox. */
+  /** Keeps a new contact. One at a client's company is linked to it by name. Says so in the inbox. A contact just deleted comes back as it was, under its old id (undo). */
   createContact(contact: NetworkContact): Promise<void>;
+  /** Takes a contact out of the network. Others who knew them keep the link, so an undo puts it all back. */
+  deleteContact(contactId: string): Promise<void>;
   /** Keeps a contact as it now stands: type, location, who knows them, or touches taken back by undo. */
   changeContact(contact: NetworkContact): Promise<void>;
   /** Adds a touch to a contact; whoever logged it now knows them. */
@@ -34,11 +36,14 @@ export interface NetworkService {
   index(): Promise<NetworkRecord[]>;
 }
 
-/** Ids the network keeps start with this; the screen's own (`new-0`) are swapped for one before they reach the service. */
+/** Ids the network keeps start with this; the screen is handed a maker of them (`createId`). */
 export const CONTACT_ID = "nw-";
 
 const contacts = createMockStore<StoredContact[]>("network-contacts", seedContacts);
 const viewState = createMockStore<Partial<DataViewState> | null>("network-view", () => null);
+
+/** Contacts deleted while the app is open, so an undo brings back their link to a client too. */
+const deleted = new Map<string, StoredContact>();
 
 const KINDS = new Set(Object.keys(CONTACT_KINDS) as ContactKind[]);
 const TOUCHES = new Set(Object.keys(TOUCH_KINDS) as TouchKind[]);
@@ -105,8 +110,10 @@ async function readClients() {
 }
 
 /** A stored contact as the screen shows it: a client's admin under the client's current name. */
-const shown = (c: StoredContact, names: Map<string, string>): NetworkContact => {
-  const { client, ...contact } = c;
+const shown = (c: StoredContact, names: Map<string, string>, ids: ReadonlySet<string>): NetworkContact => {
+  const { client, ...stored } = c;
+  // Someone deleted stays out of the people a contact knows, though the link is kept for an undo.
+  const contact = stored.connections ? { ...stored, connections: stored.connections.filter((id) => ids.has(id)) } : stored;
   const name = client ? names.get(client) : undefined;
   return name ? { ...contact, company: name } : contact;
 };
@@ -124,15 +131,28 @@ export const networkService: NetworkService = {
     if (!contact.id.startsWith(CONTACT_ID)) throw new Error("That contact can't be kept.");
     if (contacts.read().some((c) => c.id === contact.id)) throw new Error("That contact is already in the network.");
     const next = checked(contact);
+    const was = deleted.get(contact.id);
+    if (was) {
+      deleted.delete(contact.id);
+      contacts.update((all) => [...all, { ...next, ...(was.client && { client: was.client, company: was.company }) }]);
+      return;
+    }
     const client = (await readClients()).find((r) => !r.archived && same(r.name, next.company));
     const stored: StoredContact = { ...next, ...(client && { client: client.id, company: client.name }) };
     contacts.update((all) => [...all, stored]);
     void inboxService.post({ href: contactHref(stored.id), icon: "joined", key: `network:contact:${stored.id}`, module: "network", read: true, text: `You added ${stored.name} at ${stored.company}` });
   },
+  async deleteContact(contactId) {
+    await latency();
+    deleted.set(contactId, find(contactId));
+    contacts.update((all) => all.filter((c) => c.id !== contactId));
+  },
   async index() {
     const names = new Map((await readClients()).map((r) => [r.id, r.name]));
-    return contacts.read().map((stored) => {
-      const c = shown(stored, names);
+    const all = contacts.read();
+    const ids = new Set(all.map((c) => c.id));
+    return all.map((stored) => {
+      const c = shown(stored, names, ids);
       return {
         detail: [c.company, CONTACT_KINDS[c.kind], c.location].join(" · "),
         href: contactHref(c.id),
@@ -155,10 +175,11 @@ export const networkService: NetworkService = {
     const rows = await readClients();
     const names = new Map(rows.map((r) => [r.id, r.name]));
     const all = contacts.read();
+    const ids = new Set(all.map((c) => c.id));
     return {
       companies: rows.filter((r) => !r.archived).map((r) => ({ id: r.id, name: r.name })),
       clients: Object.fromEntries(all.flatMap((c) => (c.client && names.has(c.client) ? [[c.id, c.client]] : []))),
-      contacts: all.map((c) => shown(c, names)),
+      contacts: all.map((c) => shown(c, names, ids)),
       locations: LOCATIONS,
       state: viewState.read() ?? undefined,
       team: STAFF,
