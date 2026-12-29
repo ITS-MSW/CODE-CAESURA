@@ -524,7 +524,7 @@
     },
     "help-center-screen": {
       "files": {
-        "components/screens/help-center.tsx": "60dde9f5498f2793"
+        "components/screens/help-center.tsx": "5e34beab16c89b60"
       }
     },
     "highlight": {
@@ -574,7 +574,7 @@
     },
     "issue-tracker-screen": {
       "files": {
-        "components/screens/issue-tracker.tsx": "9262addc3debb1af"
+        "components/screens/issue-tracker.tsx": "8f9bda00e23d73a1"
       }
     },
     "kbd": {
@@ -1022,6 +1022,11 @@
         "components/base/toast.tsx": "b8c9bafb66ccf52f"
       }
     },
+    "toggle": {
+      "files": {
+        "components/base/toggle.tsx": "00454ad483b988d9"
+      }
+    },
     "tooltip": {
       "files": {
         "components/base/tooltip.tsx": "220abe826d4f4e9b"
@@ -1052,6 +1057,11 @@
         "lib/utils.ts": "9040e3c30704b7ba"
       }
     },
+    "whiteboard-screen": {
+      "files": {
+        "components/screens/whiteboard.tsx": "4e0d83068c48d120"
+      }
+    },
     "workflow-replay-demo": {
       "files": {
         "demo/screens/workflow-replay.ts": "04f44bf364ceafd3"
@@ -1059,7 +1069,7 @@
     },
     "workflow-replay-screen": {
       "files": {
-        "components/screens/workflow-replay.tsx": "ba12b93047a9e194"
+        "components/screens/workflow-replay.tsx": "be69684202b8972e"
       }
     },
     "workflow-wizard-block": {
