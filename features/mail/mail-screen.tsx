@@ -32,6 +32,14 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
   const [state, setState] = React.useState(data);
   // A scheduled send that goes out while the mailbox is open: read again and show it under Sent.
   const [round, setRound] = React.useState(0);
+  // A mailbox read while a message was being written, shown once it's closed.
+  const [pending, setPending] = React.useState<MailData | null>(null);
+  const writing = React.useRef(false);
+  const show = React.useCallback((next: MailData) => {
+    setPending(null);
+    setState(next);
+    setRound((r) => r + 1);
+  }, []);
   const asked = params.get("folder");
   const threadId = params.get("thread");
   const [initial] = React.useState(() => ({ folder: isFolder(asked) ? asked : "inbox", thread: threadId && data.threads.some((t) => t.id === threadId) ? threadId : null }));
@@ -45,13 +53,14 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
     const timer = setTimeout(() => {
       void mailService.mailbox().then((next) => {
         const went = state.threads.filter((t) => t.scheduledFor && !next.threads.find((n: MailThread) => n.id === t.id)?.scheduledFor);
-        setState(next);
-        setRound((r) => r + 1);
         for (const t of went) toast.success(`Sent: ${t.subject || t.draft?.subject || "No subject"}`);
+        // Showing it under Sent redraws the mailbox, so wait while a message is being written.
+        if (writing.current) setPending(next);
+        else show(next);
       }, reload);
     }, wait);
     return () => clearTimeout(timer);
-  }, [state, reload]);
+  }, [state, reload, show]);
 
   // ⌘K's Compose lands here, on arrival or while the mailbox is open: the composer opens through state.
   const [composing, setComposing] = React.useState(false);
@@ -63,6 +72,14 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
   React.useEffect(() => {
     if (compose) setParam("compose", null);
   }, [compose]);
+  React.useEffect(() => {
+    writing.current = composing;
+  }, [composing]);
+  // The redraw that waited for the composer, shown as it closes, so no fresh one opens.
+  const composerChange = (open: boolean) => {
+    setComposing(open);
+    if (!open && pending) show(pending);
+  };
 
   return (
     <div className="h-full">
@@ -78,7 +95,7 @@ function Loaded({ data, reload }: { data: MailData; reload: () => void }) {
         now={state.now}
         onArchive={save((ids: string[]) => mailService.move(ids, "archive"))}
         onAssign={save((id: string, who: string | null) => mailService.assign(id, who))}
-        onComposingChange={setComposing}
+        onComposingChange={composerChange}
         onDelete={save((ids: string[]) => mailService.move(ids, "trash"))}
         onDraftChange={save((id: string, draft) => mailService.keepDraft(id, draft))}
         onFolderChange={(folder) => setParam("folder", folder === "inbox" ? null : folder)}
