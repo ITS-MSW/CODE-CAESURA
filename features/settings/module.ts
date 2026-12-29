@@ -7,7 +7,7 @@ export const settingsModule: AppModule = {
   group: "Workspace",
   id: "settings",
   key: "s",
-  keywords: ["account", "profile", "preferences", "notifications", "security", "workspace", "members", "team", "invite", "plan", "seats", "card", "subscription"],
+  keywords: ["account", "profile", "preferences", "notifications", "security", "workspace", "members", "team", "invite", "plan", "seats", "card", "subscription", "integrations", "apps", "connect"],
   label: "Settings",
   shortcuts: [
     { keys: ["/"], label: "Find a setting" },

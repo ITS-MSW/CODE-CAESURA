@@ -6,6 +6,7 @@ import { toast } from "@/components/base/toast";
 import { Settings, type SettingsSection } from "@/components/screens/settings";
 import { useSession } from "@/features/auth/session";
 import { ScreenState } from "@/features/shell/screen-state";
+import { SettingsFrame } from "./settings-bar";
 import { useResource } from "@/lib/use-resource";
 import { useSaver } from "@/lib/use-saver";
 import { CardDialog } from "./card-dialog";
@@ -44,7 +45,11 @@ export function SettingsScreen() {
   const params = useSearchParams();
   const asked = params.get("section");
   const settings = useResource(load);
-  return <ScreenState resource={settings}>{(data) => <Loaded data={data} initialSection={isSection(asked) ? asked : DEFAULT_SECTION} reload={settings.reload} />}</ScreenState>;
+  return (
+    <SettingsFrame page="account">
+      <ScreenState resource={settings}>{(data) => <Loaded data={data} initialSection={isSection(asked) ? asked : DEFAULT_SECTION} reload={settings.reload} />}</ScreenState>
+    </SettingsFrame>
+  );
 }
 
 function Loaded({ data, initialSection, reload }: { data: SettingsData; initialSection: SettingsSection; reload: () => void }) {
