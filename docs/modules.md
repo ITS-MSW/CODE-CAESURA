@@ -29,6 +29,8 @@ Delete `features/<module>/`, `app/(app)/<module>/` and its line in `features/mod
 
 Pass screen callbacks through `useSave` from `lib/use-saver.ts`; see [mocks.md](mocks.md).
 
+A list with a peek (Data View, Member Directory, Contact Network) takes `{...usePeekSize("<area>")}` from `features/shell/peek-size.ts`, so its sheet opens at the size it was left (side, half or full).
+
 ## Keys
 
 `lib/use-keys.ts` gives a module single-letter shortcuts that skip while typing and right after G, so they never fight the shell's jumps. Letters in use by the shell: G, D (theme), ?, ⌘K, ⌘B. List a module's own keys in `shortcuts` on its `AppModule`, and the ? sheet shows them.
@@ -196,7 +198,7 @@ Inside the plan 1 to 3 colour it, and inside the portal 1 to 5 pick a section, s
 - **Data.** `boards-seed.ts` holds three boards (Canal Studio's 3rd floor, the Riverside opening, Q1 member events). `boards.ts` holds the mock (`caesura:work-boards`, and the board left open in `caesura:work-boards-open`); `workService` spreads it in.
 - **Saving.** Edits are stored once they settle; new, renamed and deleted boards as they happen, through `useSaver`. A deleted board's undo puts it back in its place. The last board can't be deleted.
 - **Address and search.** The open board is kept in `?board=<id>`. Boards are documents in ⌘K and go to Recent and Pinned.
-- **Known gaps.** The Whiteboard has no prop to start a new board from outside, so N works only while the board has focus, and ⌘K has no New board action.
+- **New board.** `?new=1` (⌘K's New board) starts one through the Whiteboard's `newBoardRequest`; on the board itself N is the note tool.
 
 ## Network
 
