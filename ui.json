@@ -424,7 +424,7 @@
     },
     "data-view-block": {
       "files": {
-        "components/blocks/data-view.tsx": "5743142390b16672"
+        "components/blocks/data-view.tsx": "702c6e40a846eb48"
       }
     },
     "data-view-board-block": {
@@ -639,7 +639,7 @@
     },
     "member-directory-screen": {
       "files": {
-        "components/screens/member-directory.tsx": "9b6d35aafb2029f8"
+        "components/screens/member-directory.tsx": "4c904ec206aed1d9"
       }
     },
     "member-inbox-demo": {
@@ -760,6 +760,11 @@
     "payments-screen": {
       "files": {
         "components/screens/payments.tsx": "63af12cad3126766"
+      }
+    },
+    "peek-panel": {
+      "files": {
+        "components/base/peek-panel.tsx": "de123609bd79a8a4"
       }
     },
     "phone-field": {
