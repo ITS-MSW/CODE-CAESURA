@@ -47,6 +47,7 @@ function Inbox({ data, openId, onOpen, reload }: { data: RequestsData; openId: s
         initialMessageId={start.id}
         me={data.me}
         messages={data.messages}
+        notch={false}
         onAssign={save((id: string, assignee: string) => supportService.assign(id, assignee))}
         onFolderChange={(folder: InboxFolder) => supportService.setRequestFolder(folder)}
         onMove={save((id: string, folder: InboxFolder, until?: InboxSnooze) => supportService.moveRequest(id, folder, until))}
