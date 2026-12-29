@@ -63,24 +63,27 @@ function Network({ data, openId, newAsked, reload }: { data: NetworkData; openId
   const open = openId ? list.get(openId) : undefined;
   const openClient = open && clientOf(open);
 
-  /** Presses one of the screen's own keys, as N for a new contact, when focus is somewhere else on the page. */
-  const press = React.useCallback((key: string) => {
-    box.current?.firstElementChild?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
-  }, []);
+  // The add-contact panel is the page's: N from outside the screen, ⌘K and `?new=1` open it through state.
+  const [adding, setAdding] = React.useState(false);
+  const [seenNew, setSeenNew] = React.useState(false);
+  if (newAsked !== seenNew) {
+    setSeenNew(newAsked);
+    if (newAsked) setAdding(true);
+  }
   // Inside the screen N is its own; from anywhere else on the page it reaches it here.
   useKeys({
-    n: () => !picking() && !box.current?.firstElementChild?.contains(document.activeElement) && press("n"),
+    n: () => !picking() && !box.current?.firstElementChild?.contains(document.activeElement) && setAdding(true),
     o: () => openClient && !picking() && router.push(clientHref(openClient)),
   });
 
-  // The list's keys answer from the moment it shows; `?new=1` opens the new contact form once.
-  const [wantsNew] = React.useState(newAsked);
+  // The list's keys answer from the moment it shows.
   React.useEffect(() => {
     if (document.activeElement === document.body) box.current?.querySelector<HTMLElement>("[data-slot=data-view]")?.focus({ preventScroll: true });
-    if (!wantsNew) return;
-    setParam("new", null);
-    press("n");
-  }, [wantsNew, press]);
+  }, []);
+  // `?new=1` opens the form once, on arrival or while the list is already here, then leaves the address.
+  React.useEffect(() => {
+    if (newAsked) setParam("new", null);
+  }, [newAsked]);
 
   const contactAction = (c: NetworkContact) => {
     const client = clientOf(c);
@@ -98,6 +101,7 @@ function Network({ data, openId, newAsked, reload }: { data: NetworkData; openId
   return (
     <div className="flex h-full min-h-0 flex-col" ref={box}>
       <ContactNetwork
+        adding={adding}
         className="min-h-0 flex-1 rounded-none border-0"
         contactAction={contactAction}
         contacts={data.contacts}
@@ -105,6 +109,7 @@ function Network({ data, openId, newAsked, reload }: { data: NetworkData; openId
         heading={false}
         initialState={data.state}
         locations={data.locations}
+        onAddingChange={setAdding}
         onContactChange={(c) => {
           keep(c);
           save(() => networkService.changeContact(c));
