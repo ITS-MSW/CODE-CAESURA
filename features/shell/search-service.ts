@@ -55,6 +55,7 @@ export function recordKeyOf(href: string): string | null {
   if (area === "finance" && sub === "invoices" && id && id !== "new") return `invoice:kept:${decodeURIComponent(id)}`;
   if (area === "finance" && url.searchParams.get("invoice")) return `invoice:${url.searchParams.get("invoice")}`;
   if (area === "work" && sub === "docs" && id) return `document:${decodeURIComponent(id)}`;
+  if (area === "work" && !sub && url.searchParams.get("board")) return `document:${url.searchParams.get("board")}`;
   if (area === "work" && !sub && url.searchParams.get("task")) return `task:${url.searchParams.get("task")}`;
   if (area === "work" && !sub && url.searchParams.get("note")) return `note:${url.searchParams.get("note")}`;
   if (area === "support" && !sub && url.searchParams.get("request")) return `request:${url.searchParams.get("request")}`;
@@ -68,7 +69,7 @@ export function recordKeyOf(href: string): string | null {
 
 async function build(): Promise<SearchRecord[]> {
   // Payments stay out: reading them takes the live payment the Payments view shows on arrival.
-  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, timeline, support, automations, network, mail, integrations] = await Promise.all([
+  const [members, clients, leads, bookings, receivables, kept, quotes, contracts, tasks, notes, docs, timeline, boards, support, automations, network, mail, integrations] = await Promise.all([
     membersService.list(),
     clientsService.list(),
     leadsService.list(),
@@ -81,6 +82,7 @@ async function build(): Promise<SearchRecord[]> {
     workService.notes(),
     workService.docs(),
     workService.timeline(),
+    workService.boards(),
     supportService.index(),
     automationsService.index(),
     networkService.index(),
@@ -174,6 +176,14 @@ async function build(): Promise<SearchRecord[]> {
       keywords: [t.owner, t.status, projects.get(t.project)?.name ?? "", projects.get(t.project)?.location ?? "", t.milestone ? "milestone" : "", "timeline", "project", "task"],
       kind: "task" as const,
       title: t.title,
+    })),
+    ...boards.boards.map((b) => ({
+      detail: [`${b.items.length} ${b.items.length === 1 ? "item" : "items"}`, b.owner].filter(Boolean).join(" · "),
+      href: `/work?view=boards&board=${encodeURIComponent(b.id)}`,
+      key: `document:${b.id}`,
+      keywords: [b.owner ?? "", "board", "whiteboard", "brainstorm", "plan"],
+      kind: "document" as const,
+      title: b.name,
     })),
     ...notes.notes.map((n) => ({
       detail: [n.author, n.record?.name].filter(Boolean).join(" · "),
