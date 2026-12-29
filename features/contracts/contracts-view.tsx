@@ -172,7 +172,7 @@ function Loaded({ data, reload }: { data: ContractList; reload: () => void }) {
             </EmptyHeader>
             <EmptyContent>
               <Button onClick={() => router.push(newContractHref())} size="sm" variant="outline">
-                <PlusIcon className="size-3.5" /> New contract <Kbd>N</Kbd>
+                <PlusIcon className="size-3.5" /> New contract <Kbd className="max-sm:hidden">N</Kbd>
               </Button>
             </EmptyContent>
           </Empty>

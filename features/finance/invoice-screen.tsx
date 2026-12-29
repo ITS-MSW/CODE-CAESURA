@@ -88,8 +88,7 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         <Button render={<Link href={BACK} />} size="sm" variant="ghost">
-          <ArrowLeftIcon className="size-3.5" />
-          Invoices
+          <ArrowLeftIcon className="size-3.5" variant="stroke" /> <span className="max-sm:sr-only">Invoices</span>
         </Button>
         {voided && (
           <StatusPill className="ml-auto" tone="gray">

@@ -78,7 +78,7 @@ export function PickDialog({ request, staff, reasons, onPick, onClose }: { reque
                 <CommandItem key={reason} label={reason} value={reason}>
                   <BanIcon className="size-4 text-muted-foreground" />
                   <CommandItemText className="min-w-0 flex-1 truncate">{reason}</CommandItemText>
-                  {i < 9 && <Kbd>{i + 1}</Kbd>}
+                  {i < 9 && <Kbd className="max-sm:hidden">{i + 1}</Kbd>}
                 </CommandItem>
               ))}
             {fresh && (

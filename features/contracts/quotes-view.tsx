@@ -202,7 +202,7 @@ function Loaded({ data, reload }: { data: QuoteList; reload: () => void }) {
             </EmptyHeader>
             <EmptyContent>
               <Button onClick={() => router.push(newQuoteHref())} size="sm" variant="outline">
-                <PlusIcon className="size-3.5" /> New quote <Kbd>N</Kbd>
+                <PlusIcon className="size-3.5" /> New quote <Kbd className="max-sm:hidden">N</Kbd>
               </Button>
             </EmptyContent>
           </Empty>

@@ -198,7 +198,7 @@ function Workflows({ data, reload }: { data: WorkflowList; reload: () => void })
             </EmptyHeader>
             <EmptyContent>
               <Button onClick={() => setCreating(true)} size="sm" variant="outline">
-                <PlusIcon className="size-3.5" /> New workflow <Kbd>N</Kbd>
+                <PlusIcon className="size-3.5" /> New workflow <Kbd className="max-sm:hidden">N</Kbd>
               </Button>
             </EmptyContent>
           </Empty>

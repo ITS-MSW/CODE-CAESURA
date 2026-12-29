@@ -223,7 +223,7 @@ function Clients({ list, options, reload }: { list: ClientList; options: ClientW
       </EmptyHeader>
       <EmptyContent>
         <Button onClick={() => setCreating(true)} size="sm" variant="outline">
-          <PlusIcon className="size-3.5" /> New client <Kbd>N</Kbd>
+          <PlusIcon className="size-3.5" /> New client <Kbd className="max-sm:hidden">N</Kbd>
         </Button>
       </EmptyContent>
     </Empty>
