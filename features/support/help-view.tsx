@@ -5,7 +5,7 @@ import { type HelpArticle, HelpCenter, type HelpFilter, type HelpMode } from "@/
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { useSave } from "@/lib/use-saver";
-import { focusIn, pressIn } from "./screen-keys";
+import { focusIn } from "./screen-keys";
 import { supportService } from "./service";
 import type { HelpData } from "./types";
 
@@ -29,11 +29,22 @@ function Help({ data, articleId, mode, onArticle, onMode, newAsked, onNewTaken, 
   const box = React.useRef<HTMLDivElement>(null);
   const [start] = React.useState(() => ({ article: data.articles.some((a) => a.id === articleId) ? (articleId as string) : undefined, mode }));
 
+  // Each step starts one new draft. The Help Center ignores the value it
+  // mounts with, so the step comes in an effect, after it has mounted.
+  const [draftAsk, setDraftAsk] = React.useState(0);
+  // One draft per ask, even when development runs the effect twice.
+  const took = React.useRef(false);
+
   React.useEffect(() => focusIn(box.current), []);
   React.useEffect(() => {
-    if (!newAsked) return;
+    if (!newAsked) {
+      took.current = false;
+      return;
+    }
+    if (took.current) return;
+    took.current = true;
     onNewTaken();
-    pressIn(box.current, "c");
+    setDraftAsk((n) => n + 1);
   }, [newAsked, onNewTaken]);
 
   return (
@@ -47,6 +58,7 @@ function Help({ data, articleId, mode, onArticle, onMode, newAsked, onNewTaken, 
         initialCollection={data.prefs.collection}
         initialFilter={data.prefs.filter}
         initialMode={start.mode}
+        newArticleRequest={draftAsk}
         onCollectionChange={(collection: string | null) => supportService.setHelpPrefs({ collection })}
         onCreate={save((article: HelpArticle, fromSearch?: string) => supportService.createArticle(article, fromSearch))}
         onFilterChange={(filter: HelpFilter | null) => supportService.setHelpPrefs({ filter })}

@@ -5,7 +5,7 @@ import { type Issue, type IssueComment, type IssueFilters, type IssueGroupBy, ty
 import { ScreenState } from "@/features/shell/screen-state";
 import { useResource } from "@/lib/use-resource";
 import { useSave } from "@/lib/use-saver";
-import { focusIn, pressIn } from "./screen-keys";
+import { focusIn } from "./screen-keys";
 import { supportService } from "./service";
 import type { IssuesData } from "./types";
 
@@ -30,11 +30,17 @@ function Tracker({ data, openId, onOpen, newAsked, onNewTaken, reload }: { data:
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   React.useEffect(() => () => clearTimeout(timer.current), []);
 
+  // The new-issue row, opened by C inside the tracker or by the module's New from anywhere.
+  const [creating, setCreating] = React.useState(false);
+  const [seenNew, setSeenNew] = React.useState(false);
+  if (newAsked !== seenNew) {
+    setSeenNew(newAsked);
+    if (newAsked) setCreating(true);
+  }
+
   React.useEffect(() => focusIn(box.current), []);
   React.useEffect(() => {
-    if (!newAsked) return;
-    onNewTaken();
-    pressIn(box.current, "c");
+    if (newAsked) onNewTaken();
   }, [newAsked, onNewTaken]);
 
   const keepFilters = (filters: IssueFilters) => {
@@ -46,11 +52,13 @@ function Tracker({ data, openId, onOpen, newAsked, onNewTaken, reload }: { data:
     <div className="flex min-h-0 flex-1 flex-col" ref={box}>
       <IssueTracker
         className="h-auto min-h-0 flex-1 rounded-none border-0"
+        creating={creating}
         initialFilters={data.prefs.filters}
         initialGroupBy={data.prefs.groupBy}
         initialIssueId={initialIssue}
         issues={data.issues}
         me={data.me}
+        onCreatingChange={setCreating}
         onComment={save((id: string, comment: IssueComment) => supportService.commentIssue(id, comment))}
         onCreate={save((issue: Issue) => supportService.createIssue(issue))}
         onDelete={save((ids: string[]) => supportService.deleteIssues(ids))}
