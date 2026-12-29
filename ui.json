@@ -394,7 +394,7 @@
     },
     "contact-network-screen": {
       "files": {
-        "components/screens/contact-network.tsx": "3ddfdd95f7cc283b"
+        "components/screens/contact-network.tsx": "0dbcc7c23b279814"
       }
     },
     "content-swap": {
@@ -544,7 +544,7 @@
     },
     "integrations-screen": {
       "files": {
-        "components/screens/integrations.tsx": "ba85abd73b478c1c"
+        "components/screens/integrations.tsx": "d69ca3a04394768e"
       }
     },
     "invoice-editor-demo": {
@@ -609,7 +609,7 @@
     },
     "mail-client-screen": {
       "files": {
-        "components/screens/mail-client.tsx": "25781c5d358d9721"
+        "components/screens/mail-client.tsx": "c8350d1bc00fb1ac"
       }
     },
     "media-library-demo": {
@@ -789,7 +789,7 @@
     },
     "project-timeline-screen": {
       "files": {
-        "components/screens/project-timeline.tsx": "ecd5216e66e5c840"
+        "components/screens/project-timeline.tsx": "558cbe35eaab76d4"
       }
     },
     "property-list": {
@@ -885,6 +885,11 @@
     "shortcut-sheet-block": {
       "files": {
         "components/blocks/shortcut-sheet.tsx": "aadfa33677fbc865"
+      }
+    },
+    "sidebar-editor-block": {
+      "files": {
+        "components/blocks/sidebar-editor.tsx": "710a6f21ba25688f"
       }
     },
     "signal-bars": {
