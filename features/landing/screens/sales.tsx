@@ -6,7 +6,6 @@ import { CheckIcon } from "@/components/base/icons";
 import { type Deal, SalesPipeline } from "@/components/screens/sales-pipeline";
 import { type DayDeal, useDay } from "../day";
 import { pipeline } from "../service";
-import { Window } from "../window";
 
 const euros = new Intl.NumberFormat("en-IE", { currency: "EUR", maximumFractionDigits: 0, style: "currency" });
 const dayDeal = (d: Deal): DayDeal => ({ company: d.company, contact: d.contact, id: d.id, location: d.location, seats: d.seats });
@@ -38,33 +37,32 @@ function Focus({ onWin }: { onWin: (deal: Deal) => void }) {
   );
 }
 
-/** 09:30: the pipeline. The deal won here gets the contract at 11:00. */
-export function SalesWindow() {
+/** The pipeline, or the deals closest to signing on a phone. The deal won here is the one invoiced. */
+export function Sales({ phone }: { phone: boolean }) {
   const { update, announce } = useDay();
   // Deals as the board has them now, quick adds included.
   const deals = React.useRef(new Map(pipeline.deals.map((d) => [d.id, d])));
   const win = (deal: Deal) => {
-    update(() => ({ contract: null, deal: dayDeal(deal), invoice: null }));
+    update(() => ({ deal: dayDeal(deal), invoice: null }));
     announce(`${deal.company} signed on`, `${deal.seats} seats at ${deal.location}`);
   };
-  const lose = (id: string) => update((d) => (d.deal?.id === id ? { contract: null, deal: null, invoice: null } : {}));
+  const lose = (id: string) => update((d) => (d.deal?.id === id ? { deal: null, invoice: null } : {}));
+  if (phone) return <Focus onWin={win} />;
   return (
-    <Window focus={<Focus onWin={win} />} module="leads" time="09:30" title="Pipeline">
-      <SalesPipeline
-        {...pipeline}
-        className="min-h-0 flex-1 rounded-none border-0"
-        initialColumn="proposal"
-        onDealAdd={(deal) => deals.current.set(deal.id, deal)}
-        onDealChange={(id, fields) => {
-          const before = deals.current.get(id);
-          if (!before) return;
-          const after = { ...before, ...fields };
-          deals.current.set(id, after);
-          if (fields.stage === "won" && before.stage !== "won") win(after);
-          else if (fields.stage && fields.stage !== "won") lose(id);
-        }}
-        onDealRemove={lose}
-      />
-    </Window>
+    <SalesPipeline
+      {...pipeline}
+      className="min-h-0 flex-1 rounded-none border-0"
+      initialColumn="proposal"
+      onDealAdd={(deal) => deals.current.set(deal.id, deal)}
+      onDealChange={(id, fields) => {
+        const before = deals.current.get(id);
+        if (!before) return;
+        const after = { ...before, ...fields };
+        deals.current.set(id, after);
+        if (fields.stage === "won" && before.stage !== "won") win(after);
+        else if (fields.stage && fields.stage !== "won") lose(id);
+      }}
+      onDealRemove={lose}
+    />
   );
 }

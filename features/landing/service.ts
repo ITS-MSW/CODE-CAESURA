@@ -1,69 +1,50 @@
-import type { RoomBoardProps } from "@/components/screens/room-board";
-import type { Board } from "@/components/screens/whiteboard";
-import type { ContractBuilderProps } from "@/components/screens/contract-builder";
 import type { InvoiceEditorProps, InvoiceLineDraft, InvoiceMember } from "@/components/screens/invoice-editor";
-import { agentApprovals } from "@/demo/screens/agent-approvals";
-import { contractBuilder } from "@/demo/screens/contract-builder";
+import type { RoomBoardProps } from "@/components/screens/room-board";
 import { invoiceEditor } from "@/demo/screens/invoice-editor";
-import { memberInbox } from "@/demo/screens/member-inbox";
 import { opsDashboard } from "@/demo/screens/ops-dashboard";
 import { roomBoard } from "@/demo/screens/room-board";
 import { salesPipeline } from "@/demo/screens/sales-pipeline";
-import { taskBoard } from "@/demo/screens/task-board";
 
 /*
- * The landing page's demo day. Unlike the app's services this one answers at
- * once and stores nothing: a visitor's day ends with the tab. It reads only
- * the library's demo data, so removing an app module never breaks the page.
+ * The landing page's demo data: one client, followed through a booking, a
+ * deal and an invoice. It reads only the library's demo data, so removing an
+ * app module never breaks the page.
  */
 
 const at = (hours: number, minutes = 0) => hours * 60 + minutes;
-/** Monday, 28 December 2026: the one day every window shows. */
+/** Monday, 28 December 2026: the one day every screen shows. */
 const TODAY = "2026-12-28";
+
+export const WORKSPACE = "Meridian Works";
+
+export const CLIENT = { company: "Westbrook Capital Advisors", contact: "Olivia Grant, COO", location: "Atlas House", seats: 14 };
+export type Customer = typeof CLIENT;
 
 export const dashboard = opsDashboard;
 
-/** Rooms at 08:30, before the day's first meeting, so nothing later is checked in yet. */
+/** The client's tour, already on the board when it first shows. */
+const TOUR = { checkedIn: true, end: at(9, 45), id: "tour", people: 3, room: "2b", start: at(8, 30), title: "Tour", who: CLIENT.company };
+
 export const rooms: Omit<RoomBoardProps, "className"> = {
   ...roomBoard,
   date: "Monday, Dec 28",
-  locations: roomBoard.locations.map((l) => ({ ...l, bookings: l.bookings.map((b) => (b.start > at(8, 30) ? { ...b, checkedIn: false } : b)) })),
+  locations: roomBoard.locations.map((l, i) => {
+    const later = l.bookings.map((b) => (b.start > at(8, 30) ? { ...b, checkedIn: false } : b));
+    return { ...l, bookings: i === 0 ? [TOUR, ...later] : later };
+  }),
   now: at(8, 30),
 };
 
 export const pipeline = { ...salesPipeline, today: TODAY };
 
-/** Who the contract and invoice are for until a deal is won. */
-export const DEFAULT_CUSTOMER = { company: "Westbrook Capital Advisors", contact: "Olivia Grant, COO", location: "Atlas House", seats: 14 };
-export type Customer = typeof DEFAULT_CUSTOMER;
+/** The client's deal on the board. */
+export const CLIENT_DEAL = pipeline.deals.find((d) => d.company === CLIENT.company)?.id ?? "";
 
-export const PLAN = contractBuilder.plans.find((p) => p.id === "dedicated") ?? contractBuilder.plans[0];
+/** A private office, the plan the deal's monthly figure comes from. */
+const PLAN = { name: "Private office", perSeat: 400 };
+const ROOM_HOUR = 55;
 
-export function contractFor(customer: Customer): Omit<ContractBuilderProps, "className"> {
-  const [name = customer.contact, role = "signer"] = customer.contact.split(", ");
-  return {
-    ...contractBuilder,
-    customer: customer.company,
-    location: customer.location,
-    seats: customer.seats,
-    signers: [
-      { name: "Noah Berger", role: `Meridian, ${customer.location}` },
-      { name, role: `${customer.company}, ${role}` },
-    ],
-  };
-}
-
-export const ROOM_HOUR = 55;
-
-export function invoiceFor(options: {
-  customer: Customer;
-  seats: number;
-  plan: string;
-  workspace: string;
-  booking: { room: string; time: string; hours: number } | null;
-}): Omit<InvoiceEditorProps, "className"> {
-  const { booking, customer, seats, workspace } = options;
-  const plan = contractBuilder.plans.find((p) => p.id === options.plan) ?? PLAN;
+export function invoiceFor(customer: Customer, booking: { room: string; time: string; hours: number } | null): Omit<InvoiceEditorProps, "className"> {
   const slug = customer.company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const member: InvoiceMember = {
     address: [customer.location, "Amsterdam"],
@@ -74,18 +55,11 @@ export function invoiceFor(options: {
     id: "m-landing",
     location: customer.location,
     name: customer.company,
-    plan: `${plan.name} · ${seats} seats`,
+    plan: `${PLAN.name} · ${customer.seats} seats`,
   };
-  const lines: InvoiceLineDraft[] = [{ description: `${plan.name} · January`, price: plan.perSeat, quantity: seats, unit: "seat", vat: 21 }];
+  const lines: InvoiceLineDraft[] = [{ description: `${PLAN.name} · January`, price: PLAN.perSeat, quantity: customer.seats, unit: "seat", vat: 21 }];
   if (booking) lines.push({ description: `${booking.room} · Dec 28, ${booking.time}`, price: ROOM_HOUR, quantity: booking.hours, unit: "hour", vat: 21 });
-  return {
-    ...invoiceEditor,
-    lines,
-    memberId: member.id,
-    members: [member, ...invoiceEditor.members],
-    seller: { ...invoiceEditor.seller, name: workspace },
-    today: TODAY,
-  };
+  return { ...invoiceEditor, lines, memberId: member.id, members: [member, ...invoiceEditor.members], today: TODAY };
 }
 
 /** Invoiced per month, in euros, before today's invoice. */
@@ -97,21 +71,3 @@ export const REVENUE = [
   { amount: 47_200, month: "Dec" },
   { amount: 21_600, month: "Jan" },
 ];
-
-export const tasks = { ...taskBoard, today: TODAY };
-export const inbox = memberInbox;
-
-export const board: Board = {
-  id: "bd-today",
-  items: [
-    { h: 56, id: "t-title", kind: "text", text: "Monday, before we close", w: 320, x: 0, y: -80 },
-    { h: 120, id: "t-1", kind: "note", text: "Coffee for the 14:00 tour", tone: "sand", w: 160, x: 0, y: 0 },
-    { h: 120, id: "t-2", kind: "note", text: "Room 4A needs a new cable", tone: "mist", w: 160, x: 190, y: 0 },
-    { h: 120, id: "t-3", kind: "note", text: "Welcome kit for the new team", tone: "lavender", w: 160, x: 380, y: 0 },
-  ],
-  links: [],
-  name: "Today",
-};
-
-/** What waits on a person at 18:00; nothing new arrives while the visitor reads. */
-export const approvals = { ...agentApprovals, incoming: [] };

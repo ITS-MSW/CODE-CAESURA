@@ -19,15 +19,6 @@ export interface DayDeal {
   location: string;
 }
 
-export interface DayContract {
-  customer: string;
-  seats: number;
-  plan: string;
-  /** Value over the term, once the builder has worked it out. */
-  total: number | null;
-  sent: boolean;
-}
-
 export interface DayInvoice {
   number: string;
   customer: string;
@@ -35,27 +26,14 @@ export interface DayInvoice {
   paid: boolean;
 }
 
-/** What the visitor did today. Kept in memory only: a reload starts the day again. */
+/** What the visitor did in the window. Kept in memory only: a reload starts again. */
 export interface DayState {
-  workspace: string;
   booking: DayBooking | null;
   deal: DayDeal | null;
-  contract: DayContract | null;
   invoice: DayInvoice | null;
-  /** Titles of the tasks closed. */
-  closed: string[];
-  notes: number;
-  /** Companies answered. */
-  replied: string[];
-  /** Titles of the agent proposals approved. */
-  approved: string[];
-  /** Module ids switched off on the switchboard. */
-  hidden: string[];
 }
 
-export const DEFAULT_WORKSPACE = "Meridian Works";
-
-const START: DayState = { approved: [], booking: null, closed: [], contract: null, deal: null, hidden: [], invoice: null, notes: 0, replied: [], workspace: DEFAULT_WORKSPACE };
+const START: DayState = { booking: null, deal: null, invoice: null };
 
 interface DayValue {
   day: DayState;
@@ -80,6 +58,3 @@ export function useDay() {
   if (!value) throw new Error("useDay needs a DayProvider above it");
   return value;
 }
-
-/** The name to show while the field is empty or half typed. */
-export const workspaceName = (day: DayState) => day.workspace.trim() || DEFAULT_WORKSPACE;

@@ -7,9 +7,8 @@ import { NumberTicker } from "@/components/base/number-ticker";
 import { StatusPill } from "@/components/base/status-pill";
 import { MonthBars } from "@/components/charts/month-bars";
 import { InvoiceEditor } from "@/components/screens/invoice-editor";
-import { useDay, workspaceName } from "../day";
-import { type Customer, DEFAULT_CUSTOMER, invoiceFor, PLAN, REVENUE } from "../service";
-import { Window } from "../window";
+import { useDay } from "../day";
+import { CLIENT, type Customer, invoiceFor, REVENUE } from "../service";
 import { clock } from "./clock-format";
 
 const CURRENCY = { currency: "EUR", maximumFractionDigits: 0, style: "currency" } as const;
@@ -41,20 +40,16 @@ function Takings() {
   );
 }
 
-/** 14:00: the invoice for the morning's contract and room. Sending it brings the money in. */
-export function FinanceWindow() {
+/** The invoice for the deal and the room. Sending it brings the money in. */
+export function Invoice({ phone }: { phone: boolean }) {
   const { day, update, announce } = useDay();
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   React.useEffect(() => () => clearTimeout(timer.current), []);
 
-  const { booking, contract, deal } = day;
-  const customer: Customer = deal ? { company: deal.company, contact: deal.contact, location: deal.location, seats: deal.seats } : DEFAULT_CUSTOMER;
-  const agreed = contract?.customer === customer.company ? contract : null;
-  const seats = agreed?.seats ?? customer.seats;
-  const plan = agreed?.plan ?? PLAN.id;
+  const { booking, deal } = day;
+  const customer: Customer = deal ? { company: deal.company, contact: deal.contact, location: deal.location, seats: deal.seats } : CLIENT;
   const room = booking ? { hours: (booking.end - booking.start) / 60, room: booking.room, time: clock(booking.start) } : null;
-  const workspace = workspaceName(day);
-  const editor = invoiceFor({ booking: room, customer, plan, seats, workspace });
+  const editor = invoiceFor(customer, room);
   const due = editor.lines.reduce((sum, l) => sum + l.price * l.quantity * (1 + l.vat / 100), 0);
 
   const send = (number: string, total: number) => {
@@ -72,37 +67,36 @@ export function FinanceWindow() {
   };
   const sent = day.invoice?.customer === customer.company;
 
+  if (phone)
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="truncate font-medium">{customer.company}</p>
+        <ul className="flex flex-col divide-y text-sm">
+          {editor.lines.map((l) => (
+            <li className="flex items-baseline gap-3 py-2" key={l.description}>
+              <span className="min-w-0 flex-1 truncate">{l.description}</span>
+              <span className="tabular-nums">{euros.format(l.price * l.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+        <Button onClick={() => send("MW-2436", due)} size="xl" variant={sent ? "secondary" : "default"}>
+          {sent && <CheckIcon variant="stroke" />}
+          {sent ? "Sent" : `Send ${euros.format(due)}`}
+        </Button>
+        <Takings />
+      </div>
+    );
+
   return (
-    <Window
-      focus={
-        <div className="flex flex-col gap-4">
-          <p className="truncate font-medium">{customer.company}</p>
-          <ul className="flex flex-col divide-y text-sm">
-            {editor.lines.map((l) => (
-              <li className="flex items-baseline gap-3 py-2" key={l.description}>
-                <span className="min-w-0 flex-1 truncate">{l.description}</span>
-                <span className="tabular-nums">{euros.format(l.price * l.quantity)}</span>
-              </li>
-            ))}
-          </ul>
-          <Button onClick={() => send("MW-2436", due)} size="xl" variant={sent ? "secondary" : "default"}>
-            {sent && <CheckIcon variant="stroke" />}
-            {sent ? "Sent" : `Send ${euros.format(due)}`}
-          </Button>
-        </div>
-      }
-      footer={<Takings />}
-      module="finance"
-      time="14:00"
-      title="Invoice"
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <InvoiceEditor
         {...editor}
         className="min-h-0 flex-1 rounded-none border-0"
-        key={`${customer.company}:${seats}:${plan}:${room?.time ?? ""}:${room?.room ?? ""}:${room?.hours ?? 0}`}
+        key={`${customer.company}:${room?.time ?? ""}:${room?.room ?? ""}:${room?.hours ?? 0}`}
         onSend={(doc) => send(doc.number, doc.totals.total)}
         onSendUndo={unsend}
       />
-    </Window>
+      <Takings />
+    </div>
   );
 }

@@ -7,7 +7,6 @@ import { type Slot, SlotPicker } from "@/components/base/slot-picker";
 import { type RoomBooking, RoomBoard } from "@/components/screens/room-board";
 import { type DayBooking, useDay } from "../day";
 import { rooms } from "../service";
-import { Window } from "../window";
 import { clock } from "./clock-format";
 
 const HOUSE = rooms.locations[0];
@@ -16,7 +15,7 @@ const roomName = (id: string) => rooms.locations.flatMap((l) => l.rooms).find((r
 /** One room's day on a slot strip, for a phone. */
 function Focus({ onBook }: { onBook: (booking: DayBooking) => void }) {
   const { day } = useDay();
-  const [room, setRoom] = React.useState("atrium");
+  const [room, setRoom] = React.useState("2b");
   const [slot, setSlot] = React.useState<Slot | null>(null);
   const booked = HOUSE.bookings.filter((b) => b.room === room).map((b) => ({ end: b.end, label: b.title, start: b.start }));
   const mine = day.booking;
@@ -54,26 +53,25 @@ function Focus({ onBook }: { onBook: (booking: DayBooking) => void }) {
   );
 }
 
-/** 08:30: the room board. A booking made here is billed at 14:00. */
-export function RoomsWindow() {
+/** The room board, or one room's strip on a phone. A booking made here is billed on the invoice. */
+export function Rooms({ phone }: { phone: boolean }) {
   const { update, announce } = useDay();
   const book = (booking: DayBooking) => {
     update(() => ({ booking }));
     announce(`${booking.room} is yours`, `${clock(booking.start)} to ${clock(booking.end)}`);
   };
   const drop = (id: string) => update((d) => (d.booking?.id === id ? { booking: null } : {}));
+  if (phone) return <Focus onBook={book} />;
   return (
-    <Window focus={<Focus onBook={book} />} module="bookings" time="08:30" title="Rooms">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <RoomBoard
-          {...rooms}
-          onCancel={drop}
-          onCreate={(b: RoomBooking) => book({ end: b.end, id: b.id, room: roomName(b.room), start: b.start })}
-          onCreateUndo={drop}
-          onMove={(id, place) => update((d) => (d.booking?.id === id ? { booking: { end: place.end, id, room: roomName(place.room), start: place.start } } : {}))}
-          onResize={(id, times) => update((d) => (d.booking?.id === id ? { booking: { ...d.booking, ...times } } : {}))}
-        />
-      </div>
-    </Window>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <RoomBoard
+        {...rooms}
+        onCancel={drop}
+        onCreate={(b: RoomBooking) => book({ end: b.end, id: b.id, room: roomName(b.room), start: b.start })}
+        onCreateUndo={drop}
+        onMove={(id, place) => update((d) => (d.booking?.id === id ? { booking: { end: place.end, id, room: roomName(place.room), start: place.start } } : {}))}
+        onResize={(id, times) => update((d) => (d.booking?.id === id ? { booking: { ...d.booking, ...times } } : {}))}
+      />
+    </div>
   );
 }
