@@ -41,7 +41,7 @@ export function SignInScreen() {
     return (
       <div aria-busy className="grid h-dvh place-items-center">
         {/* A quick load shows nothing rather than a flash of spinner. */}
-        <motion.span animate={{ opacity: 1 }} initial={{ opacity: 0 }} transition={{ delay: 0.4, duration: 0.2 }}>
+        <motion.span animate={{ opacity: 1 }} initial={{ opacity: 0 }} transition={{ delay: 0.4, duration: duration.base, ease: ease.out }}>
           <Spinner />
         </motion.span>
       </div>
