@@ -75,7 +75,7 @@ export function ContractsWindow() {
   const last = React.useRef<{ customer: string; seats: number; plan: string; total: number | null } | null>(null);
   return (
     <Window focus={<Focus customer={customer} />} module="contracts" time="11:00" title="Contract">
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <ContractBuilder
           {...props}
           className="p-4"

@@ -64,7 +64,7 @@ export function RoomsWindow() {
   const drop = (id: string) => update((d) => (d.booking?.id === id ? { booking: null } : {}));
   return (
     <Window focus={<Focus onBook={book} />} module="bookings" time="08:30" title="Rooms">
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <RoomBoard
           {...rooms}
           onCancel={drop}
