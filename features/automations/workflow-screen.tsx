@@ -68,7 +68,7 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
   const bringBack = (gone: RemovedWorkflow[], id: string) =>
     automationsService.restore(gone).then(
       () => router.push(workflowHref(id)),
-      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't bring it back."),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "The workflow didn't come back."),
     );
   // The list opens at once; the deletion is already stored when it reads.
   const deleted = React.useRef<{ id: string; done: Promise<RemovedWorkflow[]> } | null>(null);
@@ -78,7 +78,7 @@ function Replay({ detail, reload }: { detail: WorkflowDetail; reload: () => void
     router.push(AUTOMATIONS_HREF);
     done.then(
       (gone) => toast(`Deleted ${gone[0]?.workflow.name ?? "the workflow"}`, { action: { label: "Undo", onAction: () => bringBack(gone, id) } }),
-      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't delete it."),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "The workflow didn't delete."),
     );
   };
   /** The replay's own undo, if it's pressed before the list opens. */

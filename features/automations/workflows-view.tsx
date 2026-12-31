@@ -150,7 +150,7 @@ function Workflows({ data, reload }: { data: WorkflowList; reload: () => void })
         save(() => automationsService.restore(gone));
       };
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't delete them.");
+      toast.error(error instanceof Error ? error.message : ids.length === 1 ? "The workflow didn't delete." : `${ids.length} workflows didn't delete.`);
       reload();
       return undefined;
     }
@@ -173,7 +173,7 @@ function Workflows({ data, reload }: { data: WorkflowList; reload: () => void })
       await automationsService.setEnabled([id], value === "On");
       mark([id], value === "On");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The workflow didn't move.");
       throw error;
     }
   };
