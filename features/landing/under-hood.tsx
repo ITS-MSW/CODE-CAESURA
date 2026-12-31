@@ -26,7 +26,7 @@ const PANELS = [
     title: "shadcn MCP for coding agents",
   },
   {
-    code: ["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "docs/README.md", "docs/modules.md", "docs/mocks.md", "docs/library.md", "docs/adr/0001-frontend-only.md", "docs/adr/0002-library-from-registry.md", "docs/adr/0003-modules.md", "docs/adr/0004-bun-oxlint.md"],
+    code: ["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "docs/README.md", "docs/modules.md", "docs/mocks.md", "docs/library.md", "docs/landing.md", "docs/adr/0001-frontend-only.md", "docs/adr/0002-library-from-registry.md", "docs/adr/0003-modules.md", "docs/adr/0004-bun-oxlint.md", "docs/adr/0005-public-landing.md"],
     copy: null,
     file: "repository",
     id: "docs",
