@@ -114,10 +114,9 @@ function Shot({ size, art }: { size: Size; art: Art }) {
       <div className="sticky top-0 isolate overflow-hidden bg-background" style={{ height: vh }}>
         <motion.div aria-hidden className="absolute top-[10%] left-1/2 -z-10 size-[90vmax] -translate-x-1/2 bg-[radial-gradient(closest-side,var(--color-primary),transparent)] opacity-10 dark:opacity-20" style={{ x: aura }} />
 
-        <motion.div aria-hidden className="pointer-events-none absolute top-0 left-0 origin-top-left select-none" style={{ filter: depth, height: box.h, opacity: behind, scale: camScale, width: box.w, x: camX, y: camY }}>
-          <div className={`relative size-full ${BLEND}`}>
-            <Building art={art} />
-          </div>
+        {/* Blend on the moving element itself: a transformed parent would keep the blend to itself. */}
+        <motion.div aria-hidden className={`pointer-events-none absolute top-0 left-0 origin-top-left select-none ${BLEND}`} style={{ filter: depth, height: box.h, opacity: behind, scale: camScale, width: box.w, x: camX, y: camY }}>
+          <Building art={art} />
         </motion.div>
 
         <motion.div className="absolute inset-x-0 top-0 flex flex-col items-center px-4 pt-24 text-center md:pt-28" inert={!out.top} style={{ opacity: titleOpacity, y: titleY }}>
