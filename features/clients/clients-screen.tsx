@@ -170,7 +170,7 @@ function Clients({ list, options, reload }: { list: ClientList; options: ClientW
     try {
       apply(await clientsService.change([{ id, patch }]));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The client didn't move.");
       throw error;
     }
   };

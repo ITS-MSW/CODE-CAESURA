@@ -204,7 +204,7 @@ export function LeadsView({ list, reload, slot, onNew }: { list: LeadList; reloa
     try {
       apply(await leadsService.change([{ id, patch }]));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The lead didn't move.");
       throw error;
     }
   };
