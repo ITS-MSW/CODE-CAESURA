@@ -470,7 +470,7 @@ export function MeetingWizard({
     <React.Fragment key="who">
       <InputGroup>
         <SearchIcon />
-        <Input aria-label="Find people" data-step-focus="" onChange={(e) => setWho(e.target.value)} placeholder="Find people" value={who} />
+        <Input aria-label="Find people" autoComplete="off" data-step-focus="" onChange={(e) => setWho(e.target.value)} placeholder="Find people" value={who} />
       </InputGroup>
       {groups.map((g) => (
         <div aria-label={g.label} className="flex flex-col gap-0.5" key={g.label} role="group">
@@ -529,7 +529,7 @@ export function MeetingWizard({
                         <RadioCardDescription className="flex items-center gap-1">
                           <span className="truncate">{r.location}</span>
                           <span aria-hidden>·</span>
-                          <span className={cn("shrink-0 tabular-nums", small && "text-warning-foreground")}>{r.seats} seats</span>
+                          <span className={cn("shrink-0 tabular-nums", small && "text-warning-foreground")}>{r.seats} {r.seats === 1 ? "seat" : "seats"}</span>
                           {r.screen && <MonitorIcon aria-label="Screen" className="size-3 shrink-0" />}
                         </RadioCardDescription>
                       </RadioCardContent>

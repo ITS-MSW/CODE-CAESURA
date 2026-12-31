@@ -646,7 +646,7 @@ export function SalesPipeline({ currency, deals: start, staff, locations, target
                       className={cn("shrink-0 rounded-lg border border-dashed", s.id === "lost" ? "border-destructive/40 bg-destructive/5" : s.id === "won" ? "border-success/50 bg-success/8" : "border-primary/40 bg-primary/5")}
                       exit={{ height: 0, opacity: 0 }}
                       initial={reduce ? false : { height: 0, opacity: 0 }}
-                      transition={{ duration: duration.base, ease: ease.out }}
+                      transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                     />
                   )}
                 </AnimatePresence>
@@ -703,7 +703,7 @@ export function SalesPipeline({ currency, deals: start, staff, locations, target
                           exit={{ height: 0, opacity: 0 }}
                           initial={reduce ? false : { height: 0, opacity: 0 }}
                           key="add"
-                          transition={{ duration: duration.base, ease: ease.out }}
+                          transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                         >
                           <QuickAdd
                             currency={currency}
@@ -739,7 +739,7 @@ export function SalesPipeline({ currency, deals: start, staff, locations, target
 
       <footer className="hidden items-center gap-3 border-t px-4 py-1.5 text-2xs text-muted-foreground md:flex">
         <span className="tabular-nums">
-          {shown.length} of {deals.length} deals
+          {shown.length} of {deals.length} {deals.length === 1 ? "deal" : "deals"}
         </span>
         <span className="ml-auto flex items-center gap-1">
           <Kbd>/</Kbd> search <Kbd>N</Kbd> new <Kbd>V</Kbd> view <Kbd>J</Kbd>
@@ -862,11 +862,11 @@ export function SalesPipeline({ currency, deals: start, staff, locations, target
           >
             {toast.text}
             {toast.undo && (
-              <button className="flex items-center gap-1.5 font-medium text-primary hover:underline" onClick={undo} type="button">
+              <button className="focus-ring flex items-center gap-1.5 rounded font-medium text-primary hover:underline" onClick={undo} type="button">
                 Undo <Kbd>⌘Z</Kbd>
               </button>
             )}
-            <button aria-label="Dismiss" className="text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
+            <button aria-label="Dismiss" className="focus-ring -m-1 rounded-full p-1 text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
               <XIcon className="size-3" variant="stroke" />
             </button>
           </motion.div>
@@ -1018,7 +1018,7 @@ function WonAsk({ deal, money, today, onPick, onLater }: { deal: Deal; money: (n
         <div className="min-w-0">
           <p className="truncate font-medium text-sm">{deal.company} signed</p>
           <p className="text-muted-foreground text-xs tabular-nums">
-            {money(deal.monthly)}/mo · {deal.seats} seats · {deal.location}
+            {money(deal.monthly)}/mo · {deal.seats} {deal.seats === 1 ? "seat" : "seats"} · {deal.location}
           </p>
         </div>
       </div>
@@ -1146,7 +1146,7 @@ function CardBody({ deal: d, money, q, today }: { deal: Deal; money: (n: number)
           </span>
         )}
         {isOpen(d) && (
-          <span className={cn("ml-auto flex shrink-0 items-center gap-1 font-mono text-2xs tabular-nums", stale ? "text-warning-foreground" : "text-muted-foreground")} title={`${days} days in this stage`}>
+          <span className={cn("ml-auto flex shrink-0 items-center gap-1 font-mono text-2xs tabular-nums", stale ? "text-warning-foreground" : "text-muted-foreground")} title={`${days} ${days === 1 ? "day" : "days"} in this stage`}>
             {stale && <span aria-hidden className="size-1.5 rounded-full bg-warning" />}
             {days}d
           </span>
@@ -1362,7 +1362,7 @@ function DealPanel({ deal: d, staff, locations, tours, today, currency, money, o
             <StageStepper onChange={(label) => onMove(OPEN_STAGES.find((s) => s.label === label)?.id ?? d.stage)} stages={OPEN_STAGES.map((s) => s.label)} value={stage.label} />
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground tabular-nums">
-                {daysBetween(d.since, today)} days in {stage.label.toLowerCase()}
+                {daysBetween(d.since, today)} {daysBetween(d.since, today) === 1 ? "day" : "days"} in {stage.label.toLowerCase()}
               </span>
               {d.stage !== "won" && (
                 <button className="focus-ring rounded text-muted-foreground hover:text-destructive" onClick={() => onMove("lost")} type="button">
@@ -1497,7 +1497,7 @@ function DealPanel({ deal: d, staff, locations, tours, today, currency, money, o
                 className="overflow-hidden"
                 exit={{ height: 0, opacity: 0 }}
                 initial={reduce ? false : { height: 0, opacity: 0 }}
-                transition={{ duration: duration.base, ease: ease.out }}
+                transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
               >
                 <div className="flex flex-col gap-2.5 border-t border-dashed pt-2.5">
                   <div className="flex items-center gap-1.5 text-xs">
@@ -1714,7 +1714,7 @@ function DealTable({ rows, sort, onSort, active, onOpen, money, q, today }: { ro
           <tfoot>
             <tr className="text-muted-foreground text-xs">
               <td />
-              <td className="py-2 pr-5">{rows.length} deals</td>
+              <td className="py-2 pr-5">{rows.length} {rows.length === 1 ? "deal" : "deals"}</td>
               <td />
               <td className="py-2 pr-5 text-right font-medium text-foreground tabular-nums">{money(rows.filter((d) => d.stage !== "lost").reduce((n, d) => n + d.monthly, 0))}</td>
               <td className="py-2 pr-5 text-right tabular-nums">{money(rows.reduce((n, d) => n + d.monthly * STAGE[d.stage].p, 0))}</td>

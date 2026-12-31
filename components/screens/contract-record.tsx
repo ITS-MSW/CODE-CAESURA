@@ -499,7 +499,7 @@ export function ContractRecord(props: ContractRecordProps) {
         <dd className="text-right">{money.format(perMonth + seatDelta * seatPrice)}</dd>
         <dt className="text-muted-foreground">Period</dt>
         <dd className="text-right">
-          {period.left} of {period.total} days
+          {period.left} of {period.total} {period.total === 1 ? "day" : "days"}
         </dd>
       </dl>
       <Button disabled={seatDelta === 0} onClick={saveSeats} size="sm">
@@ -993,7 +993,7 @@ export function ContractRecord(props: ContractRecordProps) {
                   )}
                 </Card>
 
-                <Card className="@2xl:col-span-2" label="Term" meta={`${termMonths} months`}>
+                <Card className="@2xl:col-span-2" label="Term" meta={`${termMonths} ${termMonths === 1 ? "month" : "months"}`}>
                   <div className="relative mt-1 h-1.5 rounded-full bg-(--chart-ink-3)">
                     <motion.div
                       animate={{ scaleX: 1 }}
@@ -1102,7 +1102,7 @@ export function ContractRecord(props: ContractRecordProps) {
                           exit={{ height: 0, opacity: 0 }}
                           initial={reduce ? false : { height: 0, opacity: 0 }}
                           key={a.id}
-                          transition={{ duration: duration.base, ease: ease.out }}
+                          transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                         >
                           <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/4 p-3">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1446,7 +1446,7 @@ export function ContractRecord(props: ContractRecordProps) {
                         exit={{ height: 0, opacity: 0 }}
                         initial={reduce ? false : { height: 0, opacity: 0 }}
                         key={x.id}
-                        transition={{ duration: duration.base, ease: ease.out }}
+                        transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                       >
                         <div className="group flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
                           <span className="w-4 shrink-0 text-center font-mono text-muted-foreground text-xs tabular-nums">{i + 1}</span>
@@ -1628,7 +1628,7 @@ export function ContractRecord(props: ContractRecordProps) {
                 today={today}
                 value={endDraft.date}
               />
-              {noticeDays > 0 && <span className="text-muted-foreground text-xs tabular-nums">{noticeDays} days notice · earliest {shortDate(earliestEnd)}</span>}
+              {noticeDays > 0 && <span className="text-muted-foreground text-xs tabular-nums">{noticeDays} {noticeDays === 1 ? "day" : "days"} notice · earliest {shortDate(earliestEnd)}</span>}
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-muted-foreground text-xs" id="contract-end-reason">
@@ -1673,7 +1673,7 @@ export function ContractRecord(props: ContractRecordProps) {
             <span className="truncate">{toast.text}</span>
             {toast.undo && (
               <button
-                className="shrink-0 font-medium text-primary hover:underline"
+                className="focus-ring shrink-0 rounded font-medium text-primary hover:underline"
                 onClick={() => {
                   toast.undo?.();
                   setToast(null);
@@ -1684,7 +1684,7 @@ export function ContractRecord(props: ContractRecordProps) {
                 Undo
               </button>
             )}
-            <button aria-label="Dismiss" className="shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
+            <button aria-label="Dismiss" className="focus-ring -m-1 shrink-0 rounded-full p-1 text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
               <XIcon className="size-3" variant="stroke" />
             </button>
           </motion.div>

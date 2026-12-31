@@ -692,7 +692,7 @@ export function InvoiceEditor({
                 className="-mb-6 shrink-0 overflow-hidden"
                 exit={{ height: 0, opacity: 0 }}
                 initial={reduce ? false : { height: 0, opacity: 0 }}
-                transition={{ duration: duration.base, ease: ease.out }}
+                transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
               >
                 <div className="mb-6 flex items-center gap-3 rounded-xl border bg-card p-3 text-sm">
                   <ContentSwap className="flex min-w-0 flex-1 flex-col gap-0.5" id={status.kind === "sent" ? (status.viewed ? "viewed" : "sent") : "scheduled"}>
@@ -780,7 +780,7 @@ export function InvoiceEditor({
                   className="overflow-hidden"
                   exit={{ height: 0, opacity: 0 }}
                   initial={reduce ? false : { height: 0, opacity: 0 }}
-                  transition={{ duration: duration.base, ease: ease.out }}
+                  transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                 >
                   <form
                     className="mt-1 flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/8 p-3 text-sm"
@@ -1130,7 +1130,7 @@ export function InvoiceEditor({
                             exit={{ height: 0, opacity: 0 }}
                             initial={reduce ? false : { height: 0, opacity: 0 }}
                             key={u.id}
-                            transition={{ duration: duration.base, ease: ease.out }}
+                            transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
                           >
                             <div className="flex items-center gap-3 px-3 py-1.5">
                               <span className="flex min-w-0 flex-1 flex-col">
@@ -1355,7 +1355,7 @@ export function InvoiceEditor({
             <span className="max-w-64 truncate">{toast.text}</span>
             {toast.undo && (
               <button
-                className="font-medium text-primary hover:underline"
+                className="focus-ring rounded font-medium text-primary hover:underline"
                 onClick={() => {
                   toast.undo?.();
                   setToast(null);
@@ -1366,7 +1366,7 @@ export function InvoiceEditor({
                 Undo
               </button>
             )}
-            <button aria-label="Dismiss" className="text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
+            <button aria-label="Dismiss" className="focus-ring -m-1 rounded-full p-1 text-muted-foreground hover:text-foreground" onClick={() => setToast(null)} type="button">
               <XIcon className="size-3" variant="stroke" />
             </button>
           </motion.div>
@@ -1598,7 +1598,7 @@ function Option({ icon, label, on, onChange, trailing, children }: { icon: React
             className="overflow-hidden"
             exit={{ height: 0, opacity: 0 }}
             initial={reduce ? false : { height: 0, opacity: 0 }}
-            transition={{ duration: duration.base, ease: ease.out }}
+            transition={reduce ? { duration: 0 } : { duration: duration.base, ease: ease.out }}
           >
             <div className="flex flex-col gap-2 px-3 pt-0.5 pb-3">{children}</div>
           </motion.div>

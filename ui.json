@@ -22,7 +22,7 @@
     },
     "alert-dialog": {
       "files": {
-        "components/base/alert-dialog.tsx": "1d05ab7327d1eda1"
+        "components/base/alert-dialog.tsx": "59e8f5d062714273"
       }
     },
     "appearance": {
@@ -314,7 +314,7 @@
     },
     "bookings-calendar-screen": {
       "files": {
-        "components/screens/bookings-calendar.tsx": "7e0cd77d00ca7b28"
+        "components/screens/bookings-calendar.tsx": "5e3d649610742964"
       }
     },
     "bridge-chart": {
@@ -344,7 +344,7 @@
     },
     "chat-composer-block": {
       "files": {
-        "components/blocks/chat-composer.tsx": "689b0f74d89624fc"
+        "components/blocks/chat-composer.tsx": "025faaa70b4e49f4"
       }
     },
     "check-in-graph": {
@@ -354,7 +354,7 @@
     },
     "checkbox": {
       "files": {
-        "components/base/checkbox.tsx": "f08cf75db4f453eb"
+        "components/base/checkbox.tsx": "849674832daf8906"
       }
     },
     "client-record-demo": {
@@ -364,12 +364,12 @@
     },
     "client-record-screen": {
       "files": {
-        "components/screens/client-record.tsx": "ce52bbfc6e6a5db0"
+        "components/screens/client-record.tsx": "fb0bc06e434cb3e1"
       }
     },
     "client-wizard-block": {
       "files": {
-        "components/blocks/client-wizard.tsx": "ab05917e1d9d9d2e"
+        "components/blocks/client-wizard.tsx": "013b9910de1bb8aa"
       }
     },
     "client-wizard-demo": {
@@ -384,7 +384,7 @@
     },
     "combobox": {
       "files": {
-        "components/base/combobox.tsx": "7c164f6a8c5d7fed"
+        "components/base/combobox.tsx": "4ed97a9e9bbfcde6"
       }
     },
     "command": {
@@ -394,7 +394,7 @@
     },
     "contact-network-screen": {
       "files": {
-        "components/screens/contact-network.tsx": "0a2c3d0e5979fa39"
+        "components/screens/contact-network.tsx": "13a244806897f237"
       }
     },
     "content-swap": {
@@ -419,17 +419,17 @@
     },
     "contract-record-screen": {
       "files": {
-        "components/screens/contract-record.tsx": "a489ead24d2960ab"
+        "components/screens/contract-record.tsx": "a827b7222449c306"
       }
     },
     "data-view-block": {
       "files": {
-        "components/blocks/data-view.tsx": "702c6e40a846eb48"
+        "components/blocks/data-view.tsx": "2c908aac7fd6946a"
       }
     },
     "data-view-board-block": {
       "files": {
-        "components/blocks/data-view-board.tsx": "f35b1db5a26460f9"
+        "components/blocks/data-view-board.tsx": "9bbc49cf83abc4b3"
       }
     },
     "data-view-demo": {
@@ -439,7 +439,7 @@
     },
     "date-picker": {
       "files": {
-        "components/base/date-picker.tsx": "e9ed38e40c624c35"
+        "components/base/date-picker.tsx": "820d92f799d13b9e"
       }
     },
     "date-range-picker": {
@@ -449,7 +449,7 @@
     },
     "dialog": {
       "files": {
-        "components/base/dialog.tsx": "79f27ba5acaa7c0e"
+        "components/base/dialog.tsx": "8538b1f0557d2e6c"
       }
     },
     "doc-editor-demo": {
@@ -459,12 +459,12 @@
     },
     "doc-editor-screen": {
       "files": {
-        "components/screens/doc-editor.tsx": "433817c162f01c97"
+        "components/screens/doc-editor.tsx": "d4888d0d1b14b96e"
       }
     },
     "empty": {
       "files": {
-        "components/base/empty.tsx": "c0011196db10ef5b"
+        "components/base/empty.tsx": "5d52b76d8a8e3dd9"
       }
     },
     "facet-list": {
@@ -489,7 +489,7 @@
     },
     "filter-chips": {
       "files": {
-        "components/base/filter-chips.tsx": "fd493bf07daf674e"
+        "components/base/filter-chips.tsx": "097670b0b185baa2"
       }
     },
     "finance-dashboard-demo": {
@@ -499,7 +499,7 @@
     },
     "finance-dashboard-screen": {
       "files": {
-        "components/screens/finance-dashboard.tsx": "03d452cfa1736a13"
+        "components/screens/finance-dashboard.tsx": "6beb194c90db395d"
       }
     },
     "focus-layer": {
@@ -524,7 +524,7 @@
     },
     "help-center-screen": {
       "files": {
-        "components/screens/help-center.tsx": "5e34beab16c89b60"
+        "components/screens/help-center.tsx": "6098dea19d462a78"
       }
     },
     "highlight": {
@@ -539,12 +539,12 @@
     },
     "input": {
       "files": {
-        "components/base/input.tsx": "079457b7c1b4667e"
+        "components/base/input.tsx": "66448a698e2ce8b9"
       }
     },
     "integrations-screen": {
       "files": {
-        "components/screens/integrations.tsx": "d69ca3a04394768e"
+        "components/screens/integrations.tsx": "15267e724d21ea2b"
       }
     },
     "invoice-editor-demo": {
@@ -554,12 +554,12 @@
     },
     "invoice-editor-screen": {
       "files": {
-        "components/screens/invoice-editor.tsx": "5bde4614c9d5a3f7"
+        "components/screens/invoice-editor.tsx": "1031d41f7d9ef5eb"
       }
     },
     "invoice-list-block": {
       "files": {
-        "components/blocks/invoice-list.tsx": "d1e2b141823c7b32"
+        "components/blocks/invoice-list.tsx": "db66a2f77c658141"
       }
     },
     "invoice-list-demo": {
@@ -574,7 +574,7 @@
     },
     "issue-tracker-screen": {
       "files": {
-        "components/screens/issue-tracker.tsx": "8f9bda00e23d73a1"
+        "components/screens/issue-tracker.tsx": "f04a5dd448448d1f"
       }
     },
     "kbd": {
@@ -584,7 +584,7 @@
     },
     "kpi-strip-block": {
       "files": {
-        "components/blocks/kpi-strip.tsx": "d93695bdcbb80d74"
+        "components/blocks/kpi-strip.tsx": "f525e8f73cbd67b7"
       }
     },
     "lead-record-demo": {
@@ -594,12 +594,12 @@
     },
     "lead-record-screen": {
       "files": {
-        "components/screens/lead-record.tsx": "9d560ed92697d5be"
+        "components/screens/lead-record.tsx": "c287215a7c12f7db"
       }
     },
     "lead-wizard-block": {
       "files": {
-        "components/blocks/lead-wizard.tsx": "d00c0ab955d79d48"
+        "components/blocks/lead-wizard.tsx": "697bd7f1a7b1cdc0"
       }
     },
     "lead-wizard-demo": {
@@ -609,7 +609,7 @@
     },
     "mail-client-screen": {
       "files": {
-        "components/screens/mail-client.tsx": "c8350d1bc00fb1ac"
+        "components/screens/mail-client.tsx": "14ac514434600d2e"
       }
     },
     "media-library-demo": {
@@ -624,7 +624,7 @@
     },
     "meeting-wizard-block": {
       "files": {
-        "components/blocks/meeting-wizard.tsx": "5b9168e950ec20d2"
+        "components/blocks/meeting-wizard.tsx": "1adf3846432b8876"
       }
     },
     "meeting-wizard-demo": {
@@ -639,7 +639,7 @@
     },
     "member-directory-screen": {
       "files": {
-        "components/screens/member-directory.tsx": "4c904ec206aed1d9"
+        "components/screens/member-directory.tsx": "5de6e3a3cc5e27dc"
       }
     },
     "member-inbox-demo": {
@@ -649,7 +649,7 @@
     },
     "member-inbox-screen": {
       "files": {
-        "components/screens/member-inbox.tsx": "3fc663dfc49b65fb"
+        "components/screens/member-inbox.tsx": "30ca8295bb3d6a0e"
       }
     },
     "member-portal-demo": {
@@ -704,7 +704,7 @@
     },
     "not-found-block": {
       "files": {
-        "components/blocks/not-found.tsx": "0a6d59ce7ea94173"
+        "components/blocks/not-found.tsx": "2caa18c5c9966b00"
       }
     },
     "notch": {
@@ -719,17 +719,17 @@
     },
     "notes-hub-screen": {
       "files": {
-        "components/screens/notes-hub.tsx": "419af16fa0485051"
+        "components/screens/notes-hub.tsx": "9804eed1442b6618"
       }
     },
     "notification-center-block": {
       "files": {
-        "components/blocks/notification-center.tsx": "e13f2c8a49a9bf64"
+        "components/blocks/notification-center.tsx": "f92c146b0bf2f628"
       }
     },
     "number-input": {
       "files": {
-        "components/base/number-input.tsx": "f243c427a37d1d62"
+        "components/base/number-input.tsx": "d79da10bd25726c3"
       }
     },
     "number-ticker": {
@@ -744,7 +744,7 @@
     },
     "ops-dashboard-screen": {
       "files": {
-        "components/screens/ops-dashboard.tsx": "b4aa63a3fb8be96b"
+        "components/screens/ops-dashboard.tsx": "4bbd5a9781723fc9"
       }
     },
     "password-field": {
@@ -759,7 +759,7 @@
     },
     "payments-screen": {
       "files": {
-        "components/screens/payments.tsx": "63af12cad3126766"
+        "components/screens/payments.tsx": "1557216c5098879f"
       }
     },
     "peek-panel": {
@@ -784,7 +784,7 @@
     },
     "price-list-screen": {
       "files": {
-        "components/screens/price-list.tsx": "6c2ad8a184e84ead"
+        "components/screens/price-list.tsx": "8355d6ffb5b68321"
       }
     },
     "progress": {
@@ -809,7 +809,7 @@
     },
     "quote-composer-screen": {
       "files": {
-        "components/screens/quote-composer.tsx": "76cb346caf50a7d0"
+        "components/screens/quote-composer.tsx": "1ca1b765b48221ee"
       }
     },
     "radio-card": {
@@ -819,7 +819,7 @@
     },
     "radio-group": {
       "files": {
-        "components/base/radio-group.tsx": "42fec0c0e4b1a360"
+        "components/base/radio-group.tsx": "a6f97fc9aad71638"
       }
     },
     "rating": {
@@ -834,7 +834,7 @@
     },
     "receivables-screen": {
       "files": {
-        "components/screens/receivables.tsx": "abaeb4e36ea27f37"
+        "components/screens/receivables.tsx": "8e92e37252017195"
       }
     },
     "room-board-demo": {
@@ -844,7 +844,7 @@
     },
     "room-board-screen": {
       "files": {
-        "components/screens/room-board.tsx": "00c263142b455d31"
+        "components/screens/room-board.tsx": "40ce0518946a70eb"
       }
     },
     "sales-pipeline-demo": {
@@ -854,17 +854,17 @@
     },
     "sales-pipeline-screen": {
       "files": {
-        "components/screens/sales-pipeline.tsx": "db8ff15c55536aae"
+        "components/screens/sales-pipeline.tsx": "a55badb339d56bcf"
       }
     },
     "save-bar-block": {
       "files": {
-        "components/blocks/save-bar.tsx": "c42ee609d0caefd9"
+        "components/blocks/save-bar.tsx": "cf9057cbf62d1113"
       }
     },
     "segmented-control": {
       "files": {
-        "components/base/segmented-control.tsx": "0a071e010403c716"
+        "components/base/segmented-control.tsx": "7b57e1f758f92e6f"
       }
     },
     "select": {
@@ -874,7 +874,7 @@
     },
     "selection-bar-block": {
       "files": {
-        "components/blocks/selection-bar.tsx": "31a9ae74e71c54fc"
+        "components/blocks/selection-bar.tsx": "266783cd4dab2f7c"
       }
     },
     "settings-demo": {
@@ -884,17 +884,17 @@
     },
     "settings-screen": {
       "files": {
-        "components/screens/settings.tsx": "ceee80fa9a0d16eb"
+        "components/screens/settings.tsx": "5c4d9f387bbb5f63"
       }
     },
     "shortcut-sheet-block": {
       "files": {
-        "components/blocks/shortcut-sheet.tsx": "aadfa33677fbc865"
+        "components/blocks/shortcut-sheet.tsx": "7f2e604b582d7895"
       }
     },
     "sidebar-editor-block": {
       "files": {
-        "components/blocks/sidebar-editor.tsx": "710a6f21ba25688f"
+        "components/blocks/sidebar-editor.tsx": "f024fb64df385e48"
       }
     },
     "signal-bars": {
@@ -944,7 +944,7 @@
     },
     "step-dialog-block": {
       "files": {
-        "components/blocks/step-dialog.tsx": "bebed700767aa67b"
+        "components/blocks/step-dialog.tsx": "e24a30d5831d73bf"
       }
     },
     "switch": {
@@ -954,7 +954,7 @@
     },
     "tabs": {
       "files": {
-        "components/base/tabs.tsx": "e34d7cc4b11230c9"
+        "components/base/tabs.tsx": "31f7a49850342b53"
       }
     },
     "tag": {
@@ -964,7 +964,7 @@
     },
     "tag-input": {
       "files": {
-        "components/base/tag-input.tsx": "b8329b2587c89cb3"
+        "components/base/tag-input.tsx": "6641b538a2904f3b"
       }
     },
     "task-board-demo": {
@@ -974,7 +974,7 @@
     },
     "task-board-screen": {
       "files": {
-        "components/screens/task-board.tsx": "ce76220c265cc9c6"
+        "components/screens/task-board.tsx": "98ae442b38453e68"
       }
     },
     "team-chat-demo": {
@@ -984,7 +984,7 @@
     },
     "team-chat-screen": {
       "files": {
-        "components/screens/team-chat.tsx": "cee8f1d66c53b745"
+        "components/screens/team-chat.tsx": "453e7e88d92020ed"
       }
     },
     "team-demo": {
@@ -1004,7 +1004,7 @@
     },
     "textarea": {
       "files": {
-        "components/base/textarea.tsx": "997ae1910bd0197c"
+        "components/base/textarea.tsx": "6c501f30dc06a92d"
       }
     },
     "theme": {
@@ -1024,12 +1024,12 @@
     },
     "toast": {
       "files": {
-        "components/base/toast.tsx": "b8c9bafb66ccf52f"
+        "components/base/toast.tsx": "7debdd34c92a4e72"
       }
     },
     "toggle": {
       "files": {
-        "components/base/toggle.tsx": "00454ad483b988d9"
+        "components/base/toggle.tsx": "2cf44ce94c793477"
       }
     },
     "tooltip": {
@@ -1074,12 +1074,12 @@
     },
     "workflow-replay-screen": {
       "files": {
-        "components/screens/workflow-replay.tsx": "be69684202b8972e"
+        "components/screens/workflow-replay.tsx": "8df5d126255f2d17"
       }
     },
     "workflow-wizard-block": {
       "files": {
-        "components/blocks/workflow-wizard.tsx": "5073a4a4ded2e58a"
+        "components/blocks/workflow-wizard.tsx": "8aabe77d90cb11c4"
       }
     },
     "worst-demo": {
