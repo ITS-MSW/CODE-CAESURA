@@ -87,11 +87,11 @@ function Form({ choice, onChanged, onClose }: { choice: PlanChoice; onChanged: (
       onChanged(await settingsService.changePlan(plan.id, seats));
       onClose();
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "That change didn't go through" });
+      setState({ kind: "error", message: error instanceof Error ? error.message : "The plan didn't change." });
     }
   };
 
-  const problem = tooFew ? `${choice.seatsUsed} seats are in use` : tooMany ? `${plan.name} takes up to ${plan.maxSeats} seats` : state.kind === "error" ? state.message : null;
+  const problem = tooFew ? (choice.seatsUsed === 1 ? "1 seat is in use." : `${choice.seatsUsed} seats are in use.`) : tooMany ? `${plan.name} takes up to ${plan.maxSeats} seats.` : state.kind === "error" ? state.message : null;
 
   return (
     <>

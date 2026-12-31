@@ -55,7 +55,7 @@ function Loaded({ data, reload }: { data: IntegrationsData; reload: () => void }
         try {
           await integrationsService.connect(id, connection);
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : `${name(id)} didn't connect`);
+          toast.error(error instanceof Error ? error.message : `${name(id)} didn't connect.`);
           throw error;
         }
       }}

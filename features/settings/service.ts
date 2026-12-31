@@ -175,7 +175,7 @@ const TEAM = "/settings?section=members";
 
 function findMember(email: string) {
   const member = store.read().members.find((m) => same(m.email, email));
-  if (!member) throw new Error(`${email} is not in this workspace`);
+  if (!member) throw new Error(`${email} is not in this workspace.`);
   return member;
 }
 
@@ -225,20 +225,20 @@ function problemWith(values: SettingsValues, takenSlugs: string[]): string | nul
 export const settingsService: SettingsService = {
   addPasskey: async (passkey) => {
     await latency();
-    if (!passkey.name.trim()) throw new Error("Name the passkey");
-    if (store.read().passkeys.some((k) => k.id === passkey.id)) throw new Error("That passkey is already added");
+    if (!passkey.name.trim()) throw new Error("Name the passkey.");
+    if (store.read().passkeys.some((k) => k.id === passkey.id)) throw new Error("That passkey is already added.");
     return store.update((data) => ({ ...data, passkeys: [...data.passkeys, passkey] })).passkeys;
   },
   cancelDeletion: async () => {
     await latency();
-    if (!deletionOf(store.read())) throw new Error("The workspace is not set to be deleted");
+    if (!deletionOf(store.read())) throw new Error("The workspace is not set to be deleted.");
     const { values } = store.update((data) => ({ ...data, deletion: null, deletionScheduled: undefined }));
     // Replaces the notice that it was scheduled.
     await inboxService.post({ href: "/settings?section=general", icon: "kept", key: "settings:deletion", module: "settings", read: true, text: `You cancelled deleting ${values.workspace}` });
   },
   cancelInvite: async (email) => {
     await latency();
-    if (!store.read().invites.some((i) => same(i.email, email))) throw new Error(`No invite for ${email}`);
+    if (!store.read().invites.some((i) => same(i.email, email))) throw new Error(`No invite for ${email}.`);
     takeOut(
       "invites",
       (i) => same(i.email, email),
@@ -248,8 +248,8 @@ export const settingsService: SettingsService = {
   changeRole: async (email, role) => {
     await latency();
     const member = findMember(email);
-    if (member.role === "Owner") throw new Error("The owner's role can't change here");
-    if (role === "Owner") throw new Error("A workspace has one owner");
+    if (member.role === "Owner") throw new Error("The owner's role can't change here.");
+    if (role === "Owner") throw new Error("A workspace has one owner.");
     const next = { ...member, role };
     store.update((data) => ({ ...data, members: data.members.map((m) => (m.email === member.email ? next : m)) }));
     return next;
@@ -258,13 +258,13 @@ export const settingsService: SettingsService = {
     await latency();
     const data = store.read();
     const plan = planNamed(planId);
-    if (!plan) throw new Error("That plan is not on offer");
+    if (!plan) throw new Error("That plan is not on offer.");
     const used = data.members.length + data.invites.length;
-    if (!Number.isInteger(seats) || seats < 1) throw new Error("Pick how many seats");
-    if (seats < used) throw new Error(`${used} seats are in use; remove people or invites first`);
-    if (plan.maxSeats && seats > plan.maxSeats) throw new Error(`${plan.name} takes up to ${plan.maxSeats} seats`);
+    if (!Number.isInteger(seats) || seats < 1) throw new Error("Pick how many seats.");
+    if (seats < used) throw new Error(`${used === 1 ? "1 seat is" : `${used} seats are`} in use; remove people or invites first.`);
+    if (plan.maxSeats && seats > plan.maxSeats) throw new Error(`${plan.name} takes up to ${plan.maxSeats} seats.`);
     const was = data.billing;
-    if (plan.name === was.plan && seats === was.seats) throw new Error("That is the plan you are on");
+    if (plan.name === was.plan && seats === was.seats) throw new Error("That is the plan you are on.");
     const renewsOn = renewsOnOf(data);
     const daysLeft = Math.max(0, Math.ceil((Date.parse(`${renewsOn}T12:00:00Z`) - Date.now()) / DAY));
     // The difference for the days left in this period, charged now when it costs more.
@@ -292,10 +292,10 @@ export const settingsService: SettingsService = {
     const sent: SettingsInvite[] = [];
     for (const person of people) {
       const email = person.email.trim().toLowerCase();
-      if (!EMAIL.test(email)) throw new Error(`${person.email} looks incomplete`);
-      if (person.role === "Owner") throw new Error("A workspace has one owner");
-      if (members.some((m) => same(m.email, email))) throw new Error(`${email} is already a member`);
-      if ([...invites, ...sent].some((i) => same(i.email, email))) throw new Error(`${email} is already invited`);
+      if (!EMAIL.test(email)) throw new Error(`${person.email} looks incomplete.`);
+      if (person.role === "Owner") throw new Error("A workspace has one owner.");
+      if (members.some((m) => same(m.email, email))) throw new Error(`${email} is already a member.`);
+      if ([...invites, ...sent].some((i) => same(i.email, email))) throw new Error(`${email} is already invited.`);
       sent.push({ email, role: person.role, sent: today() });
     }
     store.update((data) => ({ ...data, invites: [...sent, ...data.invites] }));
@@ -307,7 +307,7 @@ export const settingsService: SettingsService = {
     await latency();
     const { billing, charges, invoices, values } = store.read();
     const invoice = invoices.find((i) => i.id === invoiceId);
-    if (!invoice) throw new Error(`No invoice ${invoiceId}`);
+    if (!invoice) throw new Error(`No invoice ${invoiceId}.`);
     const owner = store.read().members.find((m) => m.role === "Owner");
     return pdfOf(
       [
@@ -343,7 +343,7 @@ export const settingsService: SettingsService = {
   removeMember: async (email) => {
     await latency();
     const member = findMember(email);
-    if (member.role === "Owner") throw new Error("The owner can't be removed");
+    if (member.role === "Owner") throw new Error("The owner can't be removed.");
     takeOut(
       "members",
       (m) => m.email === member.email,
@@ -353,7 +353,7 @@ export const settingsService: SettingsService = {
   },
   removePasskey: async (passkeyId) => {
     await latency();
-    if (!store.read().passkeys.some((k) => k.id === passkeyId)) throw new Error("That passkey is already gone");
+    if (!store.read().passkeys.some((k) => k.id === passkeyId)) throw new Error("That passkey is already gone.");
     takeOut(
       "passkeys",
       (k) => k.id === passkeyId,
@@ -364,7 +364,7 @@ export const settingsService: SettingsService = {
   resendInvite: async (email) => {
     await latency();
     const invite = store.read().invites.find((i) => same(i.email, email));
-    if (!invite) throw new Error(`No invite for ${email}`);
+    if (!invite) throw new Error(`No invite for ${email}.`);
     const next = { ...invite, sent: today() };
     store.update((data) => ({ ...data, invites: data.invites.map((i) => (i === invite ? next : i)) }));
     return next;
@@ -372,19 +372,19 @@ export const settingsService: SettingsService = {
   restoreInvite: async (invite) => {
     await latency();
     const { invites, members } = store.read();
-    if (invites.some((i) => same(i.email, invite.email))) throw new Error(`${invite.email} is already invited`);
-    if (members.some((m) => same(m.email, invite.email))) throw new Error(`${invite.email} has joined since`);
+    if (invites.some((i) => same(i.email, invite.email))) throw new Error(`${invite.email} is already invited.`);
+    if (members.some((m) => same(m.email, invite.email))) throw new Error(`${invite.email} has joined since.`);
     putBack("invites", invite, invite.email);
   },
   restoreMember: async (member) => {
     await latency();
-    if (store.read().members.some((m) => same(m.email, member.email))) throw new Error(`${member.name} is already in this workspace`);
+    if (store.read().members.some((m) => same(m.email, member.email))) throw new Error(`${member.name} is already in this workspace.`);
     putBack("members", member, member.email);
     await inboxService.withdraw(personKey("removed", member.email));
   },
   restorePasskey: async (passkey) => {
     await latency();
-    if (store.read().passkeys.some((k) => k.id === passkey.id)) throw new Error("That passkey is already back");
+    if (store.read().passkeys.some((k) => k.id === passkey.id)) throw new Error("That passkey is already back.");
     putBack("passkeys", passkey, passkey.id);
     return store.read().passkeys;
   },
@@ -403,7 +403,7 @@ export const settingsService: SettingsService = {
     if (problem) throw new Error(problem);
     const clean = { ...values, bio: values.bio.trim(), email: values.email.trim(), locations: values.locations.map((l) => l.trim()), name: values.name.trim(), workspace: values.workspace.trim() };
     const taken = data.members.find((m) => same(m.email, clean.email) && !same(m.email, data.values.email));
-    if (taken) throw new Error(`${clean.email} belongs to ${taken.name}`);
+    if (taken) throw new Error(`${clean.email} belongs to ${taken.name}.`);
     // Your row in the team shows the name and email you just saved.
     store.update((all) => ({
       ...all,
@@ -414,8 +414,8 @@ export const settingsService: SettingsService = {
   },
   scheduleDeletion: async (deletion) => {
     await latency();
-    if (deletionOf(store.read())) throw new Error("The workspace is already set to be deleted");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(deletion.scheduledFor) || deletion.scheduledFor <= isoDay(Date.now())) throw new Error("Pick a day after today");
+    if (deletionOf(store.read())) throw new Error("The workspace is already set to be deleted.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deletion.scheduledFor) || deletion.scheduledFor <= isoDay(Date.now())) throw new Error("Pick a day after today.");
     const { values } = store.update((data) => ({ ...data, deletion: { scheduledFor: deletion.scheduledFor }, deletionScheduled: undefined }));
     // The one thing done here that everyone should notice, so it comes in unread.
     await inboxService.post({ href: "/settings?section=general", icon: "deletion", key: "settings:deletion", module: "settings", text: `${values.workspace} will be deleted on ${shortDay(deletion.scheduledFor)}` });
@@ -428,9 +428,9 @@ export const settingsService: SettingsService = {
   signOut: async (sessionIds) => {
     await latency();
     const { sessions } = store.read();
-    if (sessions.some((s) => s.current && sessionIds.includes(s.id))) throw new Error("This device can't sign itself out here");
+    if (sessions.some((s) => s.current && sessionIds.includes(s.id))) throw new Error("This device can't sign itself out here.");
     const missing = sessionIds.find((id) => !sessions.some((s) => s.id === id));
-    if (missing) throw new Error("That device is already signed out");
+    if (missing) throw new Error("That device is already signed out.");
     takeOut(
       "sessions",
       (s) => sessionIds.includes(s.id),
@@ -441,12 +441,12 @@ export const settingsService: SettingsService = {
   updateCard: async (raw, expiry) => {
     await latency();
     const digits = raw.replace(/[\s-]/g, "");
-    if (!/^\d{13,19}$/.test(digits) || !luhn(digits)) throw new Error("That card number doesn't look right");
+    if (!/^\d{13,19}$/.test(digits) || !luhn(digits)) throw new Error("That card number doesn't look right.");
     const [, mm, yy] = /^(\d{2})\s*\/\s*(\d{2})$/.exec(expiry.trim()) ?? [];
     const month = Number(mm);
-    if (!mm || !yy || month < 1 || month > 12) throw new Error("Write the expiry as MM/YY");
+    if (!mm || !yy || month < 1 || month > 12) throw new Error("Write the expiry as MM/YY.");
     const now = new Date();
-    if (2000 + Number(yy) < now.getUTCFullYear() || (2000 + Number(yy) === now.getUTCFullYear() && month < now.getUTCMonth() + 1)) throw new Error("That card has expired");
+    if (2000 + Number(yy) < now.getUTCFullYear() || (2000 + Number(yy) === now.getUTCFullYear() && month < now.getUTCMonth() + 1)) throw new Error("That card has expired.");
     const card = `${brandOf(digits)} ending ${digits.slice(-4)}`;
     return store.update((data) => ({ ...data, billing: { ...data.billing, card }, cardExpiry: `${mm}/${yy}` })).billing;
   },

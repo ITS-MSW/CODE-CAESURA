@@ -29,7 +29,7 @@ function Arrange({ id, name }: { id: string; name: string }) {
     try {
       await sidebarService.save(id, next);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The sidebar didn't save");
+      toast.error(error instanceof Error ? error.message : "The sidebar didn't save.");
       reload();
     }
   };

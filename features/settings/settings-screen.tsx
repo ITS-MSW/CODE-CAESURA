@@ -67,7 +67,7 @@ function Loaded({ data, initialSection, reload }: { data: SettingsData; initialS
     try {
       download(await settingsService.invoiceFile(id), `${id}.pdf`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That invoice didn't download");
+      toast.error(error instanceof Error ? error.message : "That invoice didn't download.");
     } finally {
       fetching.current = false;
     }
@@ -110,7 +110,7 @@ function Loaded({ data, initialSection, reload }: { data: SettingsData; initialS
         onChanged={(change) => {
           setBilling({ ...change.billing, renews: billing.renews });
           setInvoices(change.invoices);
-          toast.success(change.charged ? `${change.billing.plan} plan, ${change.charged.amount} charged` : `${change.billing.plan} plan, ${change.billing.seats} seats`);
+          toast.success(change.charged ? `${change.billing.plan} plan, ${change.charged.amount} charged` : `${change.billing.plan} plan, ${change.billing.seats === 1 ? "1 seat" : `${change.billing.seats} seats`}`);
         }}
         onOpenChange={(open) => setDialog(open ? "plan" : null)}
         open={dialog === "plan"}
