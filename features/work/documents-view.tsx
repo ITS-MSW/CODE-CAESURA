@@ -250,7 +250,7 @@ function DocsTable({ data, reload, onNew }: { data: DocsData; reload: () => void
       await workService.changeDocs([{ id, patch }]);
       patchLocal([{ id, patch }]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The document didn't move.");
       throw error;
     }
   };

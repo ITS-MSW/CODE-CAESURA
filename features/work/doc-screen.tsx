@@ -47,7 +47,7 @@ function DocView({ detail, reload }: { detail: DocDetail; reload: () => void }) 
     if (making) return;
     setMaking(true);
     workService.createDoc().then((created) => go({ id: created }), (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Couldn't start a document");
+      toast.error(error instanceof Error ? error.message : "Couldn't start a document.");
       setMaking(false);
     });
   };

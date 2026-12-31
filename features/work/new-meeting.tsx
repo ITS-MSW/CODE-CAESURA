@@ -33,7 +33,7 @@ export function NewMeetingFlow({ open, about, onOpenChange, onCreated }: { open:
     current.current = record;
     workService.meetingSetup(record).then(
       (data) => mine === asked.current && setSetup(data),
-      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't read who's free"),
+      (error: unknown) => toast.error(error instanceof Error ? error.message : "Couldn't read who's free."),
     );
   }, []);
 
@@ -78,7 +78,7 @@ export function NewMeetingFlow({ open, about, onOpenChange, onCreated }: { open:
       setRound((r) => r + 1);
       prepare(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That meeting didn't save");
+      toast.error(error instanceof Error ? error.message : "The meeting didn't save.");
       throw error;
     }
   };

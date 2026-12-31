@@ -83,7 +83,7 @@ export function WorkScreen() {
     workService.createDoc().then(
       (id) => router.push(docHref(id)),
       (error: unknown) => {
-        toast.error(error instanceof Error ? error.message : "Couldn't start a document");
+        toast.error(error instanceof Error ? error.message : "Couldn't start a document.");
         setMaking(false);
       },
     );
