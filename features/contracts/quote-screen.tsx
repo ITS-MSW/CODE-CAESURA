@@ -92,7 +92,7 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
           }),
         });
     } catch (error) {
-      toast.error(errorText(error, "That didn't save."));
+      toast.error(errorText(error, "The quote didn't change."));
     } finally {
       setBusy(false);
     }
@@ -139,7 +139,7 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
       toast(`${copy.number} copied from ${quote.number}`);
       router.push(quoteHref(copy.id));
     } catch (error) {
-      toast.error(errorText(error, "That didn't copy."));
+      toast.error(errorText(error, `${quote.number} didn't copy.`));
     }
   };
   const remove = async () => {
@@ -152,14 +152,14 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
           onAction: () => {
             contractsService.restoreQuotes([quote.id]).then(
               () => router.push(quoteHref(quote.id)),
-              (error: unknown) => toast.error(errorText(error, "That draft can't come back.")),
+              (error: unknown) => toast.error(errorText(error, `${quote.number} can't come back.`)),
             );
           },
         },
       });
       router.push(QUOTES_HREF);
     } catch (error) {
-      toast.error(errorText(error, "That didn't delete."));
+      toast.error(errorText(error, `${quote.number} didn't delete.`));
     }
   };
   const copyNumber = () => {
@@ -213,12 +213,12 @@ function QuoteView({ detail: first, leadId, reload }: { detail: QuoteDetail; lea
                   <FileTextIcon className="size-3.5 sm:hidden" />
                 </Button>
                 <Button aria-keyshortcuts="S" disabled={busy} onClick={() => void send()} size="sm">
-                  <SendIcon className="size-3.5" /> Send <Kbd className="bg-primary-foreground/15 text-primary-foreground max-md:hidden">S</Kbd>
+                  <SendIcon className="size-3.5" /> Send <Kbd className="max-md:hidden">S</Kbd>
                 </Button>
               </>
             ) : quote.status === "draft" ? (
               <Button aria-keyshortcuts="S" disabled={busy || !quote.customer} onClick={() => void send()} size="sm">
-                <SendIcon className="size-3.5" /> Send <Kbd className="bg-primary-foreground/15 text-primary-foreground max-md:hidden">S</Kbd>
+                <SendIcon className="size-3.5" /> Send <Kbd className="max-md:hidden">S</Kbd>
               </Button>
             ) : isOpen(quote.status) ? (
               <>

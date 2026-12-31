@@ -159,7 +159,7 @@ function Loaded({ data, reload }: { data: QuoteList; reload: () => void }) {
       // Any other move is the board's undo, putting it back where it was.
       return apply(await contractsService.undoQuotes([id]));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The quote didn't move.");
       throw error;
     }
   };

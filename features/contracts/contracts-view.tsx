@@ -130,7 +130,7 @@ function Loaded({ data, reload }: { data: ContractList; reload: () => void }) {
     try {
       apply(await contractsService.changeContracts([{ id, patch }]));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't move it.");
+      toast.error(error instanceof Error ? error.message : "The contract didn't move.");
       throw error;
     }
   };
