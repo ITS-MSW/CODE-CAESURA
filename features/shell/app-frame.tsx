@@ -156,8 +156,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <h1 className="min-w-0 truncate font-semibold text-sm">{current?.label}</h1>
           <span className="flex shrink-0">
             {canPin && place && (
-              <Button aria-label={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} aria-pressed={isPinned} className="text-muted-foreground" onClick={togglePin} size="icon-xs" title={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} variant="ghost">
-                <PinIcon className={cn("size-3.5", isPinned && "text-foreground")} variant={isPinned ? "fill" : "stroke"} />
+              <Button aria-label={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} aria-pressed={isPinned} onClick={togglePin} size="icon-xs" title={`${isPinned ? "Unpin" : "Pin"} ${place.title}`} variant="ghost">
+                <PinIcon className={cn("size-3.5", isPinned ? "text-foreground" : "text-muted-foreground")} variant={isPinned ? "fill" : "stroke"} />
               </Button>
             )}
           </span>
@@ -194,7 +194,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         onShowShortcuts={openShortcuts}
         onLock={() => void lock()}
         onSignOut={leave}
-        onSwitchWorkspace={(id) => switchWorkspace(id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That workspace didn't open"))}
+        onSwitchWorkspace={(id) => switchWorkspace(id).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That workspace didn't open."))}
         onTogglePin={canPin ? togglePin : undefined}
         onToggleRail={() => setRail((r) => !r)}
         onToggleTheme={toggleTheme}

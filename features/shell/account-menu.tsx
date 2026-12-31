@@ -39,7 +39,7 @@ export function AccountMenu({ session, compact, unreadIn, onSwitch, onToggleThem
     try {
       await onSwitch(id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That workspace didn't open");
+      toast.error(error instanceof Error ? error.message : "That workspace didn't open.");
     }
   };
   return (
