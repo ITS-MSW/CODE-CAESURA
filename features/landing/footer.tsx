@@ -14,8 +14,8 @@ export function Footer() {
           Open the demo
           <ArrowRightIcon variant="stroke" />
         </Button>
-        <div aria-hidden className="relative mt-6 aspect-video w-full max-w-5xl [mask-image:radial-gradient(ellipse_farthest-side_at_center,black_70%,transparent_100%)]">
-          <Image alt="" className="object-cover dark:hidden" fill sizes="(min-width: 1024px) 64rem, 100vw" src="/landing/08-building-light.jpg" />
+        <div aria-hidden className="relative mt-6 aspect-video w-full max-w-5xl mix-blend-multiply dark:mix-blend-lighten [mask-image:radial-gradient(ellipse_farthest-side_at_center,black_70%,transparent_100%)]">
+          <Image alt="" className="object-cover brightness-115 dark:hidden" fill sizes="(min-width: 1024px) 64rem, 100vw" src="/landing/08-building-light.jpg" />
           <Image alt="" className="hidden object-cover dark:block" fill sizes="(min-width: 1024px) 64rem, 100vw" src="/landing/08-building-night.jpg" />
         </div>
         <div className="flex w-full items-center justify-between gap-4 border-t py-6 text-sm">
