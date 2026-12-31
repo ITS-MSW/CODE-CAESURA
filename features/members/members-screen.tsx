@@ -54,7 +54,7 @@ function Members({ list, options, reload }: { list: MemberList; options: InviteO
           <Button onClick={() => setInviting(true)} size="sm">
             <UserPlusIcon className="size-3.5" />
             Invite a company
-            <Kbd className="bg-primary-foreground/15 text-primary-foreground max-sm:hidden">I</Kbd>
+            <Kbd className="max-sm:hidden">I</Kbd>
           </Button>
         </EmptyContent>
         {invite}

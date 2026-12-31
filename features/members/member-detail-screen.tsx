@@ -83,7 +83,7 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
     try {
       await membersService.remove(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove them.");
+      setError(err instanceof Error ? err.message : `${member.name} wasn't removed.`);
       setSaving(false);
       return;
     }
@@ -95,7 +95,7 @@ function MemberDetailView({ initial, reload }: { initial: MemberDetail; reload: 
           membersService.restore(id).then(
             () => router.push(`/members/${encodeURIComponent(id)}`),
             (err: unknown) => {
-              toast.error(err instanceof Error ? err.message : "Couldn't bring them back.");
+              toast.error(err instanceof Error ? err.message : `${member.name} didn't come back.`);
               throw err;
             },
           ),
@@ -213,7 +213,7 @@ function Removed({ member, onBroughtBack }: { member: Member; onBroughtBack: () 
       await membersService.restore(member.id);
       onBroughtBack();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't bring them back.");
+      setError(err instanceof Error ? err.message : `${member.name} didn't come back.`);
       setBusy(false);
     }
   };
