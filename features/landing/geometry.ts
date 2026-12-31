@@ -1,4 +1,6 @@
-/** A box on screen, in CSS pixels. */
+import { inOut, move, MOVES, type Target } from "./timeline";
+
+/** A box on screen, in CSS pixels, or as fractions of a picture. */
 export interface Rect {
   x: number;
   y: number;
@@ -10,15 +12,43 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const mix = (a: Rect, b: Rect, t: number): Rect => ({ h: lerp(a.h, b.h, t), w: lerp(a.w, b.w, t), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
 
-/** The two buildings, and where each one's violet room sits, as fractions of the picture. */
+export const centre = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+/** The two building pictures, and where the three rooms sit in each, as fractions of the picture. */
 export const ART = {
-  dark: { base: 0.935, height: 0.72, lit: { h: 0.1136, w: 0.1022, x: 0.3703, y: 0.4865 }, middle: 0.4975, src: "/landing/08-building-night.jpg", width: 0.555 },
-  light: { base: 0.88, height: 0.52, lit: { h: 0.072, w: 0.062, x: 0.408, y: 0.47 }, middle: 0.5, src: "/landing/08-building-light.jpg", width: 0.4 },
+  dark: {
+    base: 0.935,
+    height: 0.72,
+    middle: 0.4975,
+    rooms: [
+      { h: 0.092, w: 0.098, x: 0.298, y: 0.7 },
+      { h: 0.104, w: 0.0785, x: 0.3665, y: 0.597 },
+      { h: 0.1136, w: 0.1022, x: 0.3703, y: 0.4865 },
+    ],
+    src: "/landing/08-building-night.jpg",
+    width: 0.555,
+  },
+  light: {
+    base: 0.88,
+    height: 0.52,
+    middle: 0.5,
+    rooms: [
+      { h: 0.07, w: 0.062, x: 0.348, y: 0.716 },
+      { h: 0.088, w: 0.058, x: 0.405, y: 0.63 },
+      { h: 0.08, w: 0.062, x: 0.405, y: 0.548 },
+    ],
+    src: "/landing/08-building-light.jpg",
+    width: 0.4,
+  },
 } as const;
 export type Art = (typeof ART)[keyof typeof ART];
 
-const RATIO = 2576 / 1449;
-export const PHONE = 768;
+export const RATIO = 2576 / 1449;
+const PHONE = 768;
+/** The closest the camera gets: past this the picture turns soft before the window covers it. */
+const CLOSEST = 2.8;
+/** How far out it pulls between two rooms. */
+const CLIMB = 1.4;
 
 export interface Stage {
   vw: number;
@@ -43,15 +73,41 @@ export function picture({ vw, vh, phone }: Stage, art: Art): Rect {
   return { h, w, x: vw / 2 - art.middle * w, y: vh * 0.985 - art.base * h };
 }
 
-/** How the camera moves the picture at `z`, and where that puts the violet room. */
-export function shot(stage: Stage, art: Art, z: number): { scale: number; x: number; y: number; room: Rect } {
+/** A camera position: a point of the picture, where it sits on screen, and how close. */
+function pose(stage: Stage, art: Art, target: Target) {
   const box = picture(stage, art);
-  const room = { h: art.lit.h * box.h, w: art.lit.w * box.w, x: art.lit.x * box.w, y: art.lit.y * box.h };
-  const closest = Math.min(3.4, (stage.app.w * (stage.phone ? 0.7 : 0.42)) / room.w);
-  const scale = 1 + (closest - 1) * z;
-  const cx = lerp(box.x + room.x + room.w / 2, stage.vw / 2, z);
-  const cy = lerp(box.y + room.y + room.h / 2, stage.app.y + stage.app.h / 2, z);
-  const x = cx - (room.x + room.w / 2) * scale;
-  const y = cy - (room.y + room.h / 2) * scale;
-  return { room: { h: room.h * scale, w: room.w * scale, x: cx - (room.w * scale) / 2, y: cy - (room.h * scale) / 2 }, scale, x, y };
+  if (target === "building") {
+    const point = { x: art.middle * box.w, y: (art.base - art.height / 2) * box.h };
+    return { point, scale: 1, screen: { x: box.x + point.x, y: box.y + point.y } };
+  }
+  const room = art.rooms[target];
+  return {
+    point: centre({ h: room.h * box.h, w: room.w * box.w, x: room.x * box.w, y: room.y * box.h }),
+    scale: Math.min(CLOSEST, (stage.app.w * (stage.phone ? 0.7 : 0.42)) / (room.w * box.w)),
+    screen: centre(stage.app),
+  };
+}
+
+/** How the camera holds the picture at `u`, and where that puts each room. */
+export function shot(stage: Stage, art: Art, u: number): { scale: number; x: number; y: number; rooms: Rect[] } {
+  const { index, t } = move(u);
+  const { from, to } = MOVES[index]!;
+  const a = pose(stage, art, from);
+  const b = pose(stage, art, to);
+  const e = inOut(t);
+  let scale = lerp(a.scale, b.scale, e);
+  // Between two rooms the camera backs off while it climbs.
+  if (from !== "building" && to !== "building") scale -= (scale - CLIMB) * Math.sin(Math.PI * e);
+  const x = lerp(a.screen.x, b.screen.x, e) - lerp(a.point.x, b.point.x, e) * scale;
+  const y = lerp(a.screen.y, b.screen.y, e) - lerp(a.point.y, b.point.y, e) * scale;
+  const box = picture(stage, art);
+  const rooms = art.rooms.map((r) => ({ h: r.h * box.h * scale, w: r.w * box.w * scale, x: x + r.x * box.w * scale, y: y + r.y * box.h * scale }));
+  return { rooms, scale, x, y };
+}
+
+/** A fraction of a full-bleed 16:9 picture or clip, in screen pixels. */
+export function cover({ vw, vh }: Stage, part: Rect): Rect {
+  const w = Math.max(vw, vh * RATIO);
+  const h = w / RATIO;
+  return { h: part.h * h, w: part.w * w, x: (vw - w) / 2 + part.x * w, y: (vh - h) / 2 + part.y * h };
 }

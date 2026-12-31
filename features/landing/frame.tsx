@@ -6,9 +6,8 @@ import { modules } from "@/features/modules";
 import { lerp } from "./geometry";
 import { WORKSPACE } from "./service";
 
-/** The four screens of the window, in the order the page shows them. */
+/** The three moments the window holds, one per room. */
 export const SCREENS = [
-  { module: "dashboard", title: "Dashboard" },
   { module: "bookings", title: "Rooms" },
   { module: "leads", title: "Pipeline" },
   { module: "finance", title: "Invoice" },

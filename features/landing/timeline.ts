@@ -1,39 +1,58 @@
 /*
- * The page is one shot, driven by scroll. Time is measured in screens
- * scrolled: the camera flies into the lit window, the window opens into the
- * app, three moments play inside it, then the camera pulls back out.
+ * One continuous shot, driven by scroll. Time is measured in screens
+ * scrolled: the camera dives into a lit window, the window opens into the
+ * app, the camera pulls out, climbs and dives again. It never cuts.
  */
 
 /** Length of the shot, in screens of scroll. */
-export const END = 7;
+export const END = 6.5;
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 /** How far `u` is through a to b, from 0 to 1. */
 export const span = (u: number, a: number, b: number) => clamp((u - a) / (b - a));
-const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+export const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const glide = (u: number, a: number, b: number) => inOut(span(u, a, b));
 
-/** Where the pull back starts. */
-const BACK = 5.6;
+/** The whole building, or one of its three rooms: reception, meeting room, back office. */
+export type Target = "building" | 0 | 1 | 2;
 
-/** 0 on the whole building, 1 flown up to the lit window. */
-export const camera = (u: number) => (u < BACK ? glide(u, 0.1, 1.15) : 1 - glide(u, 5.85, 6.7));
+/** The camera's moves. Each is also the stretch of scroll that plays one fly-through clip. */
+export const MOVES: readonly { at: readonly [number, number]; from: Target; to: Target }[] = [
+  { at: [0.1, 1.2], from: "building", to: 0 },
+  { at: [1.9, 2.75], from: 0, to: 1 },
+  { at: [3.6, 4.45], from: 1, to: 2 },
+  { at: [5.35, 6.2], from: 2, to: "building" },
+];
 
-/** 0 while the window is a room of the building, 1 when it is the app. */
-export const portal = (u: number) => (u < BACK ? glide(u, 0.55, 1.55) : 1 - glide(u, BACK, 6.4));
+/** Which move the camera is in, or last finished, and how far through it is. */
+export function move(u: number) {
+  let index = 0;
+  while (index < MOVES.length - 1 && u >= MOVES[index + 1]!.at[0]) index++;
+  const { at } = MOVES[index]!;
+  return { index, t: span(u, at[0], at[1]) };
+}
 
-/** How lit the window is: violet before it opens, gone once the camera is out. */
-export const glow = (u: number) => (u < BACK ? span(u, 0.25, 0.55) : 1 - span(u, 6.4, 6.7));
-
-/** The changes of scene inside the window: booking, deal, invoice. */
-export const CUTS = [
-  [2, 2.75],
-  [3.2, 3.95],
-  [4.4, 5.15],
+/** When each moment's window opens, and when it shuts again. */
+const WINDOWS = [
+  { close: [1.75, 2.25], open: [0.65, 1.35] },
+  { close: [3.45, 3.95], open: [2.45, 3.05] },
+  { close: [5.15, 5.65], open: [4.15, 4.75] },
 ] as const;
 
-/** Which screen the window shows: 0 to 3, fractional while one gives way to the next. */
-export const scene = (u: number) => CUTS.reduce((sum, [a, b]) => sum + glide(u, a, b), 0);
+/** 0 while the window is a room of the building, 1 when it is the app. */
+export const portal = (u: number) => Math.max(...WINDOWS.map(({ open, close }) => glide(u, open[0], open[1]) * (1 - glide(u, close[0], close[1]))));
 
-/** The scroll time at which each screen is at rest. */
-export const STOPS = [1.75, 2.95, 4.15, 5.35] as const;
+/** Which of the three moments the window holds. It changes only while the window is shut. */
+export const moment = (u: number) => (u < 2.35 ? 0 : u < 4.05 ? 1 : 2);
+
+/** The violet light's two journeys: booking to deal, deal to invoice. */
+export const FLIGHTS = [
+  [2.05, 2.65],
+  [3.75, 4.35],
+] as const;
+
+/** How lit each room is: the first as the camera nears, the others as the light arrives. */
+export const lit = (u: number, room: 0 | 1 | 2) => [span(u, 0.2, 0.7), span(u, 2.55, 2.75), span(u, 4.25, 4.45)][room]!;
+
+/** The last view: the camera is out and the building stays lit. */
+export const finale = (u: number) => span(u, 5.95, 6.35);

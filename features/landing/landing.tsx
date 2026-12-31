@@ -6,18 +6,18 @@ import { Notch, NotchProvider } from "@/components/base/notch";
 import { DayProvider } from "./day";
 import { Footer } from "./footer";
 import { Header } from "./header";
-import { Shot, useArt } from "./stage";
+import { artFor, Shot, useNight } from "./stage";
 import { Stills } from "./static";
 import { useStage } from "./use-stage";
 
 function Page() {
   const size = useStage();
-  const art = useArt();
+  const night = useNight();
   const calm = useReducedMotion();
   // The server and the first paint can't know the screen: they show the headline alone.
   if (!size) return <Stills phone={false} windows={false} />;
   if (calm) return <Stills phone={size.phone} windows />;
-  return <Shot art={art} size={size} />;
+  return <Shot art={artFor(night)} night={night} size={size} />;
 }
 
 /** The public page: a building, one lit window, and the app inside it. */
