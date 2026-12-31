@@ -43,7 +43,7 @@ export function Switchboard() {
 
   return (
     <section aria-labelledby="switchboard-title" className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-28 md:px-6 md:pt-36" id="switchboard">
-      <h2 className="font-semibold text-4xl tracking-tighter md:text-6xl" id="switchboard-title">
+      <h2 className="text-balance font-semibold text-4xl tracking-tighter md:text-6xl" id="switchboard-title">
         Keep what you need.
       </h2>
       <p className="mt-3 text-lg text-muted-foreground">Switch a module off and watch it leave.</p>
@@ -66,18 +66,16 @@ export function Switchboard() {
 
         <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
           <div className="flex min-h-0 flex-1">
-            <div className="flex w-44 shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2 max-sm:w-36">
+            <div className="relative flex w-44 shrink-0 flex-col gap-0.5 overflow-hidden border-r bg-sidebar p-2 max-sm:w-36">
               <div className="mb-2 flex items-center gap-2 px-2 py-1">
                 <Monogram className="size-5" name={workspaceName(day)} />
-                <span className="truncate font-medium text-sm">{workspaceName(day)}</span>
+                <span className="truncate font-medium text-sm" dir="auto">{workspaceName(day)}</span>
               </div>
-              <AnimatePresence initial={false}>
+              <AnimatePresence initial={false} mode="popLayout">
                 {on.map((m) => (
-                  <motion.span animate={{ height: "auto", opacity: 1 }} className="overflow-hidden" exit={{ height: 0, opacity: 0 }} initial={reduce ? false : { height: 0, opacity: 0 }} key={m.id} transition={move}>
-                    <span className="flex h-7 items-center gap-2 rounded-md px-2 text-sidebar-foreground text-sm">
-                      <m.icon className="size-4 shrink-0" />
-                      <span className="truncate">{m.label}</span>
-                    </span>
+                  <motion.span animate={{ opacity: 1, x: 0 }} className="flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-sidebar-foreground text-sm" exit={{ opacity: 0, x: reduce ? 0 : -12 }} initial={reduce ? false : { opacity: 0, x: -12 }} key={m.id} layout={!reduce} transition={move}>
+                    <m.icon className="size-4 shrink-0" />
+                    <span className="truncate">{m.label}</span>
                   </motion.span>
                 ))}
               </AnimatePresence>

@@ -15,7 +15,7 @@ export function Questions() {
         {QUESTIONS.map((item) => (
           <div className="grid gap-1 py-5 md:grid-cols-[16rem_1fr] md:gap-6" key={item.q}>
             <dt className="font-medium">{item.q}</dt>
-            <dd className="text-muted-foreground">{item.a}</dd>
+            <dd className="text-pretty text-muted-foreground">{item.a}</dd>
           </div>
         ))}
       </dl>

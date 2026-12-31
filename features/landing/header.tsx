@@ -27,16 +27,16 @@ export function Header({ night, onSearch }: { night: boolean; onSearch: () => vo
       <div className="pointer-events-auto relative flex h-16 items-center gap-1 px-4 md:px-6">
         <button className="focus-ring flex cursor-pointer items-center gap-2 rounded-md font-semibold text-base tracking-tight" onClick={() => goTo("open")} type="button">
           <Mark />
-          Caesura
+          <span className="max-sm:sr-only">Caesura</span>
         </button>
         <span className="flex-1" />
-        <Button className="max-lg:hidden" onClick={() => goTo("switchboard")} variant="ghost">
+        <Button className="max-xl:hidden" onClick={() => goTo("switchboard")} variant="ghost">
           Modules
         </Button>
-        <Button className="max-lg:hidden" onClick={() => goTo("price")} variant="ghost">
+        <Button className="max-xl:hidden" onClick={() => goTo("price")} variant="ghost">
           Pricing
         </Button>
-        <Button aria-label="Search (⌘K)" className="max-lg:hidden" onClick={onSearch} size="icon" variant="ghost">
+        <Button aria-label="Search (⌘K)" className="max-xl:hidden" onClick={onSearch} size="icon" variant="ghost">
           <SearchIcon />
         </Button>
         <Button aria-keyshortcuts="D" aria-label="Switch between light and dark (D)" className="max-sm:hidden" onClick={toggle} size="icon" variant="ghost">

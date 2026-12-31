@@ -9,9 +9,12 @@ import { cn } from "@/lib/utils";
 import { useDay, workspaceName } from "./day";
 import { usePhone } from "./use-phone";
 
+/** The first whole character, so an emoji isn't cut in half. */
+const initial = (name: string) => [...name][0] ?? "";
+
 /** A workspace's mark: its first letter on ink. */
 export function Monogram({ name, className }: { name: string; className?: string }) {
-  return <span className={cn("grid size-6 shrink-0 place-items-center rounded-md bg-foreground font-semibold text-background text-xs uppercase", className)}>{name.slice(0, 1)}</span>;
+  return <span className={cn("grid size-6 shrink-0 place-items-center rounded-md bg-foreground font-semibold text-background text-xs uppercase", className)}>{initial(name)}</span>;
 }
 
 /** The app's modules as a strip of icons, the current one lit. Switched-off modules leave it. */
@@ -79,7 +82,7 @@ export function Window({
       <div className="flex h-11 items-center gap-2.5 border-b px-3">
         <Monogram name={name} />
         <span className="min-w-0 truncate text-sm">
-          <span className="font-medium">{name}</span>
+          <span className="font-medium" dir="auto">{name}</span>
           <span className="text-muted-foreground"> / {title}</span>
         </span>
         <span className="ml-auto flex items-center gap-3">

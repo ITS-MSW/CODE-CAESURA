@@ -28,7 +28,7 @@ export function Close() {
           <h2 className="font-semibold text-5xl tracking-tighter md:text-7xl" id="close-title">
             Your day.
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground">{workspaceName(day)}, Monday, December 28.</p>
+          <p className="mt-4 text-lg text-muted-foreground" dir="auto">{workspaceName(day)}, Monday, December 28.</p>
           <p className="mt-10 flex items-baseline gap-2">
             <NumberTicker className="font-semibold text-6xl tracking-tighter" value={done} />
             <span className="text-muted-foreground">of {rows.length} done</span>

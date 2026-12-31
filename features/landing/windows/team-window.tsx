@@ -149,7 +149,7 @@ export function TeamWindow() {
       )}
       {panel(
         "board",
-        <Whiteboard boards={[board]} className="min-h-0 flex-1 rounded-none border-0" onBoardChange={(b) => pin(Math.max(0, b.items.filter((i) => i.kind === "note").length - NOTES))} />,
+        <Whiteboard boards={[board]} pageScroll className="min-h-0 flex-1 rounded-none border-0" onBoardChange={(b) => pin(Math.max(0, b.items.filter((i) => i.kind === "note").length - NOTES))} />,
       )}
       {panel(
         "requests",

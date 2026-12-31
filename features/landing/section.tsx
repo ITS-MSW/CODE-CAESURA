@@ -41,10 +41,10 @@ export function Hour({ id, carried = null, children }: { id: HourId; carried?: s
             <span className="font-mono text-primary tabular-nums">{hour.at}</span>
             <span className="text-muted-foreground">{hour.name}</span>
           </p>
-          <h2 className="text-balance font-semibold text-4xl tracking-tighter md:text-6xl" id={`${id}-title`}>
+          <h2 className="text-balance text-balance font-semibold text-4xl tracking-tighter md:text-6xl" id={`${id}-title`}>
             {"title" in hour ? hour.title : hour.name}
           </h2>
-          {"line" in hour && <p className="mt-3 text-balance text-lg text-muted-foreground">{hour.line}</p>}
+          {"line" in hour && <p className="mt-3 text-pretty text-lg text-muted-foreground">{hour.line}</p>}
           <Carried text={carried} />
         </div>
         {"art" in hour && <Art className="max-md:mx-auto max-md:max-w-sm max-md:-order-1" name={hour.art} />}
