@@ -17,7 +17,7 @@
     },
     "agent-runs-screen": {
       "files": {
-        "components/screens/agent-runs.tsx": "1089061612a1a5dc"
+        "components/screens/agent-runs.tsx": "a2e6d4250ca8aeff"
       }
     },
     "alert-dialog": {
@@ -71,7 +71,7 @@
         "components/charts/bklit/bar-whisker.tsx": "740ca81acf09b699",
         "components/charts/bklit/bar-x-axis.tsx": "08b73696268531d4",
         "components/charts/bklit/bar-y-axis.tsx": "5cad8960cdb3b4f4",
-        "components/charts/bklit/bar.tsx": "3252e015808746df",
+        "components/charts/bklit/bar.tsx": "13350f6b90e07527",
         "components/charts/bklit/bollinger.ts": "f308fb5893090bec",
         "components/charts/bklit/box-plot-chart-example.tsx": "c8fafd5cd42e70b1",
         "components/charts/bklit/box-plot.ts": "442ba96364a2a62e",
@@ -101,7 +101,7 @@
         "components/charts/bklit/fade-edges.ts": "e0b343ded382060b",
         "components/charts/bklit/fast-path.ts": "791a461501133edc",
         "components/charts/bklit/filter-data-by-x-domain.ts": "cd4262b0f5bb84c5",
-        "components/charts/bklit/funnel-chart.tsx": "d24bdfe7cd38f44a",
+        "components/charts/bklit/funnel-chart.tsx": "41c575d706cd3a60",
         "components/charts/bklit/gantt/gantt-axis.tsx": "ab60cd355712521a",
         "components/charts/bklit/gantt/gantt-bars.tsx": "82c072e9696a4a1d",
         "components/charts/bklit/gantt/gantt-chart.tsx": "331aea7dd266aeaf",
@@ -127,14 +127,14 @@
         "components/charts/bklit/gauge-arc-layers.tsx": "0da9e93a1aefb174",
         "components/charts/bklit/gauge-dial.tsx": "4eb957fcd177ffcc",
         "components/charts/bklit/gauge-label-layout.tsx": "afc360b12ccf4f44",
-        "components/charts/bklit/gauge.tsx": "b1dfa47ac98a1e33",
+        "components/charts/bklit/gauge.tsx": "52ae9584c65e87d1",
         "components/charts/bklit/generate-chart-skeleton-data.ts": "7673a08792a76231",
         "components/charts/bklit/gradients.tsx": "9f1ad2e926c02661",
         "components/charts/bklit/grid-lines.tsx": "e90a6c6816272651",
         "components/charts/bklit/grid.tsx": "f20a6d9bcae986db",
         "components/charts/bklit/heatmap/generate-heatmap-skeleton-data.ts": "6ee598efab0ed610",
         "components/charts/bklit/heatmap/heatmap-animation.ts": "6e94cdd4395ae324",
-        "components/charts/bklit/heatmap/heatmap-cells.tsx": "5ef6d7b802c47eb6",
+        "components/charts/bklit/heatmap/heatmap-cells.tsx": "7df70d8b1d352a0d",
         "components/charts/bklit/heatmap/heatmap-chart-loading.tsx": "28e43ffed3fff820",
         "components/charts/bklit/heatmap/heatmap-chart.tsx": "cfe4e1f66c8af05b",
         "components/charts/bklit/heatmap/heatmap-colors.ts": "92fdd2d613e23c40",
@@ -194,7 +194,7 @@
         "components/charts/bklit/pie-center.tsx": "29ad48f95924e0aa",
         "components/charts/bklit/pie-chart.tsx": "0c25ad722c168542",
         "components/charts/bklit/pie-context.tsx": "e6d3ed2540cc3ef0",
-        "components/charts/bklit/pie-slice.tsx": "d01d02738c2bc756",
+        "components/charts/bklit/pie-slice.tsx": "2b529f33de76a28e",
         "components/charts/bklit/pie-ticks.tsx": "619be45112728afa",
         "components/charts/bklit/polar-frame-context.ts": "5c46dfeb81778e0f",
         "components/charts/bklit/profit-loss-legend-hover.tsx": "bb3f364e1354a310",
@@ -233,7 +233,7 @@
         "components/charts/bklit/ring-context.tsx": "ac9c17322302b5dd",
         "components/charts/bklit/ring-grid.tsx": "51f2fa1f4b919351",
         "components/charts/bklit/ring-labels.tsx": "06ee90599cfeacf3",
-        "components/charts/bklit/ring.tsx": "5933935174a70123",
+        "components/charts/bklit/ring.tsx": "d68b2732ae0b32cf",
         "components/charts/bklit/sankey/index.ts": "d23c498a433d3a98",
         "components/charts/bklit/sankey/sankey-chart.tsx": "57d7b92473e9d8be",
         "components/charts/bklit/sankey/sankey-context.tsx": "2f50fd352175c06e",
@@ -256,7 +256,7 @@
         "components/charts/bklit/series-point-marker.tsx": "dc2a884ba9265609",
         "components/charts/bklit/shimmering-text.tsx": "cbbc438c74948f2a",
         "components/charts/bklit/sparkline-geometry.ts": "847285ce1b37f268",
-        "components/charts/bklit/sparkline.tsx": "3e70586785d374fe",
+        "components/charts/bklit/sparkline.tsx": "4e86b8d2c4a159a9",
         "components/charts/bklit/static-chart-preview-context.tsx": "231d750e55824c86",
         "components/charts/bklit/sunburst-breadcrumb.tsx": "3ef85019e988325d",
         "components/charts/bklit/sunburst-center.tsx": "22cc718b096d4d88",
@@ -317,9 +317,14 @@
         "components/screens/bookings-calendar.tsx": "5e3d649610742964"
       }
     },
+    "breathing-mark": {
+      "files": {
+        "components/base/breathing-mark.tsx": "67dbe802a29e253e"
+      }
+    },
     "bridge-chart": {
       "files": {
-        "components/charts/bridge-chart.tsx": "251c02f3d0e7f2ab"
+        "components/charts/bridge-chart.tsx": "fb04de2bed381cae"
       }
     },
     "button": {
@@ -327,9 +332,24 @@
         "components/base/button.tsx": "6d99c031ade9cecb"
       }
     },
+    "caesura": {
+      "files": {
+        "lib/caesura.ts": "9a3f6b2a2a72cdba"
+      }
+    },
     "caesura-button": {
       "files": {
-        "components/base/caesura-button.tsx": "dacae964fb0dc4e6"
+        "components/base/caesura-button.tsx": "1d3e8816d0215275"
+      }
+    },
+    "caesura-layer": {
+      "files": {
+        "components/charts/caesura-layer.tsx": "43907f0aedf68831"
+      }
+    },
+    "caesura-shapes": {
+      "files": {
+        "components/charts/caesura-shapes.tsx": "c3bdf2cc0941c148"
       }
     },
     "calendar": {
@@ -349,12 +369,12 @@
     },
     "check-in-graph": {
       "files": {
-        "components/charts/check-in-graph.tsx": "194e8fb3b2d1c6fd"
+        "components/charts/check-in-graph.tsx": "c0cfe640cd5b3e20"
       }
     },
     "checkbox": {
       "files": {
-        "components/base/checkbox.tsx": "849674832daf8906"
+        "components/base/checkbox.tsx": "b738def048fd6c32"
       }
     },
     "client-record-demo": {
@@ -379,7 +399,7 @@
     },
     "code-entry": {
       "files": {
-        "components/base/code-entry.tsx": "db88ac013323e664"
+        "components/base/code-entry.tsx": "bd86c0bb6ff5d340"
       }
     },
     "combobox": {
@@ -409,7 +429,7 @@
     },
     "contract-builder-screen": {
       "files": {
-        "components/screens/contract-builder.tsx": "5df715994a60fa03"
+        "components/screens/contract-builder.tsx": "3a3e0ecc22d6d5b2"
       }
     },
     "contract-record-demo": {
@@ -489,7 +509,7 @@
     },
     "filter-chips": {
       "files": {
-        "components/base/filter-chips.tsx": "097670b0b185baa2"
+        "components/base/filter-chips.tsx": "1cc6eacc3c6a2580"
       }
     },
     "finance-dashboard-demo": {
@@ -504,12 +524,12 @@
     },
     "focus-layer": {
       "files": {
-        "components/charts/focus-layer.tsx": "83c61f75701138fd"
+        "components/charts/focus-layer.tsx": "4ab29ed6505e7706"
       }
     },
     "glide-pill": {
       "files": {
-        "components/base/glide-pill.tsx": "d445173f2e53a875"
+        "components/base/glide-pill.tsx": "a803d5b3e7d99a44"
       }
     },
     "gradient-avatar": {
@@ -584,7 +604,7 @@
     },
     "kpi-strip-block": {
       "files": {
-        "components/blocks/kpi-strip.tsx": "f525e8f73cbd67b7"
+        "components/blocks/kpi-strip.tsx": "6b2f626f6ba24bd5"
       }
     },
     "lead-record-demo": {
@@ -619,7 +639,7 @@
     },
     "media-library-screen": {
       "files": {
-        "components/screens/media-library.tsx": "642629908dd71b66"
+        "components/screens/media-library.tsx": "e90f6774b678e71e"
       }
     },
     "meeting-wizard-block": {
@@ -659,7 +679,7 @@
     },
     "member-portal-screen": {
       "files": {
-        "components/screens/member-portal.tsx": "754cc21c9209a89d"
+        "components/screens/member-portal.tsx": "423152b16b20d6ee"
       }
     },
     "member-profile-demo": {
@@ -669,7 +689,7 @@
     },
     "member-profile-screen": {
       "files": {
-        "components/screens/member-profile.tsx": "f43cedb868453e16"
+        "components/screens/member-profile.tsx": "ad67539855cadc22"
       }
     },
     "menu": {
@@ -679,7 +699,7 @@
     },
     "meter": {
       "files": {
-        "components/base/meter.tsx": "cd63f1b198270faf"
+        "components/base/meter.tsx": "37bd5c66c218c0a7"
       }
     },
     "money-input": {
@@ -689,7 +709,7 @@
     },
     "month-bars": {
       "files": {
-        "components/charts/month-bars.tsx": "82889a18f632cf1a"
+        "components/charts/month-bars.tsx": "eb697232bc1ad3e0"
       }
     },
     "motion": {
@@ -709,7 +729,7 @@
     },
     "notch": {
       "files": {
-        "components/base/notch.tsx": "2cd2153e19d080f7"
+        "components/base/notch.tsx": "ee9f75838415091a"
       }
     },
     "notes-hub-demo": {
@@ -744,7 +764,7 @@
     },
     "ops-dashboard-screen": {
       "files": {
-        "components/screens/ops-dashboard.tsx": "4bbd5a9781723fc9"
+        "components/screens/ops-dashboard.tsx": "bc7d2bb3237bbb1c"
       }
     },
     "password-field": {
@@ -764,7 +784,7 @@
     },
     "peek-panel": {
       "files": {
-        "components/base/peek-panel.tsx": "de123609bd79a8a4"
+        "components/base/peek-panel.tsx": "a051d6ed1a85fd46"
       }
     },
     "phone-field": {
@@ -789,7 +809,7 @@
     },
     "progress": {
       "files": {
-        "components/base/progress.tsx": "8f58cd63dc3208c3"
+        "components/base/progress.tsx": "1a088159d2892c3c"
       }
     },
     "project-timeline-screen": {
@@ -809,22 +829,22 @@
     },
     "quote-composer-screen": {
       "files": {
-        "components/screens/quote-composer.tsx": "1ca1b765b48221ee"
+        "components/screens/quote-composer.tsx": "62b5291dac3ef313"
       }
     },
     "radio-card": {
       "files": {
-        "components/base/radio-card.tsx": "846a7da3d635bd41"
+        "components/base/radio-card.tsx": "97f2083f9d9a2fa1"
       }
     },
     "radio-group": {
       "files": {
-        "components/base/radio-group.tsx": "a6f97fc9aad71638"
+        "components/base/radio-group.tsx": "ca8de229ec504b02"
       }
     },
     "rating": {
       "files": {
-        "components/base/rating.tsx": "8c2d7e3aa144b9d5"
+        "components/base/rating.tsx": "b605626398ec6818"
       }
     },
     "receivables-demo": {
@@ -864,7 +884,7 @@
     },
     "segmented-control": {
       "files": {
-        "components/base/segmented-control.tsx": "7b57e1f758f92e6f"
+        "components/base/segmented-control.tsx": "45ba90b333db63a5"
       }
     },
     "select": {
@@ -884,7 +904,7 @@
     },
     "settings-screen": {
       "files": {
-        "components/screens/settings.tsx": "5c4d9f387bbb5f63"
+        "components/screens/settings.tsx": "c539854459af2693"
       }
     },
     "shortcut-sheet-block": {
@@ -904,12 +924,12 @@
     },
     "slider": {
       "files": {
-        "components/base/slider.tsx": "75840920f8643fac"
+        "components/base/slider.tsx": "42fca8318ab91a6b"
       }
     },
     "slot-picker": {
       "files": {
-        "components/base/slot-picker.tsx": "f1dc43339440bfc7"
+        "components/base/slot-picker.tsx": "28c6a89f072276bb"
       }
     },
     "space-planner-demo": {
@@ -924,12 +944,12 @@
     },
     "spinner": {
       "files": {
-        "components/base/spinner.tsx": "0565af30385fa333"
+        "components/base/spinner.tsx": "f78a6dbfc80b7b52"
       }
     },
     "stage-stepper": {
       "files": {
-        "components/base/stage-stepper.tsx": "06b37d475cd195e5"
+        "components/base/stage-stepper.tsx": "e663ddda8c08ba8d"
       }
     },
     "stat": {
@@ -949,12 +969,12 @@
     },
     "switch": {
       "files": {
-        "components/base/switch.tsx": "a4e10d99184be134"
+        "components/base/switch.tsx": "692cb27a52842ea2"
       }
     },
     "tabs": {
       "files": {
-        "components/base/tabs.tsx": "31f7a49850342b53"
+        "components/base/tabs.tsx": "1f9f5d3f77f26e5f"
       }
     },
     "tag": {
@@ -999,7 +1019,7 @@
     },
     "team-week-screen": {
       "files": {
-        "components/screens/team-week.tsx": "df77f540c2156fe4"
+        "components/screens/team-week.tsx": "0d15997ff827cd2e"
       }
     },
     "textarea": {
@@ -1009,7 +1029,7 @@
     },
     "theme": {
       "files": {
-        "app/global.css": "11e2114ef1b69294"
+        "app/global.css": "c5e7268ba2c864a8"
       }
     },
     "theme-provider": {
@@ -1024,7 +1044,7 @@
     },
     "toast": {
       "files": {
-        "components/base/toast.tsx": "7debdd34c92a4e72"
+        "components/base/toast.tsx": "37c206bd1b244eac"
       }
     },
     "toggle": {
