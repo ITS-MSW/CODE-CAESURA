@@ -7,7 +7,7 @@ export function useNight() {
   const [night, setNight] = React.useState(false);
   React.useEffect(() => {
     const check = () => {
-      const under = [...document.querySelectorAll<HTMLElement>("main > .dark, footer.dark")].some((el) => {
+      const under = [...document.querySelectorAll<HTMLElement>("main > .dark")].some((el) => {
         const box = el.getBoundingClientRect();
         return box.top <= 32 && box.bottom > 32;
       });
