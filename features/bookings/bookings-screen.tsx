@@ -88,7 +88,7 @@ function Bookings({ options }: { options: BookingOptions }) {
           bookingsService.remove(booking.id).then(
             () => setVersion((v) => v + 1),
             (err: unknown) => {
-              toast.error(err instanceof Error ? err.message : "Couldn't take it back.");
+              toast.error(err instanceof Error ? err.message : `${booking.title} is still booked.`);
               throw err;
             },
           ),
