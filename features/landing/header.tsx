@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/base/button";
-import { MoonIcon, SearchIcon, SunIcon } from "@/components/base/icons";
+import { MoonIcon, SunIcon } from "@/components/base/icons";
 import { useToggleTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
-import { goTo } from "./hours";
 
 /** The caesura: two strokes, a deliberate pause. */
 export function Mark({ className }: { className?: string }) {
@@ -17,34 +15,20 @@ export function Mark({ className }: { className?: string }) {
   );
 }
 
-export function Header({ night, onSearch }: { night: boolean; onSearch: () => void }) {
+export function Header() {
   const toggle = useToggleTheme();
   return (
-    <header className={cn("pointer-events-none fixed inset-x-0 top-0 z-40", night && "dark text-foreground")}>
-      <div aria-hidden className="absolute inset-0 bg-background/90 backdrop-blur-md [mask-image:linear-gradient(black_78%,transparent)]" />
-      <div className="pointer-events-auto relative flex h-16 items-center gap-1 px-4 md:px-6">
-        <button className="focus-ring flex cursor-pointer items-center gap-2 rounded-md font-semibold text-base tracking-tight" onClick={() => goTo("open")} type="button">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
+      <div className="flex h-16 items-center gap-1 px-4 md:px-6">
+        <button className="focus-ring pointer-events-auto flex cursor-pointer items-center gap-2 rounded-md font-semibold text-base tracking-tight" onClick={() => window.scrollTo({ behavior: "smooth", top: 0 })} type="button">
           <Mark />
-          <span className="max-sm:sr-only">Caesura</span>
+          Caesura
         </button>
         <span className="flex-1" />
-        <Button className="max-xl:hidden" onClick={() => goTo("switchboard")} variant="ghost">
-          Modules
-        </Button>
-        <Button className="max-xl:hidden" onClick={() => goTo("price")} variant="ghost">
-          Pricing
-        </Button>
-        <Button aria-label="Search (⌘K)" className="max-xl:hidden" onClick={onSearch} size="icon" variant="ghost">
-          <SearchIcon />
-        </Button>
-        <Button aria-keyshortcuts="D" aria-label="Switch between light and dark (D)" className="max-sm:hidden" onClick={toggle} size="icon" variant="ghost">
+        <Button aria-keyshortcuts="D" aria-label="Switch between light and dark (D)" className="pointer-events-auto" onClick={toggle} size="icon" variant="ghost">
           {/* Both are drawn and CSS picks, so the server and the first paint agree. */}
           <MoonIcon className="dark:hidden" />
           <SunIcon className="hidden dark:block" />
-        </Button>
-        <Button render={<Link href="/dashboard" />}>
-          <span className="max-md:hidden">Open the demo</span>
-          <span className="md:hidden">Demo</span>
         </Button>
       </div>
     </header>
