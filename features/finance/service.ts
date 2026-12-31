@@ -272,7 +272,7 @@ function workspaceOf(member: string) {
 
 function findPayment(id: string) {
   const payment = readPayments().payments.find((p) => p.id === id);
-  if (!payment) throw new Error(`No payment ${id}`);
+  if (!payment) throw new Error(`No payment ${id}.`);
   return payment;
 }
 
@@ -292,7 +292,7 @@ const TONE_TEXT: Record<ReminderTone, string> = { final: "Final notice sent", fi
 
 function findReceivable(id: string) {
   const invoice = receivablesStore.read().invoices.find((r) => r.id === id);
-  if (!invoice) throw new Error(`No invoice ${id}`);
+  if (!invoice) throw new Error(`No invoice ${id}.`);
   return invoice;
 }
 
@@ -300,7 +300,7 @@ function findReceivable(id: string) {
 function changeReceivable(id: string, change: (r: Receivable, data: ReceivablesState) => Receivable, event?: (r: Receivable, data: ReceivablesState) => string) {
   const current = findReceivable(id);
   const data = receivablesStore.read();
-  if (isClosed(current)) throw new Error(`${current.number} is closed`);
+  if (isClosed(current)) throw new Error(`${current.number} is closed.`);
   const changed = change(current, data);
   const text = event?.(current, data);
   const next: Receivable = text ? { ...changed, history: [...(current.history ?? []), { text, when: shortDate(data.today) }] } : changed;
@@ -322,7 +322,7 @@ const isSent = (kept: StoredInvoice) => kept.invoice.status.kind === "sent";
 
 function findKept(id: string) {
   const kept = keptStore.read().find((k) => k.id === id);
-  if (!kept) throw new Error("That invoice is no longer here");
+  if (!kept) throw new Error("That invoice is no longer here.");
   return kept;
 }
 
@@ -400,7 +400,7 @@ const did = (what: InvoiceListActivity) => ({ at: demoWallNow(), what });
 /** Starts or updates a kept invoice as given, after checking the change is allowed. A void invoice takes no change. */
 function put(invoice: InvoiceDocument, id: string | undefined, allowed: (current: StoredInvoice | undefined) => string | null) {
   const current = id ? findKept(id) : undefined;
-  if (current?.voided) throw new Error(`${current.invoice.number} is void`);
+  if (current?.voided) throw new Error(`${current.invoice.number} is void.`);
   const problem = allowed(current);
   if (problem) throw new Error(problem);
   return keep({ ...current, activity: did(didTo(invoice, current)), id: current?.id ?? newId(), invoice, updated: stamp() });
@@ -697,14 +697,14 @@ export const financeService: FinanceService = {
   deleteDraft: async (id) => {
     await latency();
     const kept = findKept(id);
-    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft can be discarded");
+    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft can be discarded.");
     keptStore.update((all) => all.filter((k) => k.id !== id));
     return kept;
   },
   duplicateInvoice: async (id) => {
     await latency();
     const { invoice } = findKept(id);
-    if (invoice.kind !== "invoice") throw new Error("Only an invoice can be duplicated");
+    if (invoice.kind !== "invoice") throw new Error("Only an invoice can be duplicated.");
     const { sequence, today } = editorData();
     const { credit: _, instalments: __, ...rest } = invoice;
     // Usage on the original stays billed there; the copy bills the same lines again, not the same usage.
@@ -717,7 +717,7 @@ export const financeService: FinanceService = {
   },
   dispute: async (id, reason) => {
     await latency();
-    if (!reason.trim()) throw new Error("Pick why it is disputed");
+    if (!reason.trim()) throw new Error("Pick why it is disputed.");
     return changeReceivable(id, (r) => ({ ...r, note: reason.trim(), status: "disputed" }), () => `Disputed: ${reason.trim().toLowerCase()}`);
   },
   invoiceDraft: async (member) => {
@@ -731,7 +731,7 @@ export const financeService: FinanceService = {
   invoiceFile: async (id) => {
     await latency();
     const kept = findKept(id);
-    if (kept.invoice.status.kind === "draft") throw new Error("A draft has no PDF yet");
+    if (kept.invoice.status.kind === "draft") throw new Error("A draft has no PDF yet.");
     return { file: invoicePdf(kept), name: `${kept.invoice.number || "invoice"}.pdf` };
   },
   invoiceList: async () => {
@@ -772,7 +772,7 @@ export const financeService: FinanceService = {
     const rows = ids.map((id) => {
       const kept = findKept(id);
       const r = receivableOf(kept);
-      if (kept.voided || kept.invoice.kind !== "invoice" || !isSent(kept) || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open`);
+      if (kept.voided || kept.invoice.kind !== "invoice" || !isSent(kept) || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open.`);
       return r;
     });
     for (const r of rows) changeReceivable(r.id, (x) => ({ ...x, paid: x.amount, status: "paid" }), (x, data) => `Paid ${whole(data.currency, owedOn(x))}`);
@@ -783,7 +783,7 @@ export const financeService: FinanceService = {
     const rows = ids.map((id) => {
       const kept = findKept(id);
       const r = receivableOf(kept);
-      if (!kept.unpaid || r?.status !== "paid") throw new Error(`${kept.invoice.number} changed since; open it in Receivables`);
+      if (!kept.unpaid || r?.status !== "paid") throw new Error(`${kept.invoice.number} changed since; open it in Receivables.`);
       return kept.unpaid.receivable;
     });
     applyReceivables(rows.map((was) => ({ id: was.id, next: was })));
@@ -792,7 +792,7 @@ export const financeService: FinanceService = {
   markViewed: async (id) => {
     await latency();
     const kept = findKept(id);
-    if (!isSent(kept)) throw new Error(`${kept.invoice.number} has not gone out`);
+    if (!isSent(kept)) throw new Error(`${kept.invoice.number} has not gone out.`);
     if (kept.invoice.status.kind === "sent" && kept.invoice.status.viewed) return kept;
     const rid = receivableIdOf(kept);
     const { today } = receivablesStore.read();
@@ -866,10 +866,10 @@ export const financeService: FinanceService = {
   plan: async (id, installments) => {
     await latency();
     const current = findReceivable(id);
-    if (current.status === "disputed") throw new Error(`Resolve the dispute on ${current.number} first`);
-    if (installments.length < 2) throw new Error("A plan needs at least two payments");
-    if (installments.some((x) => !(x.amount > 0))) throw new Error("Every payment in a plan has to be above zero");
-    if (Math.round(installments.reduce((n, x) => n + x.amount, 0)) !== Math.round(owedOn(current))) throw new Error(`The plan has to add up to what is owed on ${current.number}`);
+    if (current.status === "disputed") throw new Error(`Resolve the dispute on ${current.number} first.`);
+    if (installments.length < 2) throw new Error("A plan needs at least two payments.");
+    if (installments.some((x) => !(x.amount > 0))) throw new Error("Every payment in a plan has to be above zero.");
+    if (Math.round(installments.reduce((n, x) => n + x.amount, 0)) !== Math.round(owedOn(current))) throw new Error(`The plan has to add up to what is owed on ${current.number}.`);
     const next = changeReceivable(id, (r) => ({ ...r, status: "plan" }), () => `Plan: ${installments.length} monthly payments from ${installments[0]?.due}`);
     receivablesStore.update((data) => ({ ...data, plans: { ...data.plans, [id]: installments } }));
     return next;
@@ -888,8 +888,8 @@ export const financeService: FinanceService = {
     await latency();
     const current = findReceivable(id);
     const left = owedOn(current);
-    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
-    if (amount > left) throw new Error(`Only ${whole(receivablesStore.read().currency, left)} is left on ${current.number}`);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero.");
+    if (amount > left) throw new Error(`Only ${whole(receivablesStore.read().currency, left)} is left on ${current.number}.`);
     const next = changeReceivable(
       id,
       (r) => ({ ...r, paid: (r.paid ?? 0) + amount, status: amount >= left ? "paid" : r.status }),
@@ -903,12 +903,12 @@ export const financeService: FinanceService = {
     const { currency } = paymentsStore.read();
     const { amount, reason } = refund;
     const next = changePayment(id, (payment) => {
-      if (payment.status !== "succeeded") throw new Error("Only paid payments can be refunded");
-      if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero");
+      if (payment.status !== "succeeded") throw new Error("Only paid payments can be refunded.");
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount above zero.");
       const left = cents(payment.amount - refundedOf(payment));
-      if (left <= 0) throw new Error("This payment is already fully refunded");
-      if (cents(amount) > left) throw new Error(`That is more than the ${euros(currency, left)} left to refund`);
-      if (!reason.trim()) throw new Error("Give a reason for the refund");
+      if (left <= 0) throw new Error("This payment is already fully refunded.");
+      if (cents(amount) > left) throw new Error(`That is more than the ${euros(currency, left)} left to refund.`);
+      if (!reason.trim()) throw new Error("Give a reason for the refund.");
       return { ...payment, refunds: [...(payment.refunds ?? []), { ...refund, amount: cents(amount), reason: reason.trim() }] };
     });
     // Keyed by its place among the payment's refunds, so undoing that one takes it back.
@@ -927,7 +927,7 @@ export const financeService: FinanceService = {
     const rows = ids.map((id) => {
       const kept = findKept(id);
       const r = receivableOf(kept);
-      if (kept.voided || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open`);
+      if (kept.voided || !r || isClosed(r)) throw new Error(`${kept.invoice.number || "That invoice"} is not open.`);
       return r;
     });
     // One picked by hand gets a friendly note even while disputed; a batch leaves disputed ones out.
@@ -941,13 +941,13 @@ export const financeService: FinanceService = {
   },
   resolveDispute: async (id) => {
     await latency();
-    if (findReceivable(id).status !== "disputed") throw new Error("That invoice is not disputed");
+    if (findReceivable(id).status !== "disputed") throw new Error("That invoice is not disputed.");
     return changeReceivable(id, (r) => ({ ...r, note: undefined, status: "open" }), () => "Dispute resolved");
   },
   restore: async (invoices) => {
     await latency();
     const missing = invoices.find((x) => !receivablesStore.read().invoices.some((r) => r.id === x.id));
-    if (missing) throw new Error(`No invoice ${missing.id}`);
+    if (missing) throw new Error(`No invoice ${missing.id}.`);
     const reopened = invoices.filter((x) => x.status !== "paid" && findReceivable(x.id).status === "paid");
     receivablesStore.update((data) => {
       const plans = { ...data.plans };
@@ -958,9 +958,9 @@ export const financeService: FinanceService = {
   },
   restoreDraft: async (kept) => {
     await latency();
-    if (keptStore.read().some((k) => k.id === kept.id)) throw new Error("That draft is already back");
-    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft comes back this way");
-    if (kept.invoice.number && usedNumbers().includes(kept.invoice.number)) throw new Error(`${kept.invoice.number} has been used since`);
+    if (keptStore.read().some((k) => k.id === kept.id)) throw new Error("That draft is already back.");
+    if (kept.invoice.status.kind !== "draft") throw new Error("Only a draft comes back this way.");
+    if (kept.invoice.number && usedNumbers().includes(kept.invoice.number)) throw new Error(`${kept.invoice.number} has been used since.`);
     // Back in its place among the rest, last changed first.
     keptStore.update((all) => {
       const at = all.findIndex((k) => k.updated < kept.updated);
@@ -974,9 +974,9 @@ export const financeService: FinanceService = {
   },
   retry: async (id, result) => {
     await latency();
-    if (result.ok && (!Number.isFinite(result.fee) || result.fee < 0)) throw new Error("That retry's fee can't be read");
+    if (result.ok && (!Number.isFinite(result.fee) || result.fee < 0)) throw new Error("That retry's fee can't be read.");
     const next = changePayment(id, (p) => {
-      if (p.status !== "failed") throw new Error("Only a failed charge can be retried");
+      if (p.status !== "failed") throw new Error("Only a failed charge can be retried.");
       if (!result.ok) return p;
       return { ...p, failure: undefined, fee: cents(result.fee), payout: result.payout, status: "succeeded" };
     });
@@ -1012,20 +1012,20 @@ export const financeService: FinanceService = {
   saveSnippet: async (text) => {
     await latency();
     const note = text.trim();
-    if (!note) throw new Error("Write the note first");
+    if (!note) throw new Error("Write the note first.");
     return invoiceStore.update((data) => ({ ...data, snippets: data.snippets.includes(note) ? data.snippets : [...data.snippets, note] })).snippets;
   },
   saveVatNumber: async (memberId, raw) => {
     await latency();
     const vatNumber = raw.replace(/[\s.-]/g, "").toUpperCase();
     const member = billedMembers().find((m) => m.id === memberId);
-    if (!member) throw new Error("That member is no longer here");
-    if (!vatFits(member.country, vatNumber)) throw new Error(`${raw} doesn't look like a VAT number from ${member.country}`);
+    if (!member) throw new Error("That member is no longer here.");
+    if (!vatFits(member.country, vatNumber)) throw new Error(`${raw} doesn't look like a VAT number from ${member.country}.`);
     invoiceStore.update((data) => ({ ...data, members: billedMembers().map((m) => (m.id === memberId ? { ...m, vatNumber } : m)) }));
   },
   scheduleInvoice: async (invoice, id) => {
     await latency();
-    if (invoice.status.kind !== "scheduled") throw new Error("Pick when it goes out");
+    if (invoice.status.kind !== "scheduled") throw new Error("Pick when it goes out.");
     const problem = problemToSend(invoice, id);
     if (problem) throw new Error(problem);
     return put(invoice, id, (current) => (current && current.invoice.status.kind !== "draft" ? `${current.invoice.number} is not a draft` : null));
@@ -1037,7 +1037,7 @@ export const financeService: FinanceService = {
   sendCardLink: async (id) => {
     await latency();
     return changePayment(id, (p) => {
-      if (p.status !== "failed") throw new Error("A card link goes only with a failed charge");
+      if (p.status !== "failed") throw new Error("A card link goes only with a failed charge.");
       return { ...p, cardLinkSent: true };
     });
   },
@@ -1053,14 +1053,14 @@ export const financeService: FinanceService = {
   sendReceipts: async (ids, at) => {
     await latency();
     const when = at.trim();
-    if (!when) throw new Error("Say when the receipts went");
-    if (!ids.length) throw new Error("Pick a payment first");
+    if (!when) throw new Error("Say when the receipts went.");
+    if (!ids.length) throw new Error("Pick a payment first.");
     const wanted = new Set(ids);
     const { payments } = readPayments();
     const missing = ids.find((id) => !payments.some((p) => p.id === id));
-    if (missing) throw new Error(`No payment ${missing}`);
+    if (missing) throw new Error(`No payment ${missing}.`);
     const unpaid = payments.find((p) => wanted.has(p.id) && p.status !== "succeeded");
-    if (unpaid) throw new Error(`${possessive(unpaid.member)} payment isn't paid, so it has no receipt`);
+    if (unpaid) throw new Error(`${possessive(unpaid.member)} payment isn't paid, so it has no receipt.`);
     const next = paymentsStore.update((data) => ({ ...data, payments: data.payments.map((p) => (wanted.has(p.id) ? { ...p, receipts: [...(p.receipts ?? []), when] } : p)) }));
     return next.payments.filter((p) => wanted.has(p.id));
   },
@@ -1074,7 +1074,7 @@ export const financeService: FinanceService = {
     const next = changePayment(id, (p) => {
       const refunds = p.refunds ?? [];
       const at = refunds.findLastIndex((r) => sameRefund(r, { ...refund, amount: cents(refund.amount), reason: refund.reason.trim() }));
-      if (at < 0) throw new Error("That refund is no longer on the payment");
+      if (at < 0) throw new Error("That refund is no longer on the payment.");
       place = at + 1;
       const left = refunds.filter((_, i) => i !== at);
       return { ...p, refunds: left.length ? left : undefined };
@@ -1085,9 +1085,9 @@ export const financeService: FinanceService = {
   undoSend: async (id, invoice) => {
     await latency();
     const current = findKept(id);
-    if (!isSent(current)) throw new Error(`${current.invoice.number} was not sent`);
+    if (!isSent(current)) throw new Error(`${current.invoice.number} was not sent.`);
     const last = current.sends?.at(-1);
-    if (!last) throw new Error(`${current.invoice.number} can no longer be taken back`);
+    if (!last) throw new Error(`${current.invoice.number} can no longer be taken back.`);
     applyReceivables(last.map(({ id: rid, was }) => ({ id: rid, next: was })));
     return keep({ ...current, activity: did("edited"), sends: current.sends?.slice(0, -1), invoice: { ...invoice, status: invoice.status.kind === "draft" ? invoice.status : current.invoice.status }, updated: stamp() });
   },
@@ -1095,8 +1095,8 @@ export const financeService: FinanceService = {
     await latency();
     const wasLost = Boolean(findPayment(id).dispute?.lost);
     const next = changePayment(id, (p) => {
-      if (p.status !== "disputed" || !p.dispute) throw new Error("This payment has no dispute");
-      if (dispute.sent && !dispute.evidence?.length) throw new Error("Pick at least one piece of evidence");
+      if (p.status !== "disputed" || !p.dispute) throw new Error("This payment has no dispute.");
+      if (dispute.sent && !dispute.evidence?.length) throw new Error("Pick at least one piece of evidence.");
       return { ...p, dispute };
     });
     // Accepting loses the dispute and the money goes back; undoing the accept takes the note back too.
@@ -1118,9 +1118,9 @@ export const financeService: FinanceService = {
     await latency();
     const kept = findKept(id);
     const r = receivableOf(kept);
-    if (kept.voided) throw new Error(`${kept.invoice.number} is already void`);
-    if (kept.invoice.kind !== "invoice" || !isSent(kept)) throw new Error("Only an invoice that went out can be voided");
-    if ((r && isClosed(r)) || listStatusOf(kept, r) === "paid") throw new Error(`${kept.invoice.number} is closed`);
+    if (kept.voided) throw new Error(`${kept.invoice.number} is already void.`);
+    if (kept.invoice.kind !== "invoice" || !isSent(kept)) throw new Error("Only an invoice that went out can be voided.");
+    if ((r && isClosed(r)) || listStatusOf(kept, r) === "paid") throw new Error(`${kept.invoice.number} is closed.`);
     if (r) applyReceivables([{ id: r.id, next: null }]);
     const voided = keep({ ...kept, activity: did("voided"), voided: demoWallNow(), updated: stamp() });
     const member = billedMembers().find((m) => m.id === kept.invoice.memberId);
@@ -1130,7 +1130,7 @@ export const financeService: FinanceService = {
   writeOff: async (id, amount) => {
     await latency();
     const current = findReceivable(id);
-    if (Math.round(amount) !== Math.round(owedOn(current))) throw new Error(`What is owed on ${current.number} changed; open it again`);
+    if (Math.round(amount) !== Math.round(owedOn(current))) throw new Error(`What is owed on ${current.number} changed; open it again.`);
     const next = changeReceivable(id, (r) => ({ ...r, status: "written-off" }));
     const kept = keptFor(id);
     if (kept) keep({ ...kept, activity: did("voided") });

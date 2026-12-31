@@ -34,7 +34,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 
 function find(id: string) {
   const product = store.read().products.find((p) => p.id === id);
-  if (!product) throw new Error("That product is no longer here");
+  if (!product) throw new Error("That product is no longer here.");
   return product;
 }
 
@@ -122,7 +122,7 @@ export const products = {
     store.update((data) => ({ ...data, state }));
   },
   create(product: PriceListProduct) {
-    if (store.read().products.some((p) => p.id === product.id)) throw new Error("That product is already on the list");
+    if (store.read().products.some((p) => p.id === product.id)) throw new Error("That product is already on the list.");
     const problem = problemWith(product);
     if (problem) throw new Error(problem);
     const next: PriceListProduct = { ...product, archived: undefined, contracts: 0, name: product.name.trim(), scheduled: undefined, sold: 0 };
@@ -140,7 +140,7 @@ export const products = {
     if (change) {
       const problem = problemWithChange(p, change);
       if (problem) throw new Error(problem);
-    } else if (!p.scheduled) throw new Error(`${p.name} has no price change`);
+    } else if (!p.scheduled) throw new Error(`${p.name} has no price change.`);
     const next = write(change ? { ...p, scheduled: { ...change, note: change.note?.trim() || undefined } } : { ...p, scheduled: undefined });
     await tellSchedule(next, change);
     return next;
@@ -151,7 +151,7 @@ export const products = {
     if (wrong) throw new Error(archived ? `${wrong.name} is already archived` : `${wrong.name} is on sale`);
     if (!archived) {
       const clash = list.find((p) => store.read().products.some((x) => x.id !== p.id && !x.archived && same(x.name, p.name)));
-      if (clash) throw new Error(`${clash.name} is already on the list`);
+      if (clash) throw new Error(`${clash.name} is already on the list.`);
     }
     const wanted = new Set(ids);
     store.update((data) => ({ ...data, products: data.products.map((p) => (wanted.has(p.id) ? { ...p, archived: archived || undefined } : p)) }));

@@ -76,7 +76,7 @@ function Loaded({ data, tabs, reload }: { data: InvoiceListData; tabs: InvoiceLi
       const files = await Promise.all(ids.map((id) => financeService.invoiceFile(id)));
       for (const { file, name } of files) download(file, name);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That PDF didn't download");
+      toast.error(error instanceof Error ? error.message : "That PDF didn't download.");
     } finally {
       fetching.current = false;
     }
@@ -111,7 +111,7 @@ function Loaded({ data, tabs, reload }: { data: InvoiceListData; tabs: InvoiceLi
       onRestore={(item) =>
         save(async () => {
           const kept = deleted.current.get(item.id);
-          if (!kept) throw new Error("That draft can no longer come back");
+          if (!kept) throw new Error("That draft can no longer come back.");
           await financeService.restoreDraft(kept);
           deleted.current.delete(item.id);
         })

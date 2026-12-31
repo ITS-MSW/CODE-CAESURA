@@ -52,7 +52,7 @@ function Loaded({ data }: { data: OverviewData }) {
   const kpis: Kpi[] = [
     { format: whole, hint: `${f.openCount} open`, label: "Outstanding", trend: trends.outstanding, value: f.outstanding },
     { format: whole, hint: f.lateCount ? `Oldest ${f.oldestLate}d late` : "None late", label: "Overdue", tone: f.lateCount ? "negative" : "muted", trend: trends.overdue, value: f.overdue },
-    { format: whole, hint: `${f.collectedCount} payments`, label: "Collected", tone: "positive", trend: trends.collected, value: f.collected },
+    { format: whole, hint: f.collectedCount === 1 ? "1 payment" : `${f.collectedCount} payments`, label: "Collected", tone: "positive", trend: trends.collected, value: f.collected },
     { format: whole, hint: change, label: "Recurring", tone: f.mrrChange >= 0 ? "positive" : "negative", trend: trends.mrr, value: f.mrr },
   ];
 

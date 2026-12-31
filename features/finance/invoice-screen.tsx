@@ -61,7 +61,7 @@ function Editor({ data, keptRef, reload }: { data: InvoiceDraftData | InvoiceEdi
     [keptRef],
   );
   const need = () => {
-    if (!keptRef.current) throw new Error("That invoice was never kept");
+    if (!keptRef.current) throw new Error("That invoice was never kept.");
     return keptRef.current;
   };
   /** Runs a change in order with the rest; a discarded draft takes no more. */
