@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
+import { BreathingMark } from "@/components/base/breathing-mark";
 import { Button } from "@/components/base/button";
 import { ContentSwap } from "@/components/base/content-swap";
 import {
@@ -398,7 +399,7 @@ export function AgentRuns({
                     >
                       <span className={cn("flex items-center gap-1.5 text-xs", STATUS[r.status].tone)}>
                         {r.status === "running" ? (
-                          <Spinner className="size-3" />
+                          <BreathingMark className="size-3" />
                         ) : r.status === "done" ? (
                           <CheckIcon className="size-3" variant="stroke" />
                         ) : r.status === "failed" ? (
@@ -422,7 +423,7 @@ export function AgentRuns({
                       </span>
                       {r.status === "running" && (
                         <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
-                          <motion.span animate={{ width: `${progress * 100}%` }} className="block h-full bg-primary" transition={{ duration: duration.base, ease: ease.out }} />
+                          <motion.span animate={{ scaleX: Math.min(1, Math.max(0, progress)) }} className="block h-full origin-left bg-primary" initial={false} transition={{ duration: reduce ? 0 : duration.base, ease: ease.out }} />
                         </span>
                       )}
                     </button>
@@ -496,7 +497,7 @@ export function AgentRuns({
                               waitingHere ? "bg-warning/15 text-warning" : s.kind === "fail" && done ? "bg-destructive/12 text-destructive" : done ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
                             )}
                           >
-                            {current ? <Spinner className="size-3.5" /> : <Icon className="size-3.5" />}
+                            {current ? <BreathingMark label="Running" /> : <Icon className="size-3.5" />}
                           </span>
                           <span className="flex min-w-0 flex-col">
                             <span className="flex items-center gap-1 text-sm">
@@ -508,7 +509,7 @@ export function AgentRuns({
                           <span className="flex items-center gap-2 pt-1.5">
                             <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                               <motion.span
-                                animate={{ width: done && s.ms ? `${(s.ms / longest) * 100}%` : "0%" }}
+                                animate={{ x: `${((done && s.ms ? Math.min(1, s.ms / longest) : 0) - 1) * 100}%` }}
                                 className={cn("block h-full rounded-full", s.kind === "fail" ? "bg-destructive/60" : "bg-primary/60")}
                                 initial={false}
                                 transition={{ duration: reduce ? 0 : duration.slow, ease: ease.out }}

@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
+import { BreathingMark } from "@/components/base/breathing-mark";
 import { Button } from "@/components/base/button";
 import { CaesuraButton } from "@/components/base/caesura-button";
 import { ContentSwap } from "@/components/base/content-swap";
@@ -12,7 +13,6 @@ import { Input } from "@/components/base/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/base/menu";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control";
 import { Slider, SliderValue } from "@/components/base/slider";
-import { Spinner } from "@/components/base/spinner";
 import { Switch } from "@/components/base/switch";
 import { Textarea } from "@/components/base/textarea";
 import { duration, ease, spring } from "@/lib/motion";
@@ -389,7 +389,9 @@ export function QuoteComposer(props: QuoteComposerProps) {
               <span className={cn("font-medium tabular-nums", f.margin < floor ? "text-warning-foreground" : "text-success")}>{Math.round(f.margin * 100)}%</span>
             </div>
             <div className="relative h-2 rounded-full bg-muted">
-              <motion.div animate={{ width: `${Math.max(0, Math.min(1, f.margin)) * 100}%` }} className={cn("h-full rounded-full", f.margin < floor ? "bg-warning" : "bg-success")} initial={false} transition={reduce ? { duration: 0 } : spring.snappy} />
+              <div className="absolute inset-0 overflow-hidden rounded-full">
+                <motion.div animate={{ x: `${(Math.max(0, Math.min(1, f.margin)) - 1) * 100}%` }} className={cn("h-full rounded-full", f.margin < floor ? "bg-warning" : "bg-success")} initial={false} transition={reduce ? { duration: 0 } : spring.snappy} />
+              </div>
               <span aria-hidden className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${floor * 100}%` }} />
             </div>
             <p className="text-muted-foreground text-xs">
@@ -564,7 +566,7 @@ export function QuoteComposer(props: QuoteComposerProps) {
               </Button>
             ) : status === "asked" ? (
               <Button disabled size="sm">
-                <Spinner className="size-3.5" /> Waiting for {approver.split(" ")[0]}
+                <BreathingMark /> Waiting for {approver.split(" ")[0]}
               </Button>
             ) : status !== "sent" ? (
               <CaesuraButton done={`Sent to ${contact.split(" ")[0]}`} key={version} onAct={send} onUndo={unsend} pending="Sending" size="sm">
