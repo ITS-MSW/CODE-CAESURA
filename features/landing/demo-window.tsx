@@ -5,6 +5,7 @@ import type * as React from "react";
 import { modules } from "@/features/modules";
 import { ModuleNav } from "@/features/shell/sidebar";
 import { cn } from "@/lib/utils";
+import { SWIPE_THROUGH } from "./touch";
 
 /*
  * A window onto the app: the workspace's name, the real sidebar as its rail,
@@ -26,7 +27,7 @@ interface DemoWindowProps {
 export function DemoWindow({ module, crumb, roomy, className, children }: DemoWindowProps) {
   const current = modules.find((m) => m.id === module);
   return (
-    <div className={cn("flex flex-col overflow-clip rounded-2xl border bg-sidebar font-sans shadow-xl **:[scrollbar-width:none]", className)}>
+    <div className={cn("flex flex-col overflow-clip rounded-2xl border bg-sidebar font-sans shadow-xl **:[scrollbar-width:none]", SWIPE_THROUGH, className)}>
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b px-4 text-sm">
         <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg bg-foreground font-semibold text-background text-xs">
           {WORKSPACE[0]}

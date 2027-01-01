@@ -6,6 +6,7 @@ import { modules } from "@/features/modules";
 import { LOCATIONS, seedContacts, STAFF, TODAY, YOU } from "@/features/network/mock-seed";
 import { ModuleNav } from "@/features/shell/sidebar";
 import { cn } from "@/lib/utils";
+import { SWIPE_THROUGH } from "./touch";
 
 /*
  * The app's Network page as a signed-in person meets it: the real sidebar and
@@ -53,7 +54,7 @@ export function AppWindow({ className }: { className?: string }) {
   const name = useView();
   const view = VIEWS[name];
   return (
-    <div className={cn("flex overflow-hidden rounded-2xl border bg-sidebar font-sans", className)}>
+    <div className={cn("flex overflow-hidden rounded-2xl border bg-sidebar font-sans", SWIPE_THROUGH, className)}>
       {/* Taken out of the flow, so the page sets the window's height, not the module list. */}
       <aside className="relative hidden w-56 shrink-0 lg:block">
         <div className="absolute inset-0 flex flex-col gap-4 overflow-hidden p-2">
