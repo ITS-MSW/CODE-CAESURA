@@ -13,7 +13,7 @@ export const X = "https://x.com/ITS_MSW";
 /** Where "What's new" goes: the template's real history. */
 export const HISTORY = "https://github.com/ITS-MSW/CODE-CAESURA/commits/main";
 
-export type FeatureId = "rooms";
+export type FeatureId = "rooms" | "contracts";
 
 export interface Feature {
   id: FeatureId;
@@ -28,4 +28,5 @@ export interface Feature {
 
 export const FEATURES: Feature[] = [
   { crumb: "Rooms", cut: { top: 0.14 }, id: "rooms", line: "Drag across a free hour to hold it.", module: "bookings", title: "Book a room." },
+  { crumb: "Contract", cut: { mirror: true, top: 0.2 }, id: "contracts", line: "See who has signed and who you're waiting on.", module: "contracts", title: "Get it signed." },
 ];

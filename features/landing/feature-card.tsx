@@ -18,6 +18,7 @@ const Loading = () => (
 /* Each screen is a large piece of the app, fetched only as its card comes near. */
 const SCREENS: Record<FeatureId, React.ComponentType> = {
   rooms: dynamic(() => import("./windows/rooms"), { loading: Loading, ssr: false }),
+  contracts: dynamic(() => import("./windows/contracts"), { loading: Loading, ssr: false }),
 };
 
 /** A title, a line, and the real screen over the storm, cut off by its panel. */
