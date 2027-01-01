@@ -6,16 +6,18 @@ Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a mo
 
 | Piece | File |
 | --- | --- |
-| The headline and button words | `copy.ts` |
+| The words and links | `copy.ts` |
+| Navbar | `nav.tsx` |
+| Version pill (reads `package.json`) | `version-pill.tsx` |
 | Layout of the hero | `hero.tsx` |
-| Sky, front wave and spray | `painting.tsx` |
+| Sky, the water at the end and spray | `painting.tsx` |
 | The app window and its view switch | `app-window.tsx` |
 | The screens the window shows | `screens.tsx` |
 | Art | `public/landing/still/` |
 
 ## Layers, back to front
 
-Sky, headline and button, app window, front wave, spray. The wave and spray ignore the pointer, so the app under them stays clickable.
+The painting is used twice. At the top, its sky sits behind the navbar and headline, hung from the app's top edge so both bolts show just above it. At the end, its water is where the app stands: the far sea, the app window fading out, the front wave over the window's foot, then spray. The wave and spray ignore the pointer.
 
 The painting holds still. Only the app moves, plus the night spray, which leans a little toward the mouse (not under reduced motion).
 
@@ -23,7 +25,8 @@ The painting holds still. Only the app moves, plus the night spray, which leans 
 
 - The window shows real library screens on the library's demo data. Never a picture of one.
 - The landing imports only library code, so removing a module never breaks it.
-- The headline may run to two lines; the window leaves room for that and no more.
+- The app stays mostly clear of the art: water covers only the window's last few rem.
+- The page scrolls; the hero is taller than one screen.
 
 ## The art
 
