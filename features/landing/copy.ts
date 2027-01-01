@@ -12,3 +12,20 @@ export const GITHUB = "https://github.com/ITS-MSW";
 export const X = "https://x.com/ITS_MSW";
 /** Where "What's new" goes: the template's real history. */
 export const HISTORY = "https://github.com/ITS-MSW/CODE-CAESURA/commits/main";
+
+export type FeatureId = "rooms";
+
+export interface Feature {
+  id: FeatureId;
+  title: string;
+  line: string;
+  /** The module whose screen the window holds, and what its title bar calls it. */
+  module: string;
+  crumb: string;
+  /** The part of the storm dithered behind it. */
+  cut: { top: number; mirror?: boolean };
+}
+
+export const FEATURES: Feature[] = [
+  { crumb: "Rooms", cut: { top: 0.14 }, id: "rooms", line: "Drag across a free hour to hold it.", module: "bookings", title: "Book a room." },
+];
