@@ -4,6 +4,7 @@ import { motion, useInView, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import * as React from "react";
 import { Spinner } from "@/components/base/spinner";
+import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Feature, FeatureId } from "./copy";
 import { DemoWindow } from "./demo-window";
@@ -32,8 +33,8 @@ export function FeatureCard({ feature, flip }: { feature: Feature; flip: boolean
   return (
     <motion.li
       className={cn("grid overflow-clip rounded-3xl border bg-card lg:h-[35rem]", flip ? "lg:grid-cols-[2fr_1fr]" : "lg:grid-cols-[1fr_2fr]")}
-      initial={reduce ? false : { y: 24 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ y: 24 }}
+      transition={{ duration: reduce ? 0 : 0.5, ease: ease.out }}
       viewport={{ margin: "0px 0px -80px 0px", once: true }}
       whileInView={{ y: 0 }}
     >
