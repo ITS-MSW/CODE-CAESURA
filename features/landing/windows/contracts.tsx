@@ -13,10 +13,10 @@ async function load() {
 }
 
 /*
- * In a narrow window the record puts who and what above its tabs, and the
- * panel would show only that. There it opens scrolled to the signers, in a box
- * no taller than the panel shows. Side by side, the section already starts at
- * the top and nothing moves.
+ * The record takes only the part of the window the panel shows: any wider and
+ * who has signed would sit past the panel's edge. At that width it puts who and
+ * what above its tabs, so it opens scrolled to the signers, in a box no taller
+ * than the panel.
  */
 function atSigners(box: HTMLDivElement | null) {
   const record = box?.firstElementChild;
@@ -34,7 +34,7 @@ export default function ContractsWindow() {
     <ScreenState resource={detail}>
       {(found) =>
         found && (
-          <div className="flex min-h-0 flex-1 flex-col max-lg:h-[23rem] max-lg:flex-none" ref={atSigners}>
+          <div className="flex h-[23rem] min-h-0 flex-none flex-col lg:h-[24.5rem] lg:w-[calc(100cqw-9.5rem)]" ref={atSigners}>
             <ContractRecord {...found.record} className="min-h-0 flex-1 rounded-none border-0" initialTab="signers" />
           </div>
         )
