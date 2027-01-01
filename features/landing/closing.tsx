@@ -33,7 +33,7 @@ export function Footer() {
           {/* Pulled out by the link's padding, so the last word ends where the page does. */}
           <nav aria-label="Footer" className="-mr-3 flex items-center gap-1">
             {AWAY.map((to) => (
-              <a key={to.href} className="focus-ring inline-flex h-8 items-center rounded-md px-3 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground" href={to.href} rel="noreferrer" target="_blank">
+              <a key={to.href} className="focus-ring inline-flex h-8 items-center rounded-md px-3 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground active:text-foreground" href={to.href} rel="noreferrer" target="_blank">
                 {to.label}
               </a>
             ))}

@@ -36,7 +36,7 @@ export function Hero() {
       <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2rem,10svh,7rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
         <VersionPill />
         <h1 className="mt-7 max-w-6xl text-balance font-(family-name:--font-display) font-bold text-4xl sm:text-5xl md:text-6xl xl:text-[5rem] xl:leading-tight" id="hero-title">
-          {HEADLINE.before} <span className="text-primary dark:text-[#dccbff]">{HEADLINE.accent}</span> {HEADLINE.after}
+          {HEADLINE.before} <span className="text-primary dark:text-brand-lavender">{HEADLINE.accent}</span> {HEADLINE.after}
         </h1>
         <p className="mt-5 max-w-3xl text-pretty text-base text-foreground/75 md:text-lg dark:text-muted-foreground">{SUBTITLE}</p>
         <Button className="mt-8" render={<Link href="/dashboard" />} size="xl">
