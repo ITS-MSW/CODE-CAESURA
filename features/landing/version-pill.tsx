@@ -1,23 +1,17 @@
-import { ArrowRightIcon } from "@/components/base/icons";
 import manifest from "@/package.json";
 import { HISTORY } from "./copy";
 
-/** The version the repository is on, and a way to what changed. */
+/** The version the repository is on; a press shows what changed. */
 export function VersionPill() {
   return (
     <a
-      className="focus-ring group inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-3 pl-1 text-sm transition-colors duration-(--duration-fast) hover:bg-accent"
+      aria-label={`v${manifest.version}, what's new`}
+      className="focus-ring inline-flex min-w-56 justify-center rounded-full border px-4 py-1.5 text-muted-foreground text-sm tabular-nums transition-[background-color,color,scale] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
       href={HISTORY}
       rel="noreferrer"
       target="_blank"
     >
-      <span className="rounded-full bg-secondary px-2 py-0.5 font-medium text-xs">New</span>
-      <span className="font-medium tabular-nums">v{manifest.version}</span>
-      <span aria-hidden className="h-3.5 w-px bg-border" />
-      <span className="flex items-center gap-1 text-muted-foreground">
-        What's new
-        <ArrowRightIcon className="size-3.5 transition-transform duration-(--duration-fast) ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" variant="stroke" />
-      </span>
+      v{manifest.version}
     </a>
   );
 }
