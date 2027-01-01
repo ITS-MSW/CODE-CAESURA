@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
  * The Still, in two parts, both grey so they sit in the page. The tall
  * painting behind the hero, whole and only muted. Over the app's foot, the
  * front wave: crisp at the crests, higher at the sides, and gone into the
- * page at the very bottom. Nothing moves.
+ * page at the very bottom. The closing takes the tall painting's foot, its two
+ * waves, eased into the page at the top. Nothing moves.
  *
  * Greys and muting are baked into the pictures, against `--background`.
  */
@@ -40,6 +41,15 @@ export function Backdrop() {
       )}
     >
       <Themed eager name={(t) => `backdrop-${t}`} sizes="100vw" />
+    </div>
+  );
+}
+
+/** The closing's sea: the painting's foot at its own shape, whole across, standing on the footer. */
+export function Shore() {
+  return (
+    <div aria-hidden className={cn(FRAME, "bottom-0 -z-10 aspect-[1778/980] w-full")}>
+      <Themed name={(t) => `closing-${t}`} />
     </div>
   );
 }

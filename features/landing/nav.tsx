@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/base/button";
 import { ArrowUpRightIcon } from "@/components/base/icons";
-import { GITHUB, NAME, NAV_ACTION, X } from "./copy";
-
-const AWAY = [
-  { href: GITHUB, label: "GitHub" },
-  { href: X, label: "X" },
-];
+import { AWAY, NAME, NAV_ACTION } from "./copy";
 
 export function Nav() {
   return (

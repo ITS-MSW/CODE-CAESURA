@@ -10,6 +10,13 @@ export const NAV_ACTION = "Open demo";
 
 export const GITHUB = "https://github.com/ITS-MSW";
 export const X = "https://x.com/ITS_MSW";
+/** The links that leave the page, in the nav and the footer. */
+export const AWAY = [
+  { href: GITHUB, label: "GitHub" },
+  { href: X, label: "X" },
+];
+/** The closing line, which answers the headline. */
+export const CLOSING = "Now it’s quiet.";
 /** Where "What's new" goes: the template's real history. */
 export const HISTORY = "https://github.com/ITS-MSW/CODE-CAESURA/commits/main";
 

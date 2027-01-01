@@ -1,6 +1,6 @@
 # Landing page
 
-The public page at `/`, built one section at a time: the hero (a muted painted storm behind the headline and the app's Network page, with a wave across its foot), then the features. The app itself is unchanged behind sign-in.
+The public page at `/`, built one section at a time: the hero (a muted painted storm behind the headline and the app's Network page, with a wave across its foot), then the features, then the closing. The app itself is unchanged behind sign-in.
 
 Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a module: it is not listed in `features/modules.ts`.
 
@@ -16,6 +16,7 @@ Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a mo
 | The feature cards | `features.tsx`, `feature-card.tsx` |
 | Their windows and screens | `demo-window.tsx`, `windows/` |
 | The dithered storm | `dither.tsx` |
+| The closing and footer | `closing.tsx` |
 | Art | `public/landing/still/` |
 
 ## The window
@@ -39,3 +40,7 @@ The real sidebar and the library's Contact Network on the Network module's demo 
 One card per screen, changing sides down the page: a title, a line, and a panel with the real screen in a window anchored top left and cut off right and bottom. The screens read their module's service, so they show the demo's data, and what is done in them isn't kept. Each is fetched as its card comes near. The panel shows no scrollbar.
 
 Behind each window the dark painting (`clouds.webp`, in greys) is dithered with the library's Bayer field (`components/charts/bklit/dither`) in `--primary`, drawn on a canvas in the browser. Where a screen pins something to its foot or puts the card's subject below the first part (Approvals, Contracts on phones), its window file sizes it to what the panel shows. To show another screen, add it to `FEATURES` in `copy.ts` and to `SCREENS` in `feature-card.tsx`.
+
+## The closing
+
+"Now it’s quiet." and the way into the demo over the foot of the tall painting (`closing-light.webp`, `closing-dark.webp`: greyed, pulled toward `--background` like the hero, the top eased into the page), then the footer. The painting keeps its own shape and stands on the footer, so on a narrow screen both waves still show. `closing.tsx`.
