@@ -44,8 +44,8 @@ export function FeatureCard({ feature, flip }: { feature: Feature; flip: boolean
       viewport={{ margin: "0px 0px -80px 0px", once: true }}
       whileInView={{ y: 0 }}
     >
-      <div className={cn("flex min-w-0 flex-col justify-center gap-3 px-6 py-8 lg:px-8 xl:px-12", flip && "lg:order-last")}>
-        <h2 className="text-balance font-(family-name:--font-brush) text-4xl xl:text-5xl">{feature.title}</h2>
+      <div className={cn("flex min-w-0 flex-col justify-center gap-3 px-6 py-8 lg:px-8 xl:px-10", flip && "lg:order-last")}>
+        <h2 className="text-balance font-(family-name:--font-display) font-bold text-4xl xl:text-5xl">{feature.title}</h2>
         <p className="max-w-sm text-pretty text-muted-foreground text-sm md:text-base">{feature.line}</p>
       </div>
       <div className="@container relative m-2 mt-0 h-[30rem] min-w-0 overflow-clip rounded-2xl bg-background lg:mt-2 lg:h-auto" ref={panel}>

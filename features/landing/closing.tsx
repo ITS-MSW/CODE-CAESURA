@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { Button } from "@/components/base/button";
 import { ACTION, AWAY, CLOSING, NAME } from "./copy";
-import { brush, code } from "./fonts";
+import { code, display } from "./fonts";
 import { Shore } from "./painting";
 
-const FACES = `bg-background font-(family-name:--font-code) ${brush.variable} ${code.variable}`;
+const FACES = `bg-background font-(family-name:--font-code) ${display.variable} ${code.variable}`;
 
 /* The end of the page: the storm has passed, and the way in once more. */
 export function Closing() {
   return (
     <section aria-labelledby="closing-title" className={`relative isolate flex min-h-[max(28rem,45.6vw)] flex-col items-center overflow-clip px-4 pt-[max(5rem,10vw)] text-center ${FACES}`}>
       <Shore />
-      <h2 className="text-balance font-(family-name:--font-brush) text-4xl sm:text-5xl md:text-6xl xl:text-[5rem] xl:leading-tight" id="closing-title">
+      <h2 className="text-balance font-(family-name:--font-display) font-bold text-4xl sm:text-5xl md:text-6xl xl:text-[5rem] xl:leading-tight" id="closing-title">
         {CLOSING}
       </h2>
       <Button className="mt-8" render={<Link href="/dashboard" />} size="xl">
@@ -25,7 +25,7 @@ export function Footer() {
   return (
     <footer className={`px-4 lg:px-[3.75%] ${FACES}`}>
       <div className="flex items-center justify-between gap-3 border-t py-6">
-        <Link className="focus-ring rounded-md font-(family-name:--font-brush) text-2xl" href="/">
+        <Link className="focus-ring rounded-md font-(family-name:--font-display) font-bold text-2xl" href="/">
           {NAME}
         </Link>
         <nav aria-label="Footer" className="flex items-center gap-1">

@@ -7,7 +7,7 @@ Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a mo
 | Piece | File |
 | --- | --- |
 | The words and links | `copy.ts` |
-| Brand faces (Knewave, Fira Code) | `fonts.ts` |
+| Its faces (Funnel Display, Fira Code) | `fonts.ts` |
 | Layout of the hero | `hero.tsx` |
 | Navbar | `nav.tsx` |
 | Version pill (reads `package.json`) | `version-pill.tsx` |
@@ -28,7 +28,7 @@ The real sidebar and the library's Contact Network on the Network module's demo 
 - The art stays quiet: grey, close to `--background`, never competing with the words or the app.
 - Two layers only: the painting behind, the front wave over the window's foot. The wave's edges stay crisp. Nothing moves.
 - One painting, whole: never crop its sky or clouds, stretch it, copy it or fade it over the headline. It is only muted. The hero stays tall enough to hold it.
-- The brand faces are for this page only. The window and the app keep theirs.
+- Funnel Display (700, headlines and wordmark) and Fira Code are for this page only. The window and the app keep their own faces.
 - The page scrolls; the app inside it does not.
 
 ## The art

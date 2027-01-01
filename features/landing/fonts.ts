@@ -1,8 +1,8 @@
-import { Fira_Code, Knewave } from "next/font/google";
+import { Fira_Code, Funnel_Display } from "next/font/google";
 
 /*
- * The MSW brand faces, for the landing page only: Knewave for the headline,
- * Fira Code for the words around it. The app keeps its own.
+ * The landing page's own faces: Funnel Display for the headlines and the
+ * wordmark, Fira Code for the words around them. The app keeps its own.
  */
-export const brush = Knewave({ subsets: ["latin"], variable: "--font-brush", weight: "400" });
+export const display = Funnel_Display({ subsets: ["latin"], variable: "--font-display", weight: "700" });
 export const code = Fira_Code({ subsets: ["latin"], variable: "--font-code" });

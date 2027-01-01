@@ -6,7 +6,7 @@ import { AWAY, NAME, NAV_ACTION } from "./copy";
 export function Nav() {
   return (
     <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-      <Link className="focus-ring rounded-md font-(family-name:--font-brush) text-2xl" href="/">
+      <Link className="focus-ring rounded-md font-(family-name:--font-display) font-bold text-2xl" href="/">
         {NAME}
       </Link>
       <nav aria-label="Site" className="flex items-center gap-1">
