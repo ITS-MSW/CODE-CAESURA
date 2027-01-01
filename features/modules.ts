@@ -1,3 +1,4 @@
+import { agentModule } from "@/features/agent/module";
 import { financeModule } from "@/features/finance/module";
 import { leadsModule } from "@/features/leads/module";
 import { mailModule } from "@/features/mail/module";
@@ -19,4 +20,4 @@ import { workModule } from "@/features/work/module";
  * delete its line here, its folder under `features/` and its route folder
  * under `app/(app)/`.
  */
-export const modules: AppModule[] = [dashboardModule, clientsModule, membersModule, bookingsModule, spacesModule, leadsModule, networkModule, contractsModule, workModule, mailModule, supportModule, automationsModule, financeModule, settingsModule];
+export const modules: AppModule[] = [dashboardModule, clientsModule, membersModule, bookingsModule, spacesModule, leadsModule, networkModule, contractsModule, workModule, agentModule, mailModule, supportModule, automationsModule, financeModule, settingsModule];
