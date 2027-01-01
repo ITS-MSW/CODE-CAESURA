@@ -14,4 +14,4 @@ The template needs a page that shows what it is before anyone signs in. `/` only
 
 ## Consequences
 
-The landing shows the library's demo data and keeps nothing, so visiting it never changes the app's stored data. Someone cloning the template for a client deletes `features/landing/`, `app/(landing)/` and `public/landing/`, and puts a redirect back at `app/page.tsx`.
+The landing shows demo data and keeps nothing, so visiting it never changes the app's stored data. Someone cloning the template for a client deletes `features/landing/`, `app/(landing)/` and `public/landing/`, and puts a redirect back at `app/page.tsx`.
