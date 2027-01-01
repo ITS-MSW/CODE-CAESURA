@@ -1,66 +1,57 @@
-"use client";
-
-import { motion, useReducedMotion } from "motion/react";
-import Image from "next/image";
 import Link from "next/link";
+import type * as React from "react";
 import { Button } from "@/components/base/button";
-import { ArrowDownIcon, ArrowRightIcon, PenLineIcon } from "@/components/base/icons";
-import { Input, InputGroup } from "@/components/base/input";
-import { modules } from "@/features/modules";
-import { duration, ease } from "@/lib/motion";
-import { Art } from "./art";
-import { DEFAULT_WORKSPACE, useDay } from "./day";
-import { goTo } from "./hours";
-import { OpenWindow } from "./windows/open-window";
+import { ArrowRightIcon } from "@/components/base/icons";
+import { AppWindow } from "./app-window";
+import { ACTION, HEADLINE } from "./copy";
+import { Sky, Spray, Wave } from "./painting";
 
-/** 07:00: what this is, a name for the visitor's workspace, and the dashboard open under it. */
+/**
+ * How wide the painting is drawn: across the screen, tall enough to fill it,
+ * and on narrow screens no more than 175% wide. `--narrow-top` is where the
+ * app starts on an upright screen, low enough to leave the storm in view above it.
+ */
+const SCENE = { "--narrow-top": "max(20rem, 50svh)", "--sea": "max(100vw, min(179svh, 175vw))" } as React.CSSProperties;
+
+/*
+ * The window's place, measured against the painting (its height is
+ * --sea / 1.789): it ends just under the front wave, starts about a third of
+ * the way down, and never climbs into the headline.
+ */
+const WINDOW = [
+  "absolute left-1/2 z-20 -translate-x-1/2",
+  "w-[min(80rem,calc(var(--sea)*0.64),calc(100vw-1.5rem))] max-md:w-[calc(100vw-1.5rem)] portrait:w-[calc(100vw-1.5rem)]",
+  // The first term is where the button ends plus some air; two-line headlines need more.
+  "top-[max(calc(clamp(2.5rem,12svh,8rem)+15rem),min(calc(100svh-var(--sea)*0.358),40svh))]",
+  "lg:top-[max(calc(clamp(2.5rem,12svh,8rem)+12rem),min(calc(100svh-var(--sea)*0.358),40svh))] portrait:top-(--narrow-top)",
+  "bottom-[calc(var(--sea)*0.09)] portrait:bottom-[calc(var(--sea)*0.078)]",
+].join(" ");
+
+/*
+ * The entrance is plain CSS from `@starting-style`: nothing waits for
+ * JavaScript, and under reduced motion there's simply no transition.
+ */
+const ENTER = "ease-out starting:opacity-0 motion-reduce:transition-none";
+
 export function Hero() {
-  const { day, update } = useDay();
-  const reduce = useReducedMotion();
-  const rise = (step: number) => ({
-    animate: { opacity: 1, y: 0 },
-    initial: reduce ? false : { opacity: 0, y: 14 },
-    transition: { delay: step * 0.07, duration: duration.panel, ease: ease.out },
-  });
   return (
-    <section aria-labelledby="open-title" className="relative scroll-mt-0" id="open">
-      {/* Wide screens: the whole building stands to the right of the headline and fades into the page. */}
-      <motion.div aria-hidden animate={{ opacity: 1 }} className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[clamp(40rem,56.25vw,52rem)] select-none max-xl:hidden [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_72%,transparent),linear-gradient(to_right,transparent,black_46%)]" initial={reduce ? false : { opacity: 0 }} transition={{ duration: 0.8, ease: ease.out }}>
-        <Image alt="" className="object-cover object-right dark:hidden" fill sizes="(min-width: 1280px) 100vw, 1px" src="/landing/09-hero-light.jpg" />
-        <Image alt="" className="hidden object-cover object-right dark:block" fill sizes="(min-width: 1280px) 100vw, 1px" src="/landing/09-hero-dark.jpg" />
-      </motion.div>
-      <div className="mx-auto w-full max-w-6xl px-4 pt-24 md:px-6 md:pt-28">
-        <div className="mb-10 flex flex-col gap-6 xl:mb-8 xl:min-h-[min(34rem,calc(56.25vw-14rem))] xl:justify-center">
-          <div className="min-w-0 max-xl:text-center xl:max-w-[32rem]">
-            <motion.h1 {...rise(0)} className="text-balance font-semibold text-5xl tracking-tighter md:text-7xl xl:text-6xl 2xl:text-7xl" id="open-title">
-              Your back office, already built.
-            </motion.h1>
-            <motion.p {...rise(1)} className="mt-5 text-pretty text-lg text-muted-foreground md:text-xl">
-              A starter for client apps. {modules.length} modules, yours to keep or remove.
-            </motion.p>
-            <motion.div {...rise(2)} className="mt-8 flex flex-wrap gap-2 max-xl:justify-center">
-              <Button render={<Link href="/dashboard" />} size="xl">
-                Open the demo
-                <ArrowRightIcon variant="stroke" />
-              </Button>
-              <Button onClick={() => goTo("rooms")} size="xl" variant="outline">
-                Walk through a day
-                <ArrowDownIcon variant="stroke" />
-              </Button>
-            </motion.div>
-            <motion.div {...rise(3)} className="mt-8 max-w-xs max-xl:mx-auto">
-              <InputGroup className="h-10">
-                <PenLineIcon />
-                <Input aria-label="Name your workspace" dir="auto" maxLength={32} onBlur={() => update((d) => ({ workspace: d.workspace.trim() || DEFAULT_WORKSPACE }))} onChange={(e) => update(() => ({ workspace: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="Name your workspace" value={day.workspace} />
-              </InputGroup>
-            </motion.div>
-          </div>
-          <motion.div {...rise(1)} className="mx-auto w-full max-w-xl xl:hidden">
-            <Art name="01-building" sizes="(max-width: 1279px) 36rem, 1px" />
-          </motion.div>
-        </div>
-        <OpenWindow />
+    <section aria-labelledby="hero-title" className="relative isolate h-svh min-h-[40rem] overflow-clip bg-background" style={SCENE}>
+      <Sky />
+      <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2.5rem,12svh,8rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
+        <h1 className="max-w-6xl text-balance font-medium text-4xl tracking-tight min-[24rem]:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
+          {HEADLINE}
+        </h1>
+        <Button className="mt-7" render={<Link href="/dashboard" />} size="xl">
+          {ACTION}
+          <ArrowRightIcon variant="stroke" />
+        </Button>
       </div>
+      {/* The app comes into focus; the painting holds still. */}
+      <div className={`${WINDOW} transition-[opacity,translate,filter] delay-150 duration-900 starting:translate-y-7 starting:blur-[10px] ${ENTER}`}>
+        <AppWindow className="size-full" />
+      </div>
+      <Wave />
+      <Spray />
     </section>
   );
 }
