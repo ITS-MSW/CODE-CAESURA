@@ -2,7 +2,8 @@ import { modules } from "@/features/modules";
 
 /** The page's words, besides what the app itself says. */
 export const NAME = "Caesura";
-export const HEADLINE = "The storm stops at your desk.";
+/** The headline, with the word that takes the brand's colour in the middle. */
+export const HEADLINE = { before: "The storm", accent: "stops", after: "at your desk." };
 export const SUBTITLE = `${modules.length} back-office modules, already built. Keep the ones your client needs.`;
 export const ACTION = "Open the demo";
 

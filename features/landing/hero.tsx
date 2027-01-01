@@ -4,6 +4,7 @@ import { Button } from "@/components/base/button";
 import { ArrowRightIcon } from "@/components/base/icons";
 import { AppWindow } from "./app-window";
 import { ACTION, HEADLINE, SUBTITLE } from "./copy";
+import { brush, code } from "./fonts";
 import { Nav } from "./nav";
 import { Backdrop, Foot } from "./painting";
 import { VersionPill } from "./version-pill";
@@ -30,14 +31,14 @@ const ENTER = "ease-out starting:opacity-0 motion-reduce:transition-none";
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-clip bg-background" style={SCENE}>
+    <section aria-labelledby="hero-title" className={`relative isolate overflow-clip bg-background font-(family-name:--font-code) ${brush.variable} ${code.variable}`} style={SCENE}>
       <Nav />
       <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2rem,8svh,6rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
         <VersionPill />
-        <h1 className="mt-6 max-w-6xl text-balance font-medium text-4xl tracking-tight sm:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
-          {HEADLINE}
+        <h1 className="mt-6 max-w-6xl text-balance font-(family-name:--font-brush) text-4xl sm:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
+          {HEADLINE.before} <span className="text-primary dark:text-[#dccbff]">{HEADLINE.accent}</span> {HEADLINE.after}
         </h1>
-        <p className="mt-5 max-w-2xl text-pretty text-foreground/75 text-lg">{SUBTITLE}</p>
+        <p className="mt-5 max-w-3xl text-pretty text-base text-foreground/75">{SUBTITLE}</p>
         <Button className="mt-8" render={<Link href="/dashboard" />} size="xl">
           {ACTION}
           <ArrowRightIcon variant="stroke" />
