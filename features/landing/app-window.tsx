@@ -23,25 +23,35 @@ function people(count: number) {
   const ids = new Set(some.map((c) => c.id));
   return some.map((c) => ({ ...c, connections: c.connections?.filter((id) => ids.has(id)) }));
 }
-const TABLE = { contacts: people(12), state: { hidden: ["recent", "kind", "location"] } };
-const LIST = { contacts: people(7), state: { layout: "list" as const } };
+const PEOPLE = people(12);
+const HIDDEN = ["recent", "kind", "location"];
+/* Fewer columns as the window narrows, so the table never scrolls sideways. */
+const VIEWS = {
+  wide: { contacts: PEOPLE, state: { hidden: HIDDEN } },
+  medium: { contacts: PEOPLE, state: { hidden: [...HIDDEN, "knownBy"] } },
+  narrow: { contacts: PEOPLE, state: { hidden: [...HIDDEN, "knownBy", "last"] } },
+  list: { contacts: people(7), state: { layout: "list" as const } },
+};
 
-/** Below the width where the sidebar and the table both fit. False on the server. */
-function useCompact() {
-  return React.useSyncExternalStore(
-    (onChange) => {
-      const q = window.matchMedia("(max-width: 1023px)");
-      q.addEventListener("change", onChange);
-      return () => q.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(max-width: 1023px)").matches,
-    () => false,
-  );
+const STEPS = ["(min-width: 1440px)", "(min-width: 1280px)", "(min-width: 1024px)"];
+const ORDER = ["wide", "medium", "narrow"] as const;
+const viewNow = () => ORDER[STEPS.findIndex((q) => window.matchMedia(q).matches)] ?? "list";
+function subscribe(onChange: () => void) {
+  const queries = STEPS.map((q) => window.matchMedia(q));
+  for (const q of queries) q.addEventListener("change", onChange);
+  return () => {
+    for (const q of queries) q.removeEventListener("change", onChange);
+  };
+}
+
+/** Which view fits. The server, which can't know, draws the wide one. */
+function useView() {
+  return React.useSyncExternalStore(subscribe, viewNow, () => "wide" as const);
 }
 
 export function AppWindow({ className }: { className?: string }) {
-  const compact = useCompact();
-  const view = compact ? LIST : TABLE;
+  const name = useView();
+  const view = VIEWS[name];
   return (
     <div className={cn("flex overflow-hidden rounded-2xl border bg-sidebar font-sans", className)}>
       {/* Taken out of the flow, so the page sets the window's height, not the module list. */}
@@ -56,7 +66,7 @@ export function AppWindow({ className }: { className?: string }) {
           <ModuleNav compact={false} current={current} onNavigate={noop} />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col bg-background pb-8 lg:my-1.5 lg:mr-1.5 lg:rounded-xl lg:border">
+      <div className="flex min-w-0 flex-1 flex-col bg-background pb-24 lg:my-1.5 lg:mr-1.5 lg:rounded-xl lg:border">
         <header className="flex h-12 shrink-0 items-center border-b px-4">
           <h2 className="font-semibold text-sm">{current?.label}</h2>
         </header>
@@ -65,7 +75,7 @@ export function AppWindow({ className }: { className?: string }) {
           contacts={view.contacts}
           heading={false}
           initialState={view.state}
-          key={compact ? "list" : "table"}
+          key={name}
           locations={LOCATIONS}
           team={STAFF}
           today={TODAY}
