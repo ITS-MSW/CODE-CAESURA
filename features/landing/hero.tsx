@@ -3,8 +3,10 @@ import type * as React from "react";
 import { Button } from "@/components/base/button";
 import { ArrowRightIcon } from "@/components/base/icons";
 import { AppWindow } from "./app-window";
-import { ACTION, HEADLINE } from "./copy";
+import { ACTION, HEADLINE, SUBTITLE } from "./copy";
+import { Nav } from "./nav";
 import { Sea, Sky, Spray } from "./painting";
+import { VersionPill } from "./version-pill";
 
 /** How wide each painting is drawn: the sky behind the headline, and the water at the end. */
 const SCENE = { "--end": "max(115vw, 44rem)", "--sea": "max(100vw, 64rem)" } as React.CSSProperties;
@@ -28,11 +30,14 @@ const ENTER = "ease-out starting:opacity-0 motion-reduce:transition-none";
 export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-clip bg-background" style={SCENE}>
-      <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2.5rem,12svh,8rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
-        <h1 className="max-w-6xl text-balance font-medium text-4xl tracking-tight min-[24rem]:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
+      <Nav />
+      <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2rem,8svh,6rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
+        <VersionPill />
+        <h1 className="mt-6 max-w-6xl text-balance font-medium text-4xl tracking-tight min-[24rem]:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
           {HEADLINE}
         </h1>
-        <Button className="mt-7" render={<Link href="/dashboard" />} size="xl">
+        <p className="mt-5 max-w-2xl text-pretty text-foreground/75 text-lg">{SUBTITLE}</p>
+        <Button className="mt-8" render={<Link href="/dashboard" />} size="xl">
           {ACTION}
           <ArrowRightIcon variant="stroke" />
         </Button>
