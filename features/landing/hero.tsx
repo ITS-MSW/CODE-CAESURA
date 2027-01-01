@@ -5,19 +5,20 @@ import { ArrowRightIcon } from "@/components/base/icons";
 import { AppWindow } from "./app-window";
 import { ACTION, HEADLINE, SUBTITLE } from "./copy";
 import { Nav } from "./nav";
-import { Sea, Sky, Spray } from "./painting";
+import { Backdrop, Foot } from "./painting";
 import { VersionPill } from "./version-pill";
 
-/** How wide each painting is drawn: the sky behind the headline, and the water at the end. */
-const SCENE = { "--end": "max(115vw, 44rem)", "--sea": "max(100vw, 64rem)" } as React.CSSProperties;
+/** How wide each painting is drawn: the backdrop, and the waves at the foot. */
+const SCENE = { "--end": "max(100vw, 44rem)", "--sea": "max(100vw, 64rem)" } as React.CSSProperties;
 
 /*
- * The app is most of the page: tall enough to use, ending in the water. The
- * last 6rem fade out, and the front wave laps over that foot only.
+ * The app is most of the page. It's as tall as its Network page needs, so
+ * nothing inside it scrolls; the last 6rem fade out, and the waves lap over
+ * that foot only.
  */
 const WINDOW = [
-  "relative z-20 mx-auto h-[clamp(36rem,100svh,56rem)] w-[min(76rem,88vw)]",
-  "portrait:h-[clamp(32rem,78svh,48rem)] portrait:w-[calc(100vw-1.5rem)]",
+  "relative z-20 mx-auto min-h-[46rem] w-[min(76rem,88vw)]",
+  "portrait:min-h-[36rem] portrait:w-[calc(100vw-1.5rem)]",
   "[mask-image:linear-gradient(to_bottom,black_calc(100%-6rem),transparent)]",
 ].join(" ");
 
@@ -33,7 +34,7 @@ export function Hero() {
       <Nav />
       <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2rem,8svh,6rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
         <VersionPill />
-        <h1 className="mt-6 max-w-6xl text-balance font-medium text-4xl tracking-tight min-[24rem]:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
+        <h1 className="mt-6 max-w-6xl text-balance font-medium text-4xl tracking-tight sm:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
           {HEADLINE}
         </h1>
         <p className="mt-5 max-w-2xl text-pretty text-foreground/75 text-lg">{SUBTITLE}</p>
@@ -42,16 +43,15 @@ export function Hero() {
           <ArrowRightIcon variant="stroke" />
         </Button>
       </div>
-      {/* The sky hangs from this box's top edge, so the bolts stay just above the app at any size. */}
-      <div className="relative mt-[clamp(3rem,10svh,6rem)] pb-[calc(var(--end)*0.09)]">
-        <Sky />
+      {/* The painting hangs from this box's top edge, so the bolts stay just above the app at any size. */}
+      <div className="relative mt-[clamp(3rem,10svh,6rem)] pb-[calc(var(--end)*0.08)]">
+        <Backdrop />
         {/* The app comes into focus; the painting holds still. */}
         <div className={`${WINDOW} transition-[opacity,translate,filter] delay-150 duration-900 starting:translate-y-7 starting:blur-[10px] ${ENTER}`}>
-          <AppWindow className="size-full" />
+          <AppWindow className="min-h-[inherit] w-full" />
         </div>
       </div>
-      <Sea />
-      <Spray />
+      <Foot />
     </section>
   );
 }
