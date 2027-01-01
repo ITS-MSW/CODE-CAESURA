@@ -1,5 +1,15 @@
 {
   "items": {
+    "agent": {
+      "files": {
+        "lib/agent.ts": "d19663a91c970872"
+      }
+    },
+    "agent-approval-block": {
+      "files": {
+        "components/blocks/agent-approval.tsx": "61d5716a5a6953e3"
+      }
+    },
     "agent-approvals-demo": {
       "files": {
         "demo/screens/agent-approvals.ts": "39fcee3d162f016b"
@@ -10,6 +20,26 @@
         "components/screens/agent-approvals.tsx": "797a79a00b285ae1"
       }
     },
+    "agent-chat-screen": {
+      "files": {
+        "components/screens/agent-chat.tsx": "dbe20c79a48c5cb0"
+      }
+    },
+    "agent-composer-block": {
+      "files": {
+        "components/blocks/agent-composer.tsx": "1fce174a7870b172"
+      }
+    },
+    "agent-composer-demo": {
+      "files": {
+        "demo/agent-composer.ts": "0a37e5d31c7408e2"
+      }
+    },
+    "agent-message-block": {
+      "files": {
+        "components/blocks/agent-message.tsx": "be774f240b35978f"
+      }
+    },
     "agent-runs-demo": {
       "files": {
         "demo/screens/agent-runs.ts": "70969ff2c38d5f4a"
@@ -18,6 +48,26 @@
     "agent-runs-screen": {
       "files": {
         "components/screens/agent-runs.tsx": "a2e6d4250ca8aeff"
+      }
+    },
+    "agent-settings-demo": {
+      "files": {
+        "demo/screens/agent-settings.ts": "a97124b72bb8f7b7"
+      }
+    },
+    "agent-settings-screen": {
+      "files": {
+        "components/screens/agent-settings.tsx": "350fc6692a92ade0"
+      }
+    },
+    "agent-thinking-block": {
+      "files": {
+        "components/blocks/agent-thinking.tsx": "061556be9d6c634f"
+      }
+    },
+    "agent-tool-calls-block": {
+      "files": {
+        "components/blocks/agent-tool-calls.tsx": "ab41a6038dad4844"
       }
     },
     "alert-dialog": {
@@ -43,6 +93,11 @@
     "avatar": {
       "files": {
         "components/base/avatar.tsx": "35e5169cef3d6fc0"
+      }
+    },
+    "badge": {
+      "files": {
+        "components/base/badge.tsx": "009f3af04b51e962"
       }
     },
     "bklit": {
@@ -702,6 +757,11 @@
         "components/base/meter.tsx": "37bd5c66c218c0a7"
       }
     },
+    "model-picker": {
+      "files": {
+        "components/base/model-picker.tsx": "41f3b9675115f052"
+      }
+    },
     "money-input": {
       "files": {
         "components/base/money-input.tsx": "22023a96349891bd"
@@ -1065,6 +1125,11 @@
     "use-controllable-state": {
       "files": {
         "hooks/use-controllable-state.ts": "3545ef6df6e5cb1b"
+      }
+    },
+    "use-elapsed": {
+      "files": {
+        "hooks/use-elapsed.ts": "2e9eca12a1d4bef3"
       }
     },
     "use-now": {
