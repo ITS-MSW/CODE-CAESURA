@@ -38,4 +38,4 @@ The real sidebar and the library's Contact Network on the Network module's demo 
 
 One card per screen, changing sides down the page: a title, a line, and a panel with the real screen in a window anchored top left and cut off right and bottom. The screens read their module's service, so they show the demo's data, and what is done in them isn't kept. Each is fetched as its card comes near. The panel shows no scrollbar.
 
-Behind each window the dark painting (`clouds.webp`, in greys) is dithered with the library's Bayer field (`components/charts/bklit/dither`) in `--primary`, drawn on a canvas in the browser. To show another screen, add it to `FEATURES` in `copy.ts` and to `SCREENS` in `feature-card.tsx`.
+Behind each window the dark painting (`clouds.webp`, in greys) is dithered with the library's Bayer field (`components/charts/bklit/dither`) in `--primary`, drawn on a canvas in the browser. Where a screen pins something to its foot or puts the card's subject below the first part (Approvals, Contracts on phones), its window file sizes it to what the panel shows. To show another screen, add it to `FEATURES` in `copy.ts` and to `SCREENS` in `feature-card.tsx`.
