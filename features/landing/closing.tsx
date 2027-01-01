@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/base/button";
+import { Container } from "./container";
 import { ACTION, AWAY, CLOSING, NAME } from "./copy";
 import { code, display } from "./fonts";
 import { Shore } from "./painting";
@@ -23,19 +24,22 @@ export function Closing() {
 
 export function Footer() {
   return (
-    <footer className={`px-4 lg:px-[3.75%] ${FACES}`}>
-      <div className="flex items-center justify-between gap-3 border-t py-6">
-        <Link className="focus-ring rounded-md font-(family-name:--font-display) font-bold text-2xl" href="/">
-          {NAME}
-        </Link>
-        <nav aria-label="Footer" className="flex items-center gap-1">
-          {AWAY.map((to) => (
-            <a key={to.href} className="focus-ring inline-flex h-8 items-center rounded-md px-3 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground" href={to.href} rel="noreferrer" target="_blank">
-              {to.label}
-            </a>
-          ))}
-        </nav>
-      </div>
+    <footer className={`px-4 lg:px-8 ${FACES}`}>
+      <Container>
+        <div className="flex items-center justify-between gap-3 border-t py-6">
+          <Link className="focus-ring rounded-md font-(family-name:--font-display) font-bold text-2xl" href="/">
+            {NAME}
+          </Link>
+          {/* Pulled out by the link's padding, so the last word ends where the page does. */}
+          <nav aria-label="Footer" className="-mr-3 flex items-center gap-1">
+            {AWAY.map((to) => (
+              <a key={to.href} className="focus-ring inline-flex h-8 items-center rounded-md px-3 text-muted-foreground text-sm transition-colors duration-(--duration-fast) hover:text-foreground" href={to.href} rel="noreferrer" target="_blank">
+                {to.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </Container>
     </footer>
   );
 }

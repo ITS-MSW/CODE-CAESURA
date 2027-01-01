@@ -7,6 +7,7 @@ Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a mo
 | Piece | File |
 | --- | --- |
 | The words and links | `copy.ts` |
+| The shared width (7xl) of the navbar, window, cards and footer | `container.tsx` |
 | Its faces (Funnel Display, Fira Code) | `fonts.ts` |
 | Layout of the hero | `hero.tsx` |
 | Navbar | `nav.tsx` |

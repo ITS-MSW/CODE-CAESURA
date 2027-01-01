@@ -2,6 +2,7 @@ import Link from "next/link";
 import type * as React from "react";
 import { Button } from "@/components/base/button";
 import { AppWindow } from "./app-window";
+import { Container } from "./container";
 import { ACTION, HEADLINE, SUBTITLE } from "./copy";
 import { code, display } from "./fonts";
 import { Nav } from "./nav";
@@ -17,8 +18,7 @@ const SCENE = { "--end": "max(100vw, 44rem)" } as React.CSSProperties;
  * all, before the water begins.
  */
 const WINDOW = [
-  "relative z-20 mx-auto min-h-[max(46rem,min(66vw,79rem))] w-[min(76rem,max(82vw,min(92vw,68rem)))]",
-  "portrait:min-h-[36rem] portrait:w-[calc(100vw-1.5rem)]",
+  "relative z-20 min-h-[max(46rem,min(66vw,79rem))] portrait:min-h-[36rem]",
   "[mask-image:linear-gradient(to_bottom,black_calc(100%-9rem),transparent)]",
 ].join(" ");
 
@@ -43,11 +43,13 @@ export function Hero() {
           {ACTION}
         </Button>
       </div>
-      <div className="relative mt-[clamp(3rem,12svh,7rem)] pb-[calc(var(--end)*0.11)] portrait:pb-[14vw]">
+      <div className="relative mt-[clamp(3rem,12svh,7rem)] px-4 pb-[calc(var(--end)*0.11)] lg:px-8 portrait:pb-[14vw]">
         {/* The app rises into place; the painting holds still. */}
-        <div className={`${WINDOW} transition-[opacity,translate] delay-150 duration-900 starting:translate-y-7 ${ENTER}`}>
-          <AppWindow className="min-h-[inherit] w-full" />
-        </div>
+        <Container>
+          <div className={`${WINDOW} transition-[opacity,translate] delay-150 duration-900 starting:translate-y-7 ${ENTER}`}>
+            <AppWindow className="min-h-[inherit] w-full" />
+          </div>
+        </Container>
       </div>
       <Wave />
     </section>
