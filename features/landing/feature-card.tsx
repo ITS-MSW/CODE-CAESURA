@@ -23,6 +23,7 @@ const SCREENS: Record<FeatureId, React.ComponentType> = {
   invoices: dynamic(() => import("./windows/invoices"), { loading: Loading, ssr: false }),
   mail: dynamic(() => import("./windows/mail"), { loading: Loading, ssr: false }),
   pipeline: dynamic(() => import("./windows/pipeline"), { loading: Loading, ssr: false }),
+  approvals: dynamic(() => import("./windows/approvals"), { loading: Loading, ssr: false }),
 };
 
 /** A title, a line, and the real screen over the storm, cut off by its panel. */
@@ -43,7 +44,7 @@ export function FeatureCard({ feature, flip }: { feature: Feature; flip: boolean
         <h2 className="text-balance font-(family-name:--font-brush) text-4xl xl:text-5xl">{feature.title}</h2>
         <p className="max-w-sm text-pretty text-muted-foreground text-sm md:text-base">{feature.line}</p>
       </div>
-      <div className="relative m-2 mt-0 h-[30rem] min-w-0 overflow-clip rounded-2xl bg-background lg:mt-2 lg:h-auto" ref={panel}>
+      <div className="@container relative m-2 mt-0 h-[30rem] min-w-0 overflow-clip rounded-2xl bg-background lg:mt-2 lg:h-auto" ref={panel}>
         <StormDither cut={feature.cut} />
         <DemoWindow className="absolute top-14 left-3 h-[52rem] w-[calc(100%-0.75rem)] lg:top-24 lg:left-22 lg:w-[70rem]" crumb={feature.crumb} module={feature.module}>
           {near ? <Screen /> : <Loading />}
