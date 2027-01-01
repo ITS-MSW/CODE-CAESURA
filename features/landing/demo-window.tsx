@@ -9,12 +9,21 @@ import { cn } from "@/lib/utils";
 /*
  * A window onto the app: the workspace's name, the real sidebar as its rail,
  * and a screen. The panel it sits in cuts it off, so nothing inside shows a
- * scrollbar.
+ * scrollbar. A `roomy` window gives the rail up below `xl`, for a screen that
+ * needs the width.
  */
 const WORKSPACE = "Meridian Works";
 const noop = () => {};
 
-export function DemoWindow({ module, crumb, className, children }: { module: string; crumb: string; className?: string; children: React.ReactNode }) {
+interface DemoWindowProps {
+  module: string;
+  crumb: string;
+  roomy?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export function DemoWindow({ module, crumb, roomy, className, children }: DemoWindowProps) {
   const current = modules.find((m) => m.id === module);
   return (
     <div className={cn("flex flex-col overflow-clip rounded-2xl border bg-sidebar font-sans shadow-xl **:[scrollbar-width:none]", className)}>
@@ -28,13 +37,13 @@ export function DemoWindow({ module, crumb, className, children }: { module: str
         </p>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="hidden w-16 shrink-0 overflow-clip p-2 lg:block">
+        <div className={cn("hidden w-16 shrink-0 overflow-clip p-2", roomy ? "xl:block" : "lg:block")}>
           {/* Each window keeps its own gliding pill. */}
           <LayoutGroup id={`window-${module}`}>
             <ModuleNav compact current={current} onNavigate={noop} />
           </LayoutGroup>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col overflow-clip bg-background lg:rounded-tl-xl lg:border-t lg:border-l">{children}</div>
+        <div className={cn("flex min-w-0 flex-1 flex-col overflow-clip bg-background", roomy ? "xl:rounded-tl-xl xl:border-t xl:border-l" : "lg:rounded-tl-xl lg:border-t lg:border-l")}>{children}</div>
       </div>
     </div>
   );

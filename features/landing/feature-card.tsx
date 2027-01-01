@@ -26,12 +26,16 @@ const SCREENS: Record<FeatureId, React.ComponentType> = {
   approvals: dynamic(() => import("./windows/approvals"), { loading: Loading, ssr: false }),
 };
 
+/* Approvals pins Approve to the far side of its detail, which only fits on a small laptop without the rail and the inset. */
+const ROOMY = new Set<FeatureId>(["approvals"]);
+
 /** A title, a line, and the real screen over the storm, cut off by its panel. */
 export function FeatureCard({ feature, flip }: { feature: Feature; flip: boolean }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const near = useInView(panel, { margin: "600px 0px", once: true });
   const reduce = useReducedMotion();
   const Screen = SCREENS[feature.id];
+  const roomy = ROOMY.has(feature.id);
   return (
     <motion.li
       className={cn("grid overflow-clip rounded-3xl border bg-card lg:h-[35rem]", flip ? "lg:grid-cols-[2fr_1fr]" : "lg:grid-cols-[1fr_2fr]")}
@@ -46,7 +50,12 @@ export function FeatureCard({ feature, flip }: { feature: Feature; flip: boolean
       </div>
       <div className="@container relative m-2 mt-0 h-[30rem] min-w-0 overflow-clip rounded-2xl bg-background lg:mt-2 lg:h-auto" ref={panel}>
         <StormDither cut={feature.cut} />
-        <DemoWindow className="absolute top-14 left-3 h-[52rem] w-[calc(100%-0.75rem)] lg:top-24 lg:left-22 lg:w-[70rem]" crumb={feature.crumb} module={feature.module}>
+        <DemoWindow
+          className={cn("absolute top-14 left-3 h-[52rem] w-[calc(100%-0.75rem)] lg:top-24 lg:w-[70rem]", roomy ? "xl:left-22" : "lg:left-22")}
+          crumb={feature.crumb}
+          module={feature.module}
+          roomy={roomy}
+        >
           {near ? <Screen /> : <Loading />}
         </DemoWindow>
       </div>
