@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The caesura sign: a pause, as it is written in music. -->
+  <rect width="32" height="32" rx="7" fill="#7024F5"/>
+  <path d="M9 23 15 9M17 23 23 9" fill="none" stroke="#F5F2EC" stroke-width="3.6" stroke-linecap="round"/>
+</svg>
