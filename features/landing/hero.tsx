@@ -4,27 +4,19 @@ import { Button } from "@/components/base/button";
 import { ArrowRightIcon } from "@/components/base/icons";
 import { AppWindow } from "./app-window";
 import { ACTION, HEADLINE } from "./copy";
-import { Sky, Spray, Wave } from "./painting";
+import { Sea, Sky, Spray } from "./painting";
 
-/**
- * How wide the painting is drawn: across the screen, tall enough to fill it,
- * and on narrow screens no more than 175% wide. `--narrow-top` is where the
- * app starts on an upright screen, low enough to leave the storm in view above it.
- */
-const SCENE = { "--narrow-top": "max(20rem, 50svh)", "--sea": "max(100vw, min(179svh, 175vw))" } as React.CSSProperties;
+/** How wide each painting is drawn: the sky behind the headline, and the water at the end. */
+const SCENE = { "--end": "max(115vw, 44rem)", "--sea": "max(100vw, 64rem)" } as React.CSSProperties;
 
 /*
- * The window's place, measured against the painting (its height is
- * --sea / 1.789): it ends just under the front wave, starts about a third of
- * the way down, and never climbs into the headline.
+ * The app is most of the page: tall enough to use, ending in the water. The
+ * last 6rem fade out, and the front wave laps over that foot only.
  */
 const WINDOW = [
-  "absolute left-1/2 z-20 -translate-x-1/2",
-  "w-[min(80rem,calc(var(--sea)*0.64),calc(100vw-1.5rem))] max-md:w-[calc(100vw-1.5rem)] portrait:w-[calc(100vw-1.5rem)]",
-  // The first term is where the button ends plus some air; two-line headlines need more.
-  "top-[max(calc(clamp(2.5rem,12svh,8rem)+15rem),min(calc(100svh-var(--sea)*0.358),40svh))]",
-  "lg:top-[max(calc(clamp(2.5rem,12svh,8rem)+12rem),min(calc(100svh-var(--sea)*0.358),40svh))] portrait:top-(--narrow-top)",
-  "bottom-[calc(var(--sea)*0.09)] portrait:bottom-[calc(var(--sea)*0.078)]",
+  "relative z-20 mx-auto h-[clamp(36rem,100svh,56rem)] w-[min(76rem,88vw)]",
+  "portrait:h-[clamp(32rem,78svh,48rem)] portrait:w-[calc(100vw-1.5rem)]",
+  "[mask-image:linear-gradient(to_bottom,black_calc(100%-6rem),transparent)]",
 ].join(" ");
 
 /*
@@ -35,8 +27,7 @@ const ENTER = "ease-out starting:opacity-0 motion-reduce:transition-none";
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="relative isolate h-svh min-h-[40rem] overflow-clip bg-background" style={SCENE}>
-      <Sky />
+    <section aria-labelledby="hero-title" className="relative isolate overflow-clip bg-background" style={SCENE}>
       <div className={`relative z-10 flex flex-col items-center px-4 pt-[clamp(2.5rem,12svh,8rem)] text-center transition-[opacity,translate] duration-700 starting:translate-y-3 ${ENTER}`}>
         <h1 className="max-w-6xl text-balance font-medium text-4xl tracking-tight min-[24rem]:text-5xl md:text-6xl xl:text-7xl" id="hero-title">
           {HEADLINE}
@@ -46,11 +37,15 @@ export function Hero() {
           <ArrowRightIcon variant="stroke" />
         </Button>
       </div>
-      {/* The app comes into focus; the painting holds still. */}
-      <div className={`${WINDOW} transition-[opacity,translate,filter] delay-150 duration-900 starting:translate-y-7 starting:blur-[10px] ${ENTER}`}>
-        <AppWindow className="size-full" />
+      {/* The sky hangs from this box's top edge, so the bolts stay just above the app at any size. */}
+      <div className="relative mt-[clamp(3rem,10svh,6rem)] pb-[calc(var(--end)*0.09)]">
+        <Sky />
+        {/* The app comes into focus; the painting holds still. */}
+        <div className={`${WINDOW} transition-[opacity,translate,filter] delay-150 duration-900 starting:translate-y-7 starting:blur-[10px] ${ENTER}`}>
+          <AppWindow className="size-full" />
+        </div>
       </div>
-      <Wave />
+      <Sea />
       <Spray />
     </section>
   );

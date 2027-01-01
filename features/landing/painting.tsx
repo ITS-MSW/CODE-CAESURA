@@ -6,47 +6,55 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /*
- * The Still, in layers that share one box, so they stay registered at every
- * size: the sky, then the app (not part of this file), the front wave that
- * laps over it, and loose spray. The box sits on the bottom edge, as wide
- * as `--sea` (set by the hero).
+ * The Still, in layers. The painting is used twice. At the top it is the sky
+ * behind the headline, hung from where the app begins so both bolts show just
+ * above it. At the end it is the sea the app stands in: the water behind, the
+ * front wave lapping over the window's foot, and loose spray.
+ *
+ * Boxes keep the painting's ratio so layers drawn alike stay registered.
+ * Widths come from `--sea` (the sky) and `--end` (the water), set by the hero.
  */
-const BOX = "pointer-events-none absolute bottom-0 left-1/2 aspect-[2520/1409] w-(--sea) -translate-x-1/2 select-none";
+const FRAME = "pointer-events-none absolute left-1/2 aspect-[2520/1409] -translate-x-1/2 select-none";
+const END = `${FRAME} bottom-0 w-(--end)`;
 const SIZES = "(max-width: 767px) 180vw, 115vw";
-/*
- * Upright screens get the sky with the calm middle cut out, so both bolts and both
- * crests fit. It's raised until its horizon meets the top of the app, which
- * leaves the storm in view between the button and the window.
- */
-const NARROW = "pointer-events-none absolute left-1/2 top-[calc(var(--narrow-top)-71.8vw)] aspect-[1814/1409] w-[140vw] -translate-x-1/2 select-none landscape:hidden";
 
-function Layer({ name, className, sizes = SIZES }: { name: string; className?: string; sizes?: string }) {
-  return <Image alt="" className={cn("object-cover", className)} draggable={false} fetchPriority="high" fill sizes={sizes} src={`/landing/still/${name}.webp`} />;
+function Layer({ name, className, sizes = SIZES, eager }: { name: string; className?: string; sizes?: string; eager?: boolean }) {
+  return <Image alt="" className={cn("object-cover", className)} draggable={false} fetchPriority={eager ? "high" : "auto"} fill sizes={sizes} src={`/landing/still/${name}.webp`} />;
 }
 
-/** Behind everything. Its top edge melts into the section's colour on tall screens. */
+/**
+ * Behind the headline; place it in the box that holds the app. Upright
+ * screens get the sky with its calm middle cut out, so both bolts and both
+ * crests fit.
+ */
 export function Sky() {
   return (
     <>
-      <div aria-hidden className={cn(BOX, "[mask-image:linear-gradient(to_bottom,transparent,black_14%)] portrait:hidden")}>
-        <Layer className="dark:hidden" name="sky-light" />
-        <Layer className="hidden dark:block" name="sky-dark" />
+      <div aria-hidden className={cn(FRAME, "-z-10 top-[calc(var(--sea)*-0.39)] w-(--sea) [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_56%,transparent_74%)] portrait:hidden")}>
+        <Layer className="opacity-70 dark:hidden" eager name="sky-light" />
+        <Layer className="hidden dark:block" eager name="sky-dark" />
       </div>
-      <div aria-hidden className={cn(NARROW, "[mask-image:linear-gradient(to_bottom,transparent,black_18%,black_86%,transparent)]")}>
-        <Layer className="dark:hidden" name="sky-light-narrow" sizes="140vw" />
-        <Layer className="hidden dark:block" name="sky-dark-narrow" sizes="140vw" />
+      <div aria-hidden className="pointer-events-none absolute top-[-76vw] left-1/2 -z-10 aspect-[1814/1409] w-[140vw] -translate-x-1/2 select-none [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_62%,transparent_80%)] landscape:hidden">
+        <Layer className="opacity-70 dark:hidden" eager name="sky-light-narrow" sizes="140vw" />
+        <Layer className="hidden dark:block" eager name="sky-dark-narrow" sizes="140vw" />
       </div>
     </>
   );
 }
 
-/** In front of the app. Clicks pass through the water to what's under it. */
-export function Wave() {
+/** The water at the end: the far sea behind the app, the front wave over its foot. Clicks pass through. */
+export function Sea() {
   return (
-    <div aria-hidden className={cn(BOX, "z-30")}>
-      <Layer className="dark:hidden" name="wave-light" />
-      <Layer className="hidden dark:block" name="wave-dark" />
-    </div>
+    <>
+      <div aria-hidden className={cn(END, "-z-10 [mask-image:linear-gradient(to_bottom,transparent_58%,black_74%)]")}>
+        <Layer className="dark:hidden" name="sky-light" />
+        <Layer className="hidden dark:block" name="sky-dark" />
+      </div>
+      <div aria-hidden className={cn(END, "z-30")}>
+        <Layer className="dark:hidden" name="wave-light" />
+        <Layer className="hidden dark:block" name="wave-dark" />
+      </div>
+    </>
   );
 }
 
@@ -72,7 +80,7 @@ export function Spray() {
   }, [reduce, toX, toY]);
   return (
     // The blend sits on the moving element: a transformed parent would keep it to itself.
-    <motion.div aria-hidden className={cn(BOX, "z-40 hidden mix-blend-screen dark:block portrait:dark:hidden")} style={{ x, y }}>
+    <motion.div aria-hidden className={cn(END, "z-40 hidden mix-blend-screen dark:block portrait:dark:hidden")} style={{ x, y }}>
       <Layer name="spray" />
     </motion.div>
   );
