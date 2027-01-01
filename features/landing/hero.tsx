@@ -44,8 +44,8 @@ export function Hero() {
         </Button>
       </div>
       <div className="relative mt-[clamp(3rem,12svh,7rem)] pb-[calc(var(--end)*0.11)] portrait:pb-[14vw]">
-        {/* The app comes into focus; the painting holds still. */}
-        <div className={`${WINDOW} transition-[opacity,translate,filter] delay-150 duration-900 starting:translate-y-7 starting:blur-[10px] ${ENTER}`}>
+        {/* The app rises into place; the painting holds still. */}
+        <div className={`${WINDOW} transition-[opacity,translate] delay-150 duration-900 starting:translate-y-7 ${ENTER}`}>
           <AppWindow className="min-h-[inherit] w-full" />
         </div>
       </div>
