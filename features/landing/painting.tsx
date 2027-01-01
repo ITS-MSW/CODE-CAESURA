@@ -2,44 +2,62 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 /*
- * The Still, in two parts. The backdrop is one tall painting behind the whole
- * hero, hung from where the app begins so the storm breaks just above it; its
- * sea carries on down behind the app. At the foot, the painting's own waves
- * fade in over the window, kept quiet so they blend. Nothing moves.
+ * The Still, in two layers, both kept quiet. Behind everything, the tall
+ * painting greyed into the page's own colour, its sea fading out. In front of
+ * the app's foot, the front wave: greyed, crisp at the crests, higher at the
+ * sides, and gone into the page at the very bottom. Nothing moves.
  *
- * Widths come from `--sea` (the backdrop) and `--end` (the waves at the foot).
+ * Widths come from `--sea` (the painting) and `--end` (the wave). The greys
+ * are baked into the wave; the painting is greyed here, over `--background`.
  */
 const FRAME = "pointer-events-none absolute left-1/2 -translate-x-1/2 select-none";
+const GREY = "saturate-[.15] opacity-40 dark:opacity-50";
 
-function Layer({ name, className, sizes = "115vw", eager }: { name: string; className?: string; sizes?: string; eager?: boolean }) {
+function Layer({ name, className, sizes = "100vw", eager }: { name: string; className?: string; sizes?: string; eager?: boolean }) {
   return <Image alt="" className={cn("object-cover", className)} draggable={false} fetchPriority={eager ? "high" : "auto"} fill sizes={sizes} src={`/landing/still/${name}.webp`} />;
 }
 
-/**
- * Place it in the box that holds the app. Upright screens get a cut with the
- * calm middle taken out, so both bolts and both crests fit.
- */
-export function Backdrop() {
+/** One picture per theme, in one box. */
+function Themed({ name, sizes, eager }: { name: (theme: "light" | "dark") => string; sizes?: string; eager?: boolean }) {
   return (
     <>
-      <div aria-hidden className={cn(FRAME, "-z-10 top-[calc(var(--sea)*-0.95)] aspect-[1789/3600] w-(--sea) portrait:hidden")}>
-        <Layer className="opacity-70 dark:hidden" eager name="backdrop-light" />
-        <Layer className="hidden dark:block" eager name="backdrop-dark" />
-      </div>
-      <div aria-hidden className={cn(FRAME, "-z-10 top-[-185vw] aspect-[1287/4000] w-[140vw] landscape:hidden")}>
-        <Layer className="opacity-70 dark:hidden" eager name="backdrop-light-narrow" sizes="140vw" />
-        <Layer className="hidden dark:block" eager name="backdrop-dark-narrow" sizes="140vw" />
-      </div>
+      <Layer className="dark:hidden" eager={eager} name={name("light")} sizes={sizes} />
+      <Layer className="hidden dark:block" eager={eager} name={name("dark")} sizes={sizes} />
     </>
   );
 }
 
-/** The waves over the window's foot. Clicks pass through. */
-export function Foot() {
+/** The painting on a wide screen: stands on the foot of the section. */
+export function Backdrop() {
   return (
-    <div aria-hidden className={cn(FRAME, "bottom-0 z-30 aspect-[1789/393] w-(--end)")}>
-      <Layer className="opacity-60 dark:hidden" name="foot-light" />
-      <Layer className="hidden opacity-70 dark:block" name="foot-dark" />
+    <div aria-hidden className={cn(FRAME, GREY, "bottom-0 -z-10 aspect-[1789/2244] w-(--sea) portrait:hidden")}>
+      <Themed eager name={(t) => `backdrop-${t}`} />
     </div>
+  );
+}
+
+/**
+ * The painting on an upright screen, cut so both bolts fit. Place it in the
+ * box that holds the app: it hangs from that box's top, bolts just above it.
+ */
+export function UprightBackdrop() {
+  return (
+    <div aria-hidden className={cn(FRAME, GREY, "top-[-185vw] -z-10 aspect-[1287/2244] w-[140vw] landscape:hidden")}>
+      <Themed eager name={(t) => `backdrop-${t}-narrow`} sizes="140vw" />
+    </div>
+  );
+}
+
+/** The front wave, over the window's foot. Clicks pass through. */
+export function Wave() {
+  return (
+    <>
+      <div aria-hidden className={cn(FRAME, "bottom-0 z-30 aspect-[2520/849] w-(--end) portrait:hidden")}>
+        <Themed name={(t) => `wave-${t}`} />
+      </div>
+      <div aria-hidden className={cn(FRAME, "bottom-0 z-30 aspect-[1814/849] w-[115vw] landscape:hidden")}>
+        <Themed name={(t) => `wave-${t}-narrow`} sizes="115vw" />
+      </div>
+    </>
   );
 }
