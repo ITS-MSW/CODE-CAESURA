@@ -1,6 +1,6 @@
 # Landing page
 
-The public page at `/`, built one section at a time. So far it is the hero: a muted painted storm behind the headline and the app's Network page, with a wave across its foot. The app itself is unchanged behind sign-in.
+The public page at `/`, built one section at a time: the hero (a muted painted storm behind the headline and the app's Network page, with a wave across its foot), then the features. The app itself is unchanged behind sign-in.
 
 Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a module: it is not listed in `features/modules.ts`.
 
@@ -13,6 +13,9 @@ Code lives in `features/landing/`; the route is `app/(landing)/`. It is not a mo
 | Version pill (reads `package.json`) | `version-pill.tsx` |
 | The painting and the front wave | `painting.tsx` |
 | The app window | `app-window.tsx` |
+| The feature cards | `features.tsx`, `feature-card.tsx` |
+| Their windows and screens | `demo-window.tsx`, `windows/` |
+| The dithered storm | `dither.tsx` |
 | Art | `public/landing/still/` |
 
 ## The window
@@ -30,3 +33,9 @@ The real sidebar and the library's Contact Network on the Network module's demo 
 ## The art
 
 `backdrop-*` is the tall painting per theme (clouds down both sides, open centre), greyed, its sky matched to the page colour. The rest keeps 0.4 of its contrast in dark and 0.16 in light, so both themes read equally quiet. It is drawn at page width from the top; above 1920px the page is shorter than the painting and the sea's foot is cut off. `wave-*` is the front wave cut out; its `-narrow` files have the calm middle cut out, for upright screens. Both are baked, so re-bake them if `--background` or `--paper` changes.
+
+## The features
+
+One card per screen, changing sides down the page: a title, a line, and a panel with the real screen in a window anchored top left and cut off right and bottom. The screens read their module's service, so they show the demo's data, and what is done in them isn't kept. Each is fetched as its card comes near. The panel shows no scrollbar.
+
+Behind each window the dark painting (`clouds.webp`, in greys) is dithered with the library's Bayer field (`components/charts/bklit/dither`) in `--primary`, drawn on a canvas in the browser. To show another screen, add it to `FEATURES` in `copy.ts` and to `SCREENS` in `feature-card.tsx`.

@@ -20,6 +20,7 @@ const SCREENS: Record<FeatureId, React.ComponentType> = {
   rooms: dynamic(() => import("./windows/rooms"), { loading: Loading, ssr: false }),
   contracts: dynamic(() => import("./windows/contracts"), { loading: Loading, ssr: false }),
   invoices: dynamic(() => import("./windows/invoices"), { loading: Loading, ssr: false }),
+  mail: dynamic(() => import("./windows/mail"), { loading: Loading, ssr: false }),
 };
 
 /** A title, a line, and the real screen over the storm, cut off by its panel. */
