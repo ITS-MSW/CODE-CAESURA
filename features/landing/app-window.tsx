@@ -17,19 +17,19 @@ const WORKSPACE = "Meridian Works";
 const current = modules.find((m) => m.id === "network");
 const noop = () => {};
 
-/** Every other contact, so brokers, landlords, admins and suppliers all show. */
+/** Every other contact first, so brokers, landlords, admins and suppliers all show. */
 function people(count: number) {
-  const some = seedContacts().filter((_, i) => i % 2 === 0).slice(0, count);
+  const all = seedContacts();
+  const some = [...all.filter((_, i) => i % 2 === 0), ...all.filter((_, i) => i % 2 === 1)].slice(0, count);
   const ids = new Set(some.map((c) => c.id));
   return some.map((c) => ({ ...c, connections: c.connections?.filter((id) => ids.has(id)) }));
 }
-const PEOPLE = people(12);
 const HIDDEN = ["recent", "kind", "location"];
-/* Fewer columns as the window narrows, so the table never scrolls sideways. */
+/* Fewer columns as the window narrows, so the table never scrolls sideways; fewer people as it shortens. */
 const VIEWS = {
-  wide: { contacts: PEOPLE, state: { hidden: HIDDEN } },
-  medium: { contacts: PEOPLE, state: { hidden: [...HIDDEN, "knownBy"] } },
-  narrow: { contacts: PEOPLE, state: { hidden: [...HIDDEN, "knownBy", "last"] } },
+  wide: { contacts: people(16), state: { hidden: HIDDEN } },
+  medium: { contacts: people(14), state: { hidden: [...HIDDEN, "knownBy"] } },
+  narrow: { contacts: people(12), state: { hidden: [...HIDDEN, "knownBy", "last"] } },
   list: { contacts: people(7), state: { layout: "list" as const } },
 };
 
