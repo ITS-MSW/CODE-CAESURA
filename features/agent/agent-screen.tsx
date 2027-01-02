@@ -108,7 +108,7 @@ export function AgentScreen() {
             defaultModel={data.model}
             efforts={data.efforts}
             models={data.models}
-            onOpenApproval={() => router.push("/automations?view=approvals")}
+            onOpenApproval={openChat}
             onOpenChat={openChat}
             onShowAll={() => show("chats")}
             onStart={start}
@@ -138,6 +138,7 @@ export function AgentScreen() {
             history={data.history}
             initialChat={opening.chat}
             initialMessage={opening.ask}
+            onApproval={(chat, approved) => void agentService.answer(chat, approved).then(reload)}
             models={data.models}
             onModelChange={(id) => void agentService.setModel(id)}
             onOpenRecord={open}

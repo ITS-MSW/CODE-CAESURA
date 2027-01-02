@@ -6,7 +6,7 @@ import { authService } from "@/features/auth/service";
 import { createMockStore, latency } from "@/lib/mock/store";
 import type { AgentChatSummary } from "@/components/screens/agent-chats";
 import type { AgentHomeApproval } from "@/components/screens/agent-home";
-import { AGENTS, HISTORY, LIMITS, WAITING } from "./mock-seed";
+import { AGENTS, HISTORY, LIMITS } from "./mock-seed";
 
 export interface AgentData {
   agents: ChatAgent[];
@@ -30,6 +30,8 @@ export interface AgentService {
   load(): Promise<AgentData>;
   setModel(id: string): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
+  /** An approval in a waiting chat was answered: it leaves Waiting on you. */
+  answer(id: string, approved: boolean): Promise<void>;
   /** Keeps a question asked from Home or the quick chat, with the reply it got, so Chats lists it. */
   rememberAsk(agent: string, text: string, reply?: AgentStep[]): Promise<void>;
   pinChat(id: string, pinned: boolean): Promise<void>;
@@ -44,7 +46,7 @@ const firstModel = agentModels.find((m) => !m.disabled)?.id ?? "";
 const seedSettings = (): SettingsAgent[] =>
   AGENTS.map((a) => ({ access: a.access, effort: agentEfforts[1]?.id ?? "", id: a.id, model: firstModel, name: a.name, on: true, role: a.role, ...(LIMITS[a.id] ?? { dailyRuns: 10, instructions: "", sendLimit: 10 }) }));
 
-const store = createMockStore("agent-v2", () => ({ asked: [] as { id: string; agent: string; prompt: string; at: string; steps?: AgentStep[] }[], deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
+const store = createMockStore("agent-v2", () => ({ answered: [] as string[], asked: [] as { id: string; agent: string; prompt: string; at: string; steps?: AgentStep[] }[], deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
 
 const atOf = (ago: number) => new Date(Date.now() - ago * 60_000);
 
@@ -63,15 +65,33 @@ function whenOf(at: Date) {
 const lastLine = (steps?: AgentStep[]) =>
   (steps?.findLast((s) => s.kind === "text") as { text: string } | undefined)?.text.replace(/\[\[[^:\]]+:([^|\]]+)\|?([^\]]*)\]\]/g, (_, id: string, label: string) => label || id) ?? "";
 
+const stepsOf = (agent: string, prompt: string) => AGENTS.find((x) => x.id === agent)?.prompts.find((p) => p.label === prompt)?.steps;
+
 /** Every chat, newest first: the ones asked here, then the seeded ones. */
 function allChats() {
-  const { asked = [], deleted } = store.read();
-  const seeded = HISTORY.map((h) => ({ agent: h.agent, at: atOf(h.ago), id: h.id, preview: h.preview, prompt: h.prompt, status: h.status, steps: undefined as AgentStep[] | undefined }));
-  const mine = asked.map((a) => ({ agent: a.agent, at: new Date(a.at), id: a.id, preview: lastLine(a.steps ?? AGENTS.find((x) => x.id === a.agent)?.prompts.find((p) => p.label === a.prompt)?.steps), prompt: a.prompt, status: "done" as const, steps: a.steps }));
+  const { answered = [], asked = [], deleted } = store.read();
+  const seeded = HISTORY.map((h) => {
+    // A chat that waited on you is done once you answer it.
+    const waiting = "waiting" in h && h.waiting && !answered.includes(h.id);
+    const done = "waiting" in h && h.waiting && !waiting;
+    return { agent: h.agent, ago: h.ago, at: atOf(h.ago), id: h.id, preview: done ? lastLine(stepsOf(h.agent, h.prompt)) : h.preview, prompt: h.prompt, status: waiting ? ("waiting" as const) : ("done" as const), steps: undefined as AgentStep[] | undefined, waiting };
+  });
+  const mine = asked.map((a) => ({ agent: a.agent, at: new Date(a.at), id: a.id, preview: lastLine(a.steps ?? AGENTS.find((x) => x.id === a.agent)?.prompts.find((p) => p.label === a.prompt)?.steps), prompt: a.prompt, status: "done" as const, steps: a.steps, waiting: false }));
   return [...mine, ...seeded].filter((c) => !deleted.includes(c.id)).toSorted((x, y) => y.at.getTime() - x.at.getTime());
 }
 
-const chatHistory = () => allChats().map((c) => ({ agent: c.agent, id: c.id, prompt: c.prompt, steps: c.steps, when: whenOf(c.at) }));
+const chatHistory = () => allChats().map((c) => ({ agent: c.agent, id: c.id, prompt: c.prompt, steps: c.steps, waiting: c.waiting, when: whenOf(c.at) }));
+
+/** What the agents wait on you for: each waiting chat's approval, opened by the chat's id. */
+function waitingOn(agents: ChatAgent[]): AgentHomeApproval[] {
+  return allChats()
+    .filter((c) => c.waiting && agents.some((a) => a.id === c.agent))
+    .map((c) => {
+      const step = stepsOf(c.agent, c.prompt)?.find((s) => s.kind === "approve");
+      const mins = Math.max(1, Math.round((Date.now() - c.at.getTime()) / 60_000));
+      return { agent: c.agent, id: c.id, targets: step?.kind === "approve" ? step.targets : undefined, title: step?.kind === "approve" ? step.action : c.prompt, when: mins < 60 ? `${mins} min` : `${Math.round(mins / 60)} h` };
+    });
+}
 
 function chatList(): AgentChatSummary[] {
   const { pinned, renamed } = store.read();
@@ -93,11 +113,14 @@ export const agentService: AgentService = {
     await latency();
     const session = authService.current();
     const live = liveAgents();
-    return { agents: live, approvals: WAITING.filter((w) => live.some((a) => a.id === w.agent)), chats: chatList(), history: chatHistory(), efforts: agentEfforts, model: store.read().model, models: agentModels, records: agentRecords, you: session?.user.name ?? "You" };
+    return { agents: live, approvals: waitingOn(live), chats: chatList(), history: chatHistory(), efforts: agentEfforts, model: store.read().model, models: agentModels, records: agentRecords, you: session?.user.name ?? "You" };
   },
   async saveSettings(agent) {
     await latency();
     store.update((s) => ({ ...s, settings: s.settings.map((a) => (a.id === agent.id ? agent : a)) }));
+  },
+  async answer(id) {
+    store.update((s) => ({ ...s, answered: [...(s.answered ?? []), id] }));
   },
   async deleteChat(id) {
     store.update((s) => ({ ...s, deleted: [...s.deleted, id] }));
