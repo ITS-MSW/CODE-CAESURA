@@ -71,4 +71,15 @@ export const AGENTS: ChatAgent[] = [
   },
 ];
 
-export const HISTORY = [{ agent: "ledger", id: "h1", prompt: "What's overdue this week?", when: "Yesterday" }];
+/** Earlier chats, newest first, `ago` minutes back. Each replays one of its agent's prompts. */
+export const HISTORY = [
+  { agent: "ledger", ago: 25, id: "h1", preview: "Sent. I'll look for a reply on Monday.", prompt: "Chase what Fjord Robotics owes", status: "done" as const },
+  { agent: "concierge", ago: 130, id: "h2", preview: "The Wharf is held for Monday at 10:00.", prompt: "Book a room for Kestrel's tour", status: "done" as const },
+  { agent: "ledger", ago: 1500, id: "h3", preview: "Eight invoices are overdue, €48,630 in all.", prompt: "What's overdue this week?", status: "done" as const },
+];
+
+/** What the agents are paused on, waiting for a person. */
+export const WAITING = [
+  { agent: "ledger", id: "w1", targets: [{ id: "MW-2306", kind: "invoice" }, { id: "m-synergy", kind: "member", label: "Synergy Tech" }], title: "Send a final reminder to Synergy Tech", when: "12 min" },
+  { agent: "concierge", id: "w2", targets: [{ id: "r-boardroom", kind: "room", label: "Boardroom" }], title: "Move Tuesday's board meeting to the Boardroom", when: "1 h" },
+];

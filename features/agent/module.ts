@@ -10,8 +10,9 @@ export const agentModule: AppModule = {
   keywords: ["ai", "assistant", "chat", "ask", "agents", "ledger", "concierge", "model"],
   label: "Agent",
   shortcuts: [
-    { keys: ["1"], label: "Chat" },
-    { keys: ["2"], label: "Settings" },
+    { keys: ["1"], label: "Home" },
+    { keys: ["2"], label: "Chats" },
+    { keys: ["3"], label: "Settings" },
     { keys: ["Esc"], label: "Stop the agent" },
     { keys: ["J", "K"], label: "Next or previous agent in Settings" },
     { keys: ["⌘", "S"], label: "Save settings" },
