@@ -30,6 +30,8 @@ export interface AgentService {
   load(): Promise<AgentData>;
   setModel(id: string): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
+  /** Keeps a question asked from Home, when it's one the agent can run, so Chats lists it. */
+  rememberAsk(agent: string, text: string): Promise<void>;
   pinChat(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   settings(): Promise<SettingsAgent[]>;
@@ -42,7 +44,7 @@ const firstModel = agentModels.find((m) => !m.disabled)?.id ?? "";
 const seedSettings = (): SettingsAgent[] =>
   AGENTS.map((a) => ({ access: a.access, effort: agentEfforts[1]?.id ?? "", id: a.id, model: firstModel, name: a.name, on: true, role: a.role, ...(LIMITS[a.id] ?? { dailyRuns: 10, instructions: "", sendLimit: 10 }) }));
 
-const store = createMockStore("agent-v2", () => ({ deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
+const store = createMockStore("agent-v2", () => ({ asked: [] as { id: string; agent: string; prompt: string; at: string }[], deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
 
 const atOf = (ago: number) => new Date(Date.now() - ago * 60_000);
 
@@ -57,11 +59,19 @@ function whenOf(at: Date) {
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-const chatHistory = () => HISTORY.filter((h) => !store.read().deleted.includes(h.id)).map((h) => ({ agent: h.agent, id: h.id, prompt: h.prompt, when: whenOf(atOf(h.ago)) }));
+/** Every chat, newest first: the ones asked here, then the seeded ones. */
+function allChats() {
+  const { asked = [], deleted } = store.read();
+  const seeded = HISTORY.map((h) => ({ agent: h.agent, at: atOf(h.ago), id: h.id, preview: h.preview, prompt: h.prompt, status: h.status }));
+  const mine = asked.map((a) => ({ agent: a.agent, at: new Date(a.at), id: a.id, preview: AGENTS.find((x) => x.id === a.agent)?.prompts.find((p) => p.label === a.prompt)?.steps.findLast((s) => s.kind === "text")?.text.replace(/\[\[[^:\]]+:[^|\]]+\|?([^\]]*)\]\]/g, "$1") ?? "", prompt: a.prompt, status: "done" as const }));
+  return [...mine, ...seeded].filter((c) => !deleted.includes(c.id)).toSorted((x, y) => y.at.getTime() - x.at.getTime());
+}
+
+const chatHistory = () => allChats().map((c) => ({ agent: c.agent, id: c.id, prompt: c.prompt, when: whenOf(c.at) }));
 
 function chatList(): AgentChatSummary[] {
-  const { deleted, pinned, renamed } = store.read();
-  return HISTORY.filter((h) => !deleted.includes(h.id)).map((h) => ({ agent: h.agent, id: h.id, pinned: pinned.includes(h.id), preview: h.preview, status: h.status, title: renamed[h.id] ?? h.prompt, updatedAt: atOf(h.ago).toISOString() }));
+  const { pinned, renamed } = store.read();
+  return allChats().map((c) => ({ agent: c.agent, id: c.id, pinned: pinned.includes(c.id), preview: c.preview, status: c.status, title: renamed[c.id] ?? c.prompt, updatedAt: c.at.toISOString() }));
 }
 
 /** The chat's agents as Settings left them: switched-off agents drop out, access follows what was saved. */
@@ -90,6 +100,11 @@ export const agentService: AgentService = {
   },
   async pinChat(id, pinned) {
     store.update((s) => ({ ...s, pinned: pinned ? [...s.pinned, id] : s.pinned.filter((x) => x !== id) }));
+  },
+  async rememberAsk(agent, text) {
+    const prompt = AGENTS.find((a) => a.id === agent)?.prompts.find((p) => p.label.toLowerCase() === text.trim().toLowerCase());
+    if (!prompt) return;
+    store.update((s) => ({ ...s, asked: [{ agent, at: new Date().toISOString(), id: `a${Date.now()}`, prompt: prompt.label }, ...(s.asked ?? [])] }));
   },
   async renameChat(id, title) {
     store.update((s) => ({ ...s, renamed: { ...s.renamed, [id]: title } }));

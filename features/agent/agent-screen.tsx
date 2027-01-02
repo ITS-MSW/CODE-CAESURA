@@ -69,6 +69,7 @@ export function AgentScreen() {
     show("chat", chat);
   };
   const start = (message: AgentHomeStart) => {
+    void agentService.rememberAsk(message.agent, message.text).then(reload);
     setOpening((o) => ({ ask: { agent: message.agent, text: message.text }, round: o.round + 1 }));
     show("chat");
   };
