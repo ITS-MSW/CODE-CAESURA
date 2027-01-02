@@ -2,11 +2,11 @@ import type { AgentStep, ChatAgent } from "@/components/screens/agent-chat";
 import type { AgentScriptStep } from "@/lib/agent";
 
 /** The agent and prompt a question matches, or the first agent with a line saying what it can run. */
-export function pickReply(agents: ChatAgent[], text: string): { agent?: ChatAgent; steps: AgentStep[] } {
+export function pickReply(agents: ChatAgent[], text: string): { agent?: ChatAgent; prompt?: string; steps: AgentStep[] } {
   const asked = text.trim().toLowerCase();
   for (const agent of agents) {
     const prompt = agent.prompts.find((p) => p.label.toLowerCase() === asked) ?? agent.prompts.find((p) => asked.length > 3 && p.label.toLowerCase().includes(asked));
-    if (prompt) return { agent, steps: prompt.steps };
+    if (prompt) return { agent, prompt: prompt.label, steps: prompt.steps };
   }
   const agent = agents[0];
   const labels = agents.flatMap((a) => a.prompts.map((p) => p.label));

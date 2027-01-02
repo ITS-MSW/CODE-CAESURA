@@ -1,5 +1,5 @@
 import type { AgentRefToken } from "@/components/blocks/agent-message";
-import type { ChatAgent } from "@/components/screens/agent-chat";
+import { type AgentStep, type ChatAgent, unscriptedReply } from "@/components/screens/agent-chat";
 import type { SettingsAgent } from "@/components/screens/agent-settings";
 import { agentEfforts, agentModels, agentRecords } from "@/demo/agent-composer";
 import { authService } from "@/features/auth/service";
@@ -10,7 +10,7 @@ import { AGENTS, HISTORY, LIMITS, WAITING } from "./mock-seed";
 
 export interface AgentData {
   agents: ChatAgent[];
-  history: { id: string; agent: string; prompt: string; when: string }[];
+  history: { id: string; agent: string; prompt: string; when: string; steps?: AgentStep[]; waiting?: boolean }[];
   /** Every chat for the list, pins and renames as left. */
   chats: AgentChatSummary[];
   approvals: AgentHomeApproval[];
@@ -30,8 +30,8 @@ export interface AgentService {
   load(): Promise<AgentData>;
   setModel(id: string): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
-  /** Keeps a question asked from Home, when it's one the agent can run, so Chats lists it. */
-  rememberAsk(agent: string, text: string): Promise<void>;
+  /** Keeps a question asked from Home or the quick chat, with the reply it got, so Chats lists it. */
+  rememberAsk(agent: string, text: string, reply?: AgentStep[]): Promise<void>;
   pinChat(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   settings(): Promise<SettingsAgent[]>;
@@ -44,7 +44,7 @@ const firstModel = agentModels.find((m) => !m.disabled)?.id ?? "";
 const seedSettings = (): SettingsAgent[] =>
   AGENTS.map((a) => ({ access: a.access, effort: agentEfforts[1]?.id ?? "", id: a.id, model: firstModel, name: a.name, on: true, role: a.role, ...(LIMITS[a.id] ?? { dailyRuns: 10, instructions: "", sendLimit: 10 }) }));
 
-const store = createMockStore("agent-v2", () => ({ asked: [] as { id: string; agent: string; prompt: string; at: string }[], deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
+const store = createMockStore("agent-v2", () => ({ asked: [] as { id: string; agent: string; prompt: string; at: string; steps?: AgentStep[] }[], deleted: [] as string[], model: firstModel, pinned: [] as string[], renamed: {} as Record<string, string>, settings: seedSettings() }));
 
 const atOf = (ago: number) => new Date(Date.now() - ago * 60_000);
 
@@ -59,15 +59,19 @@ function whenOf(at: Date) {
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
+/** A reply's last line as plain text, record chips reduced to their names. */
+const lastLine = (steps?: AgentStep[]) =>
+  (steps?.findLast((s) => s.kind === "text") as { text: string } | undefined)?.text.replace(/\[\[[^:\]]+:([^|\]]+)\|?([^\]]*)\]\]/g, (_, id: string, label: string) => label || id) ?? "";
+
 /** Every chat, newest first: the ones asked here, then the seeded ones. */
 function allChats() {
   const { asked = [], deleted } = store.read();
-  const seeded = HISTORY.map((h) => ({ agent: h.agent, at: atOf(h.ago), id: h.id, preview: h.preview, prompt: h.prompt, status: h.status }));
-  const mine = asked.map((a) => ({ agent: a.agent, at: new Date(a.at), id: a.id, preview: AGENTS.find((x) => x.id === a.agent)?.prompts.find((p) => p.label === a.prompt)?.steps.findLast((s) => s.kind === "text")?.text.replace(/\[\[[^:\]]+:[^|\]]+\|?([^\]]*)\]\]/g, "$1") ?? "", prompt: a.prompt, status: "done" as const }));
+  const seeded = HISTORY.map((h) => ({ agent: h.agent, at: atOf(h.ago), id: h.id, preview: h.preview, prompt: h.prompt, status: h.status, steps: undefined as AgentStep[] | undefined }));
+  const mine = asked.map((a) => ({ agent: a.agent, at: new Date(a.at), id: a.id, preview: lastLine(a.steps ?? AGENTS.find((x) => x.id === a.agent)?.prompts.find((p) => p.label === a.prompt)?.steps), prompt: a.prompt, status: "done" as const, steps: a.steps }));
   return [...mine, ...seeded].filter((c) => !deleted.includes(c.id)).toSorted((x, y) => y.at.getTime() - x.at.getTime());
 }
 
-const chatHistory = () => allChats().map((c) => ({ agent: c.agent, id: c.id, prompt: c.prompt, when: whenOf(c.at) }));
+const chatHistory = () => allChats().map((c) => ({ agent: c.agent, id: c.id, prompt: c.prompt, steps: c.steps, when: whenOf(c.at) }));
 
 function chatList(): AgentChatSummary[] {
   const { pinned, renamed } = store.read();
@@ -101,10 +105,14 @@ export const agentService: AgentService = {
   async pinChat(id, pinned) {
     store.update((s) => ({ ...s, pinned: pinned ? [...s.pinned, id] : s.pinned.filter((x) => x !== id) }));
   },
-  async rememberAsk(agent, text) {
-    const prompt = AGENTS.find((a) => a.id === agent)?.prompts.find((p) => p.label.toLowerCase() === text.trim().toLowerCase());
-    if (!prompt) return;
-    store.update((s) => ({ ...s, asked: [{ agent, at: new Date().toISOString(), id: `a${Date.now()}`, prompt: prompt.label }, ...(s.asked ?? [])] }));
+  async rememberAsk(agent, text, reply) {
+    const clean = text.trim();
+    const who = AGENTS.find((a) => a.id === agent);
+    if (!clean || !who) return;
+    const prompt = who.prompts.find((p) => p.label.toLowerCase() === clean.toLowerCase());
+    // A question with no script keeps the reply it got, so it replays the same.
+    const asked = prompt ? { prompt: prompt.label } : { prompt: clean, steps: reply ?? unscriptedReply(who) };
+    store.update((s) => ({ ...s, asked: [{ agent, at: new Date().toISOString(), id: `a${Date.now()}`, ...asked }, ...(s.asked ?? [])] }));
   },
   async renameChat(id, title) {
     store.update((s) => ({ ...s, renamed: { ...s.renamed, [id]: title } }));

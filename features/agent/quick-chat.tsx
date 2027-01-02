@@ -33,7 +33,8 @@ export function AgentQuickAsk() {
   const send = async (text: string) => {
     cancel.current?.();
     const data = await agentService.load();
-    const { steps } = pickReply(data.agents, text);
+    const { agent, prompt, steps } = pickReply(data.agents, text);
+    if (agent) void agentService.rememberAsk(agent.id, prompt ?? text, prompt ? undefined : steps);
     setRun(emptyRun);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancel.current = playAgentScript(toQuickScript(steps, data.model), (event) => setRun((r) => reduceAgentRun(r ?? emptyRun, event)), { wordMs: reduce ? 0 : 28 });
