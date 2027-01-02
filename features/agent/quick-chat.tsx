@@ -8,7 +8,7 @@ import { agentService } from "./service";
 import { pickReply, toQuickScript } from "./script";
 
 /**
- * Ask the agent from any page: ⌘J opens a small panel (a sheet on phones)
+ * Ask the agent from any page: ⌘J, or the top bar's sparkle, opens a small panel (a sheet on phones)
  * with one streamed reply. Anything that needs an answer, or more room,
  * opens the Agent page. Hidden on the Agent page itself.
  */
@@ -46,8 +46,6 @@ export function AgentQuickAsk() {
   };
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-40 [&>*]:pointer-events-auto">
-      <AgentQuickChat onExpand={() => router.push("/agent")} onSend={(text) => void send(text)} onStop={stop} run={run} suggestions={suggestions} />
-    </div>
+    <AgentQuickChat compact onExpand={() => router.push("/agent?view=chats")} onSend={(text) => void send(text)} onStop={stop} run={run} side="bottom" suggestions={suggestions} />
   );
 }

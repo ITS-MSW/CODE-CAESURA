@@ -180,6 +180,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               <Kbd>K</Kbd>
             </KbdGroup>
           </button>
+          <AgentQuickAsk />
           <InboxButton inbox={inbox} workspace={session.workspace.id} />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">
@@ -189,7 +190,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {!locked && <AgentQuickAsk />}
       {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} prefill={authService.prefill()} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
       <CommandPalette
         onOpenChange={setPalette}
