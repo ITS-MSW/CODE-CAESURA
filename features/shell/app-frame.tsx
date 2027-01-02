@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentQuickAsk } from "@/features/agent/quick-chat";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -188,6 +189,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
+      {!locked && <AgentQuickAsk />}
       {locked ? <SessionLock onSignOut={leave} onUnlock={unlock} prefill={authService.prefill()} session={session} /> : <Shortcuts current={current} onOpenChange={setShortcuts} open={shortcuts} />}
       <CommandPalette
         onOpenChange={setPalette}
