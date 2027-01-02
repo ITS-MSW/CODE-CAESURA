@@ -40,6 +40,11 @@
         "components/blocks/agent-message.tsx": "be774f240b35978f"
       }
     },
+    "agent-quick-chat-block": {
+      "files": {
+        "components/blocks/agent-quick-chat.tsx": "66e21e7457ffcf17"
+      }
+    },
     "agent-runs-demo": {
       "files": {
         "demo/screens/agent-runs.ts": "70969ff2c38d5f4a"
@@ -535,6 +540,11 @@
     "doc-editor-screen": {
       "files": {
         "components/screens/doc-editor.tsx": "d4888d0d1b14b96e"
+      }
+    },
+    "drawer": {
+      "files": {
+        "components/base/drawer.tsx": "68a42c2017f6b0b7"
       }
     },
     "empty": {
