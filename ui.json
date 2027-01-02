@@ -22,7 +22,12 @@
     },
     "agent-chat-screen": {
       "files": {
-        "components/screens/agent-chat.tsx": "dbe20c79a48c5cb0"
+        "components/screens/agent-chat.tsx": "a743b1da876486f5"
+      }
+    },
+    "agent-chats-screen": {
+      "files": {
+        "components/screens/agent-chats.tsx": "40af8d2640f0333a"
       }
     },
     "agent-composer-block": {
@@ -35,6 +40,11 @@
         "demo/agent-composer.ts": "0a37e5d31c7408e2"
       }
     },
+    "agent-home-screen": {
+      "files": {
+        "components/screens/agent-home.tsx": "58f33a4bb5f2fbff"
+      }
+    },
     "agent-message-block": {
       "files": {
         "components/blocks/agent-message.tsx": "be774f240b35978f"
@@ -42,7 +52,7 @@
     },
     "agent-quick-chat-block": {
       "files": {
-        "components/blocks/agent-quick-chat.tsx": "66e21e7457ffcf17"
+        "components/blocks/agent-quick-chat.tsx": "dc5ac6bdcb197ad5"
       }
     },
     "agent-runs-demo": {
