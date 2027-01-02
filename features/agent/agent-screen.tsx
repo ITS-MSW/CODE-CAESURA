@@ -93,7 +93,7 @@ export function AgentScreen() {
             <Loading />
           )
         ) : settings && data ? (
-          <AgentSettings agents={settings} className="h-full min-h-0 flex-1 rounded-none border-0" efforts={data.efforts} models={data.models} onSave={(agent) => void agentService.saveSettings(agent)} />
+          <AgentSettings agents={settings} className="h-full min-h-0 flex-1 rounded-none border-0" efforts={data.efforts} models={data.models} onSave={(agent) => void agentService.saveSettings(agent).then(() => agentService.load().then(setData))} />
         ) : (
           <Loading />
         )}

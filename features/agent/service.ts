@@ -2,10 +2,9 @@ import type { AgentRefToken } from "@/components/blocks/agent-message";
 import type { ChatAgent } from "@/components/screens/agent-chat";
 import type { SettingsAgent } from "@/components/screens/agent-settings";
 import { agentEfforts, agentModels, agentRecords } from "@/demo/agent-composer";
-import { settingsAgents } from "@/demo/screens/agent-settings";
 import { authService } from "@/features/auth/service";
 import { createMockStore, latency } from "@/lib/mock/store";
-import { AGENTS, HISTORY } from "./mock-seed";
+import { AGENTS, HISTORY, LIMITS } from "./mock-seed";
 
 export interface AgentData {
   agents: ChatAgent[];
@@ -29,13 +28,29 @@ export interface AgentService {
   saveSettings(agent: SettingsAgent): Promise<void>;
 }
 
-const store = createMockStore("caesura:agent", () => ({ model: agentModels[0]?.id ?? "", settings: settingsAgents }));
+const firstModel = agentModels.find((m) => !m.disabled)?.id ?? "";
+
+/** Settings start from the agents themselves, so Chat and Settings always name the same ones. */
+const seedSettings = (): SettingsAgent[] =>
+  AGENTS.map((a) => ({ access: a.access, effort: agentEfforts[1]?.id ?? "", id: a.id, model: firstModel, name: a.name, on: true, role: a.role, ...(LIMITS[a.id] ?? { dailyRuns: 10, instructions: "", sendLimit: 10 }) }));
+
+const store = createMockStore("agent", () => ({ model: firstModel, settings: seedSettings() }));
+
+/** The chat's agents as Settings left them: switched-off agents drop out, access follows what was saved. */
+function liveAgents(): ChatAgent[] {
+  const saved = store.read().settings;
+  return AGENTS.flatMap((a) => {
+    const s = saved.find((x) => x.id === a.id);
+    if (s && !s.on) return [];
+    return [{ ...a, access: s?.access ?? a.access }];
+  });
+}
 
 export const agentService: AgentService = {
   async load() {
     await latency();
     const session = authService.current();
-    return { agents: AGENTS, efforts: agentEfforts, history: HISTORY, model: store.read().model, models: agentModels, records: agentRecords, you: session?.user.name ?? "You" };
+    return { agents: liveAgents(), efforts: agentEfforts, history: HISTORY, model: store.read().model, models: agentModels, records: agentRecords, you: session?.user.name ?? "You" };
   },
   async saveSettings(agent) {
     await latency();
@@ -69,3 +84,5 @@ export function recordHref(ref: AgentRefToken): string | null {
       return null;
   }
 }
+
+export { liveAgents };

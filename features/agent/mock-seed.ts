@@ -1,5 +1,11 @@
 import type { ChatAgent } from "@/components/screens/agent-chat";
 
+/** What Settings keeps for each agent beyond its access, by agent id. */
+export const LIMITS: Record<string, { instructions: string; dailyRuns: number; sendLimit: number }> = {
+  concierge: { dailyRuns: 20, instructions: "Hold rooms for tours and meetings. Ask before booking anything that costs a member money.", sendLimit: 10 },
+  ledger: { dailyRuns: 12, instructions: "Chase invoices 7 days late. Be warm on the first reminder, firm on the third.", sendLimit: 20 },
+};
+
 /** Meridian's agents and what each can run in this demo. Replies are scripted; the adapter in `service.ts` is where a real model goes. */
 export const AGENTS: ChatAgent[] = [
   {
