@@ -22,7 +22,7 @@
     },
     "agent-chat-screen": {
       "files": {
-        "components/screens/agent-chat.tsx": "a743b1da876486f5"
+        "components/screens/agent-chat.tsx": "0e30357cf9dd9374"
       }
     },
     "agent-chats-screen": {
@@ -52,7 +52,7 @@
     },
     "agent-quick-chat-block": {
       "files": {
-        "components/blocks/agent-quick-chat.tsx": "dc5ac6bdcb197ad5"
+        "components/blocks/agent-quick-chat.tsx": "2bedc3368b226e1b"
       }
     },
     "agent-runs-demo": {
