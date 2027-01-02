@@ -22,7 +22,7 @@
     },
     "agent-chat-screen": {
       "files": {
-        "components/screens/agent-chat.tsx": "0e30357cf9dd9374"
+        "components/screens/agent-chat.tsx": "375b9c4be75a09f7"
       }
     },
     "agent-chats-screen": {
